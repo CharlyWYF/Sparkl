@@ -193,7 +193,8 @@ function pollController(dt){
  const status=$("padStatus");
  const label=pad?"手柄已连接 · Start 开始 / 暂停":"手柄未连接 · 按任意手柄键连接";
  if(status.textContent!==label)status.textContent=label;
- controller.update(pad,run,state==="play",dt,look,()=>{
+ const padGain=+$("padSens").value;
+ controller.update(pad,run,state==="play",dt,(x,y)=>look(x*padGain,y*padGain),()=>{
    if(!document.hasFocus()||$("info").open)return;
    if(state==="play")stop("pause");
    else start(false,true);
