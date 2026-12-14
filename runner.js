@@ -21,7 +21,7 @@ class Run {
     const b=spawn||starts[Math.floor(Math.random()*starts.length)];
     const p=this.p={x:b.x+1.21,z:b.z+16,y:0,vx:0,vy:0,vz:0,yaw:0,pitch:.045,ground:true,wall:0,
       slide:0,eye:1.61,roll:0,bob:0,land:0,stride:0,coyote:.1,wallTime:0,wallLock:0,hit:0};
-    Object.assign(this,{keys:{},broken:[],overtime:false,flying:rule==="flight",flySpeed:15,finishTime:0,time:0,wet:0,water:-8,end:"",mode:null,jump:0,use:false,
+    Object.assign(this,{keys:{},pad:{},broken:[],overtime:false,flying:rule==="flight",flySpeed:15,finishTime:0,time:0,wet:0,water:-8,end:"",mode:null,jump:0,use:false,
       punch:false,near:null,glass:null,best:0,travel:0,action:"",toast:"",toastTime:0,stun:0,seen:new Set(),catchLock:0});
     this.scan();
   }
@@ -52,8 +52,8 @@ class Run {
     this.say(this.flying?"飞行巡游":"已恢复重力");
   }
   fly(dt){
-    const p=this.p,k=this.keys;
-    const f=+!!k.KeyW-+!!k.KeyS,s=+!!k.KeyD-+!!k.KeyA,h=+!!k.Space-+!!(k.KeyC||k.KeyQ);
+    const p=this.p,k=this.input();
+    const f=(k.KeyW||0)-(k.KeyS||0),s=(k.KeyD||0)-(k.KeyA||0),h=+!!k.Space-+!!(k.KeyC||k.KeyQ);
     const speed=this.flySpeed*(k.ShiftLeft||k.ShiftRight?3:1);
     const x=Math.sin(p.yaw)*Math.cos(p.pitch)*f+Math.cos(p.yaw)*s;
     const z=-Math.cos(p.yaw)*Math.cos(p.pitch)*f+Math.sin(p.yaw)*s;
@@ -66,9 +66,24 @@ class Run {
     this.near=this.glass=null;
     this.action="飞行  "+Math.round(Math.hypot(p.vx,p.vy,p.vz))+" m/s";
   }
+  input(){
+    const k=this.keys,g=this.pad;
+    if(!g.active)return k;
+    const keys={...k};
+    for(const key of g.buttons)keys[key]=true;
+    if(!k.KeyW&&!k.KeyS&&!k.KeyA&&!k.KeyD){
+      keys.KeyW=Math.max(0,-g.y);keys.KeyS=Math.max(0,g.y);
+      keys.KeyD=Math.max(0,g.x);keys.KeyA=Math.max(0,-g.x);
+      keys.analog=true;
+    }
+    return keys;
+  }
   press(k){
     if(this.keys[k])return;
     this.keys[k]=true;
+    this.actionDown(k);
+  }
+  actionDown(k){
     if(k==="KeyV"){this.toggleFlight();return}
     if(this.flying)return;
     if(k==="Space")this.jump=.2;
@@ -150,7 +165,7 @@ class Run {
     this.event("vault");return true;
   }
   special(dt){
-    const p=this.p,m=this.mode,k=this.keys;
+    const p=this.p,m=this.mode,k=this.input();
     if(m.type==="lift"){
       m.t=Math.min(1,m.t+dt/2.45);
       p.y=m.a.y=mix(m.from,m.to,m.t*m.t*(3-2*m.t));
@@ -258,7 +273,7 @@ class Run {
   }
   step(dt){
     if(this.end)return;
-    const p=this.p,k=this.keys;
+    const p=this.p,k=this.input();
     const x0=p.x,z0=p.z;
     this.time+=dt;
     const lift=this.w.districts3d.museum.lift;
@@ -336,18 +351,20 @@ class Run {
     if(this.end)this.event(this.end);
   }
   move(dt){
-    const p=this.p,k=this.keys,w=this.w,R=.32;
-    const sx=Math.sin(p.yaw),cz=Math.cos(p.yaw),f=(+!!k.KeyW)-(+!!k.KeyS),s=(+!!k.KeyD)-(+!!k.KeyA);
+    const p=this.p,k=this.input(),w=this.w,R=.32;
+    const sx=Math.sin(p.yaw),cz=Math.cos(p.yaw),f=(k.KeyW||0)-(k.KeyS||0),s=(k.KeyD||0)-(k.KeyA||0);
     const norm=Math.max(1,Math.hypot(f,s)),dx=(sx*f+cz*s)/norm,dz=(-cz*f+sx*s)/norm;
-    const run=k.ShiftLeft||k.ShiftRight, duck=k.KeyC||k.ControlLeft||k.ControlRight;
+    const run=k.ShiftLeft||k.ShiftRight||(k.analog&&Math.hypot(f,s)>.75), duck=k.KeyC||k.ControlLeft||k.ControlRight;
     const here=w.around(p.x,p.z,1.1);
-    const overlaps=(o,x=p.x,z=p.z)=>!o.open&&(!o.baseRamp||Math.abs(p.y-slopeY(o.baseRamp,x,z))<1.32)&&x+R>o.l&&x-R<o.r&&z+R>o.n&&z-R<o.s;
+    // Ignore roundoff at exact contact so the other axis cannot eject us through a wall.
+    const eps=1e-7;
+    const overlaps=(o,x=p.x,z=p.z)=>!o.open&&(!o.baseRamp||Math.abs(p.y-slopeY(o.baseRamp,x,z))<1.32)&&x+R>o.l+eps&&x-R<o.r-eps&&z+R>o.n+eps&&z-R<o.s-eps;
     p.slide=Math.max(0,p.slide-dt);p.wallLock=Math.max(0,p.wallLock-dt);
     const crouch=p.slide>0||duck||here.some(o=>o.type!=="slope"&&overlaps(o)&&o.lo>=p.y+.95&&o.lo<p.y+1.79);
     const H=crouch?.94:1.78;
     p.eye=mix(p.eye,crouch?.74:1.61,1-Math.exp(-15*dt));
     this.stun=Math.max(0,this.stun-dt);
-    const speed=this.stun?1:crouch?3:run?9.6:5.8;
+    const speed=this.stun?1:crouch?3:(run||k.analog)?9.6:5.8;
     const approach=(v,t,inc)=>v+clamp(t-v,-inc,inc);
     const ac=dt*(p.ground?36:f||s?13:3.5);
     if(!p.slide){
@@ -446,5 +463,29 @@ class Run {
     }
     p.roll=mix(p.roll,p.wall*.25-s*.035-(p.slide?.115:0),1-Math.exp(-9*dt));
     this.action=p.slide?"滑铲":p.wall?"贴墙疾跑":!p.ground?"腾空":crouch?"下蹲":v>7?"疾跑":"";
+  }
+}
+
+// Standard Gamepad layout. Keep device state independent of held keyboard keys.
+class PadInput {
+  constructor(){this.previous=new Set()}
+  update(device,run,playing,dt,look,toggle){
+    run.pad={};
+    const down=i=>device?.buttons[i]?.pressed;
+    const buttons=new Set();
+    for(const [i,key] of [[0,"Space"],[1,"KeyC"],[2,"KeyE"],[3,"KeyF"],[4,"KeyV"],[8,"KeyM"],[9,"Start"]]){
+      if(down(i))buttons.add(key);
+    }
+    const old=this.previous;
+    this.previous=buttons;
+    if(!device)return;
+    if(buttons.has("Start")&&!old.has("Start")){toggle();return}
+    if(!playing)return;
+    const [x=0,y=0,rx=0,ry=0]=device.axes;
+    const radius=Math.hypot(x,y);
+    const scale=radius>.12?Math.min(1,(radius-.12)/.88)/radius:0;
+    run.pad={active:true,buttons,x:x*scale,y:y*scale};
+    look(rx*dt*2.35,ry*dt*1.75);
+    for(const key of buttons)if(!old.has(key)&&!run.keys[key])run.actionDown(key);
   }
 }

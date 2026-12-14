@@ -188,6 +188,8 @@ function city(){
       if(f===floors)break;
       if(b.stairs[f]){
         b.ramps.push(slope(x-4.4,y,z-4.7,4,2,1.8),slope(x-4.4,y+4,z-2.9,4,-2,1.8));
+        // Separate the flights, leaving the turning landing clear.
+        part(-4.4,y+2,-3.8,4,4,.1,graphite,"wall",true);
         part(-1.5,y+1.9,-3.8,1.8,.2,3.6,0xbac5c9,"slab");
       }else part(-6.31,y+1.85,-4.7,.22,3.7,1.8,graphite,"shutter",true);
       if(!b.shaft[f]&&!b.shaft[f-1])part(7.44,y+1.35,-3.8,.14,2.7,2.2,graphite,"shutter",true);

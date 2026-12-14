@@ -20,6 +20,20 @@ const {pathToFileURL}=require('url');
  });
  console.log("companies, names, primary displays, multi-tenant",brands);
  assert.equal(brands[0],brands[1]);
+ await page.evaluate(()=>{
+   window.testPad={connected:true,mapping:"standard",axes:[0,0,0,0],buttons:[]};
+   Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>[window.testPad]});
+ });
+ await page.waitForFunction(()=>document.querySelector("#padStatus").textContent.includes("已连接"));
+ await page.evaluate(()=>window.testPad.buttons[9]={pressed:true});
+ await page.waitForFunction(()=>state==="play");
+ await page.evaluate(()=>window.testPad.buttons=[,,,,,,,,{pressed:true}]);
+ await page.waitForFunction(()=>!document.querySelector("#map").hidden);
+ await page.evaluate(()=>window.testPad.buttons[9]={pressed:true});
+ await page.waitForFunction(()=>state==="pause");
+ await page.evaluate(()=>{delete navigator.getGamepads;delete window.testPad});
+ await page.waitForFunction(()=>document.querySelector("#padStatus").textContent.includes("未连接"));
+ console.log("Gamepad start, map, pause and disconnect passed");
  await page.click("#go");
  await page.waitForFunction(()=>state==="play");
  await page.evaluate(()=>{

@@ -27,6 +27,7 @@
       <button id="go">开始逃生<svg viewBox="0 0 30 20"><path d="M1 10h26M18 1l9 9-9 9"/></svg></button>
       <button id="guide"><svg viewBox="0 0 26 20"><rect x="1" y="2" width="24" height="16" rx="2"/><path d="M5 7h2m3 0h2m3 0h2m3 0h1M5 11h2m3 0h2m3 0h2m3 0h1M9 14h9"/></svg>操作指南</button>
     </div>
+    <div id="padStatus" style="font-size:13px;margin-top:12px"></div>
     <button id="restart">重新开始</button>
   </main>
   <aside id="profile" hidden><div class="kicker">城市高度剖面</div><canvas id="section" width="1040" height="580"></canvas><div id="level"></div><div id="floorInfo"></div></aside>
@@ -51,6 +52,7 @@
 <dialog id="info"><button id="close" aria-label="关闭">×</button>
 <section id="controls"><h2>操作指南</h2>
 <p>水位从 −8 米开始上涨。默认 10 分钟，约 46 秒后漫过街道。连续触水 10 秒或倒计时结束即失败。橙色菱形指向附近的高楼。达到全城第二高楼的高度即可获救，不限位置。</p>
+<p>手柄 · 左摇杆从慢走到疾跑，右摇杆转向。A 跳跃，B 蹲下或滑铲，X 交互，Y 破窗，LB 飞行，按住 View 查看地图，Start 暂停或继续。</p>
 <div class="keys">
 <div><kbd>W A S D</kbd>移动　鼠标转向</div><div><kbd>Shift</kbd>按住疾跑</div>
 <div><kbd>空格</kbd>跳跃，靠近矮墙时翻越</div><div><kbd>C / Ctrl</kbd>下蹲、滑铲、落地翻滚</div>

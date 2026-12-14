@@ -124,7 +124,7 @@ function particles(dt){
    if(m.life<0){scene.remove(m);shards.splice(i,1)}
  }
 }
-function start(fresh=false){
+function start(fresh=false,fromPad=false){
  if($("info").open)return;
  const carry=!fresh&&state==="win"&&selected===run.rule&&run.continueEscape();
  if(!carry&&(state!=="pause"||fresh||selected!==run.rule)){
@@ -143,7 +143,7 @@ function start(fresh=false){
  sound.start();state="play";last=performance.now();sample=last;frames=0;acc=0;
  $("menu").hidden=true;$("hud").hidden=false;run.keys={};
  clearMouse();
- lockMouse();
+ if(!fromPad)lockMouse();
 }
 function stop(k){
  state=k;clearMouse();document.exitPointerLock?.();run.keys={};dirty=true;
@@ -184,7 +184,22 @@ document.addEventListener("pointerlockchange",()=>{
  if(document.pointerLockElement===canvas&&state!=="play")document.exitPointerLock();
  if(!document.pointerLockElement&&state==="play")stop("pause");
 });
-addEventListener("blur",()=>{if(state==="play")stop("pause")});
+const controller=new PadInput();
+function pollController(dt){
+ let pad=null;
+ try{
+   pad=Array.from(navigator.getGamepads?.()||[]).find(g=>g?.connected&&g.mapping==="standard");
+ }catch{} // Some embedded pages disallow the Gamepad API.
+ const status=$("padStatus");
+ const label=pad?"手柄已连接 · Start 开始 / 暂停":"手柄未连接 · 按任意手柄键连接";
+ if(status.textContent!==label)status.textContent=label;
+ controller.update(pad,run,state==="play",dt,look,()=>{
+   if(!document.hasFocus()||$("info").open)return;
+   if(state==="play")stop("pause");
+   else start(false,true);
+ });
+}
+addEventListener("blur",()=>{run.pad={};if(state==="play")stop("pause")});
 addEventListener("keydown",e=>{
  if($("info").open||e.repeat)return;
  if(state!=="play"){
@@ -375,10 +390,12 @@ function hud(){
  mark.lastChild.textContent=(run.rule==="relay"?"接力 "+(run.gate+1)+"/"+run.gates.length:target.index===60?"中央塔":"东岸塔")+" "+Math.ceil(d)+" m";
  const submerged=run.water>cam.position.y;
  $("fx").style.background=submerged?"#006e9299":run.wet?"radial-gradient(ellipse,transparent 37%,#008cafb0)":"radial-gradient(ellipse,transparent 58%,#07213042)";
- $("map").hidden=!run.keys.KeyM;radar(!!run.keys.KeyM);
+ const fullMap=!!run.input().KeyM;
+ $("map").hidden=!fullMap;radar(fullMap);
 }
 function loop(now){
  const dt=Math.min(.25,(now-last)*.001);last=now;
+ pollController(dt);
  const playing=state==="play";
  if(playing){
    frames++;
