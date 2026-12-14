@@ -1,53 +1,79 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Sparkl" />
-    <title>Sparkl</title>
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='black'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Arial,sans-serif' font-size='38' font-weight='700' fill='white'%3ES%3C/text%3E%3C/svg%3E"
-    />
-    <style>
-      :root {
-        font-family: Arial, Helvetica, sans-serif;
-        color: #000;
-        background: #fff;
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      html,
-      body {
-        width: 100%;
-        min-height: 100%;
-        margin: 0;
-      }
-
-      body {
-        min-height: 100svh;
-        display: grid;
-        place-items: center;
-        overflow: hidden;
-      }
-
-      h1 {
-        margin: 0;
-        font-size: clamp(4rem, 18vw, 16rem);
-        font-weight: 900;
-        line-height: 0.9;
-        letter-spacing: -0.08em;
-        text-align: center;
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>123555555456</h1>
-    </main>
-  </body>
-</html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>逆潮 · HIGHWATER</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="world"></canvas>
+<div id="fx"></div>
+<div id="menu">
+  <header>
+    <div class="brand"><svg viewBox="0 0 60 40"><path fill="#ff501e" d="M0 36 23 4h11L11 36zm17 0L40 4h11L28 36zm17 0 13-18 11 18z"/></svg>HIGHWATER</div>
+    <div class="buttons">
+      <button id="audio" aria-label="开关声音"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-9v14m5-17v20m5-16v12m4-9v6"/></svg><span>音效开启</span></button>
+      <button id="settings" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <div class="kicker" id="kicker">第一人称城市跑酷</div>
+    <h1 id="title">逆潮</h1>
+    <p id="story">在海潮吞没城市之前，<br>沿任意路线登上 <span id="escapeHeight">272</span> 米。</p>
+    <div id="stats"></div>
+    <div id="modes"><button data-mode="escape" class="chosen">潮汐逃生</button><button data-mode="relay">天台接力</button><button data-mode="free">自由探索</button><button data-mode="flight">飞行巡游</button></div>
+    <div class="row">
+      <button id="go">开始逃生<svg viewBox="0 0 30 20"><path d="M1 10h26M18 1l9 9-9 9"/></svg></button>
+      <button id="guide"><svg viewBox="0 0 26 20"><rect x="1" y="2" width="24" height="16" rx="2"/><path d="M5 7h2m3 0h2m3 0h2m3 0h1M5 11h2m3 0h2m3 0h2m3 0h1M9 14h9"/></svg>操作指南</button>
+    </div>
+    <button id="restart">重新开始</button>
+  </main>
+  <aside id="profile" hidden><div class="kicker">城市高度剖面</div><canvas id="section" width="1040" height="580"></canvas><div id="level"></div><div id="floorInfo"></div></aside>
+  <footer>
+    <div id="mission"><span class="smallIcon">◷</span><span id="duration">10:00</span> <i></i><svg viewBox="0 0 24 24"><path d="M3 19 12 4l9 15zM8 12h8"/></svg> <span id="missionHeight">272 M</span></div>
+    <div id="tour"><div><div id="district">中央商务区</div><div id="districtEN">CENTRAL</div></div>
+    <button id="prev" aria-label="上一区"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button id="next" aria-label="下一区"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
+  </footer>
+</div>
+<div id="hud" hidden>
+  <div id="status"><div id="location"></div><div id="clock"></div><div id="fps"></div></div>
+  <div id="destination"><b>◇</b><span></span></div>
+  <div id="reticle"></div>
+  <div id="prompt"></div><div id="warn"></div>
+  <div id="alt"></div>
+  <div id="action"></div>
+  <div id="nav"><canvas id="radar" width="320" height="320"></canvas><div>M　城市地图</div></div>
+  <div id="map" hidden><canvas width="900" height="900"></canvas><div>已发现　·　橙线　滑索　　白点　断桥　　黄线　跃降　　青线　跳板　　绿线　坡道</div></div>
+  <div id="limbs"></div>
+</div>
+<dialog id="info"><button id="close" aria-label="关闭">×</button>
+<section id="controls"><h2>操作指南</h2>
+<p>水位从 −8 米开始上涨。默认 10 分钟，约 46 秒后漫过街道。连续触水 10 秒或倒计时结束即失败。橙色菱形指向附近的高楼。达到全城第二高楼的高度即可获救，不限位置。</p>
+<div class="keys">
+<div><kbd>W A S D</kbd>移动　鼠标转向</div><div><kbd>Shift</kbd>按住疾跑</div>
+<div><kbd>空格</kbd>跳跃，靠近矮墙时翻越</div><div><kbd>C / Ctrl</kbd>下蹲、滑铲、落地翻滚</div>
+<div><kbd>F / 左键</kbd>破窗，也可疾跑撞碎</div><div><kbd>E</kbd>开关门、抓沿、攀爬、滑索</div>
+<div><kbd>空格</kbd>在彩色跳板上定向起跳</div><div><kbd>M</kbd>按住查看城区路线</div>
+<div><kbd>抓沿后</kbd>A / D 横移，W 撑起，S 松手</div><div><kbd>V</kbd>切换飞行，空格升、C 降，滚轮调速</div><div><kbd>Esc / P</kbd>暂停　调整设置</div><div><kbd>方向键</kbd>辅助转向</div>
+</div>
+<p>疾跑起跳后贴近墙面，沿墙前进，按空格蹬离。电梯井内按 E 就近出井，S 下行，空格脱离。橙红箭头指示坡道与跳板，黄色箭头指向沙坑。消防梯和井道可能中断，封闭楼层需要绕行。按住 C 钻管道。按住空格攀住墙沿，E 抓悬杆，W/S 摆动后按空格飞跃。滑索途中可跳下。</p>
+</section>
+<section id="prefs"><h2>游戏设置</h2>
+<label>时段<select id="daytime"><option value="morning">清晨</option><option value="day" selected>白日</option><option value="dusk">黄昏</option><option value="night">夜晚</option><option value="cycle">动态昼夜</option></select></label>
+<label>天气<select id="weather"><option value="clear">晴天</option><option value="rain">雨天</option></select></label>
+<label>局长（新一局生效）<select id="length"><option value="300">5 分钟</option><option selected value="600">10 分钟</option><option value="900">15 分钟</option><option value="1200">20 分钟</option></select></label>
+<label>鼠标灵敏度<input type="range" id="sens" min=".35" max="2.4" step=".05" value="1"></label>
+<label>视野角度<input type="range" id="fov" min="63" max="100" value="79"></label>
+<label>图像质量<select id="quality"><option value="2">自动 · 目标 30 FPS</option><option value="1">高清</option><option value="0">流畅</option></select></label>
+<label>镜头晃动<input type="checkbox" id="motion" checked></label>
+<label>电子配乐<input type="checkbox" id="music" checked></label>
+</section>
+</dialog>
+<div id="loading"><div class="brand">HIGHWATER</div><p>正在构建海岸城…</p></div>
+<script src="vendor/three.min.js"></script>
+<script src="blocks.js"></script><script src="identity.js"></script><script src="plans.js"></script><script src="city.js"></script><script src="runner.js"></script>
+<script src="atmosphere.js"></script><script src="light.js"></script><script src="skyline.js"></script><script src="details.js"></script><script src="crowns.js"></script><script src="exhibits.js"></script><script src="surfaces.js"></script><script src="architecture.js"></script>
+<script src="sound.js"></script><script src="hands.js"></script><script src="motion.js"></script><script src="game.js"></script>
+</body></html>

@@ -1,0 +1,355 @@
+"use strict";
+const V=(...a)=>new THREE.Vector3(...a);
+const skyGLSL=`
+uniform vec3 sun;
+uniform sampler2D grain;
+uniform float night,warm,rain,clock;
+vec3 hazeColor(){
+ return mix(mix(vec3(.75,.805,.975),vec3(.99,.68,.46),warm),vec3(.075,.115,.255),night);
+}
+float noise2(vec2 p){return texture2D(grain,p/256.).r;}
+float clouds(vec2 p){
+ return noise2(p)*.53+noise2(p*2.1)*.25+noise2(p*4.3)*.13+noise2(p*9.)*.06+noise2(p*21.)*.03;
+}
+vec3 skyColor(vec3 d){
+ float h=max(0.,d.y),q=max(0.,dot(sun,d));
+ vec3 c=mix(vec3(.90,.949,.985),vec3(.114,.36,.769),pow(smoothstep(0.,.78,h),.48));
+ c+=vec3(.56,.4,.24)*pow(q,8.)+vec3(.39,.45,.51)*pow(q,60.);
+ vec2 uv=d.xz/(h+.055)*vec2(3.25,5.)+14.+vec2(.018*clock,0.);
+ float vap=clouds(uv+clouds(uv*1.51)*.55);
+ float vol=smoothstep(.49-.2*rain,.68-.1*rain,vap);
+ c=mix(c,mix(vec3(.995,.56,.27),vec3(.26,.31,.59),smoothstep(.03,.56,h)),warm);
+ c=mix(c,vec3(.36,.45,.55),rain*.79);
+ c=mix(c,mix(vec3(.12,.17,.34),vec3(.012,.018,.061),smoothstep(0.,.6,h)),night);
+ vec3 cloud=mix(vec3(.71,.785,.884),vec3(1.),smoothstep(.33,.75,clouds(uv+sun.xz*.52)));
+ cloud=mix(cloud,vec3(1.,.67,.49),warm*.56)*(1.-.49*rain);
+ cloud=mix(cloud,vec3(.14,.18,.31),night);
+ c=mix(c,cloud,vol*smoothstep(.003,.13,h));
+ c+=mix(vec3(1.,.895,.76),vec3(.57,.71,1.),night)*(.018/(1.012-q)+smoothstep(.99978,.99994,q))*(1.-.95*rain)*(1.-.8*vol)*(1.-night*.88);
+ return c;
+}
+`;
+const boxVS=`
+varying vec3 wp,N,tint,localPos,sz;
+varying vec4 sunCoord;
+uniform mat4 sunVP;
+void main(){
+ vec4 p=instanceMatrix*vec4(position,1.);
+ wp=p.xyz;localPos=position;sz=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+ N=normalize(mat3(instanceMatrix)*normal);
+ tint=instanceColor;
+ sunCoord=sunVP*vec4(wp+N*.065,1.);
+ gl_Position=projectionMatrix*viewMatrix*p;
+}`;
+const boxFS=skyGLSL+`
+varying vec3 wp,N,tint,localPos,sz;
+varying vec4 sunCoord;
+uniform sampler2D shade;
+uniform float texel;
+uniform float wetLevel;
+uniform sampler2D windowImage;
+uniform vec4 windowPlane;
+uniform mat4 windowVP;
+uniform float reflective;
+uniform sampler2D borough;
+uniform sampler2D wetImage;
+uniform mat4 wetVP;
+float visibility(){
+ vec3 p=sunCoord.xyz*.5+.5;
+ if(max(abs(p.x-.5),abs(p.y-.5))>.499)return 1.;
+ float z=p.z-.00019;
+ vec2 base=floor(p.xy/texel-.5)*texel+.5*texel;
+ vec2 f=(p.xy-base)/texel;
+ vec4 a=vec4(texture2D(shade,base).x,texture2D(shade,base+vec2(texel,0.)).x,texture2D(shade,base+vec2(0.,texel)).x,texture2D(shade,base+texel).x);
+ a=step(vec4(z),a);
+ return mix(mix(a.x,a.y,f.x),mix(a.z,a.w,f.x),f.y);
+}
+float hash(float n){return fract(sin(n*13.317)*43758.54);}
+void main(){
+ vec3 toCam=cameraPosition-wp;
+ float range=length(toCam);
+ vec3 v=normalize(toCam);
+ vec3 n=gl_FrontFacing?N:-N;
+ float light=max(0.,dot(n,sun));
+ vec3 color;float alpha=1.;
+ #ifdef WINDOW
+ vec3 refl=reflect(-v,n);
+ float fres=pow(1.-abs(dot(v,n)),3.);
+ vec3 env=mix(vec3(.36,.48,.53),vec3(.75,.89,.99),smoothstep(-.35,.6,refl.y));
+ float u=atan(refl.x,refl.z)*17.;
+ float r=hash(floor(u));
+ float roof=.03+r*r*.36;
+ float edge=abs(fract(u)-.5);
+ vec2 win=fract(vec2(u*7.,refl.y*75.));
+ float b=step(refl.y,roof)*step(edge,.475)*smoothstep(-.65,-.08,refl.y);
+ vec3 city=mix(vec3(.19,.33,.43),vec3(.48,.64,.72),r)+step(.89,win.y)*.085+step(.86,win.x)*.04;
+ env=mix(env,city,b*.91);
+ float frame=1.-smoothstep(.0,.12,min((.5-abs(localPos.y))*sz.y,(.5-abs(localPos.x+localPos.z-sign(localPos.x+localPos.z)*.5))*4.));
+ env=mix(env,env*vec3(.12,.17,.34),night);
+ vec4 clip=windowVP*vec4(wp,1.);
+ vec2 mirrorUV=clip.xy/clip.w*.5+.5;
+ float facing=abs(dot(windowPlane,vec4(wp,1.)));
+ if(facing<.09&&reflective>.5&&clip.w>0.&&max(abs(mirrorUV.x-.5),abs(mirrorUV.y-.5))<.5){
+   vec2 ripple=vec2(noise2(wp.xy*72.),noise2(wp.zy*81.))-.5;
+   env=mix(env,texture2D(windowImage,mirrorUV+ripple*.002*rain).rgb,.91);
+ }
+ color=env*tint+pow(max(0.,dot(refl,sun)),90.)*vec3(1.,.92,.7)*(1.-night);
+ color*=.93+.07*visibility();
+ color*=1.-.15*frame;
+ float on=hash(floor((wp.x+wp.z)*.233)+floor(wp.y*.25)*17.);
+ float lightBand=smoothstep(.46,.49,fract(wp.y*.25))*step(fract(wp.y*.25),.81);
+ float blind=.75+.25*smoothstep(.2,.27,fract(wp.y*4.3));
+ color+=night*step(.53,on)*mix(vec3(.44,.62,1.),vec3(1.,.86,.65),step(.78,on))*(.29+.56*smoothstep(2.,34.,range))*(blind+.37*lightBand);
+ alpha=clamp(.33+fres*.61+smoothstep(3.,38.,range)*.48,.24,.94);
+ #else
+ float vis=light>0.?visibility():0.;
+ vec3 amb=mix(vec3(.29,.32,.447),vec3(.535,.598,.76),n.y*.5+.5);
+ amb*=.77+.23*smoothstep(0.,23.,wp.y);
+ vec2 proj=abs(n.y)>.7?wp.xz:vec2(wp.x+wp.z,wp.y);
+ float grainA=noise2(proj*72.)-.5;
+ float detail=grainA*.08+(noise2(proj*5.)-.5)*.052+(noise2(proj*.7)-.5)*.074;
+ detail-=.036*smoothstep(.982,1.,fract(proj.x*.33))*(1.-smoothstep(8.,30.,range));
+ vec3 diffuse=tint;
+ float occlusion=1.;
+ vec4 cell=texture2D(borough,wp.xz/512.+.5);
+ vec2 delta=wp.xz-(cell.xy*510.-256.);
+ vec2 block=abs(delta);
+ float wallDist=max(block.x,block.y);
+ float inside=(1.-smoothstep(10.7,11.3,wallDist))*step(wp.y,cell.z*1020.-.055);
+ if(n.y>.7&&wp.y<.21){
+  float wall=max(block.x,block.y)-11.;
+  occlusion*=.6+.4*smoothstep(0.,2.4,wall);
+  if(min(sz.x,sz.z)>100.)detail+=.13*grainA;
+ }
+ if(n.y>.72&&sz.y<.31&&max(sz.x,sz.z)>6.){
+  vec2 tile=abs(fract(proj*.5)-.5);
+  detail-=.052*smoothstep(.492,.5,max(tile.x,tile.y))*(1.-smoothstep(9.,38.,range));
+  occlusion*=.77+.23*smoothstep(.0,1.1,11.-max(block.x,block.y));
+ }
+ if(abs(n.y)<.1&&sz.y>1.3){
+  float fy=fract((wp.y+.005)/4.);
+  occlusion*=.8+.2*smoothstep(0.,.22,min(fy,1.-fy)*1.6);
+ }
+ vec3 halfV=normalize(sun+v);
+ float spec=pow(max(0.,dot(halfV,n)),34.)*.095;
+ #ifdef FITTINGS
+   // Natural timber, woven upholstery, screen glass and polished hardware.
+   if(distance(tint,vec3(.733,.529,.349))<.025){
+     detail+=.17*(noise2(proj*vec2(7.,82.)+noise2(proj*3.)*.49)-.5);
+     spec*=1.7;
+   }else if(distance(tint,vec3(.463,.792,.945))<.04){
+     spec*=4.;
+     diffuse+=vec3(.23,.32,.33)*(.65+.35*night);
+   }else if(abs(tint.r-.86)<.015&&abs(tint.g-.718)<.014){
+     spec*=6.;diffuse+=.18*reflect(-v,n).y;
+   }else{
+     detail+=.036*sin(proj.x*365.)*sin(proj.y*400.)*(1.-smoothstep(.002,.009,length(fwidth(proj))));
+   }
+ #endif
+ vec3 direct=mix(vec3(.79,.72,.615),vec3(1.27,.68,.32),warm)*(1.-rain*.78);
+ color=diffuse*(1.+detail)*(amb*occlusion+direct*light*vis)+spec*vis;
+ color=mix(color,color*vec3(.29,.365,.55),night);
+ if(inside>0.){
+   float tile=fract(wp.y*.25);
+   vec2 area=mod(delta+vec2(2.8,3.),vec2(5.6,6.))-vec2(2.8,3.);
+   float localLight=.14+.39*exp(-.13*dot(area,area))*(.56+.44*tile);
+   color+=diffuse*localLight*vec3(.97,.914,.82)*inside*(.6+night*.58);
+ }
+ if(n.y>.75&&rain>.0&&inside<.2){
+   vec3 r=reflect(-v,n);
+   float wet=.15+.64*smoothstep(.24,.69,noise2(proj*.63));
+   color*=1.-.35*wet;
+   color+=wet*(.1+.5*pow(1.-abs(dot(n,v)),3.))*hazeColor();
+   color+=pow(max(0.,dot(r,sun)),69.)*vis*.62;
+   if(wp.y<.25&&wetLevel<0.){
+     vec4 refl=wetVP*vec4(wp,1.);
+     vec2 uv=refl.xy/refl.w*.5+.5;
+     uv+=vec2(grainA,noise2(proj*17.+clock*3.)-.5)*.013;
+     color=mix(color,texture2D(wetImage,uv).rgb,wet*(.16+.39*pow(1.-abs(v.y),2.)));
+   }
+ }
+ if(sz.y>=15.95&&abs(sz.x-22.)<.025&&abs(sz.z-22.)<.025){
+   float u=(abs(n.x)>.5?localPos.z:localPos.x)*22.;
+   float fy=fract((wp.y+.63)/4.);
+   vec3 r=reflect(-v,n);
+   float panel=hash(floor(u/4.3+.5)+floor(wp.y/4.)*17.);
+   vec3 panes=mix(vec3(.18,.325,.415),vec3(.59,.785,.934),smoothstep(-.68,.35,r.y)+.16*panel);
+   vec3 trim=vec3(.94,.965,.98)*(amb+vec3(.61,.53,.43)*light*vis);
+   color=tint.r<.3?mix(panes,trim,step(.955,fract(u/4.3+.5))*.68):trim*(.986+.025*panel);
+   bool slit=abs(u)<2.12||mod(floor(wp.y*.25),4.)<.5&&abs(u)<6.3;
+   if(tint.r>.3&&slit&&fy>.24&&fy<.88)color=mix(vec3(.105,.143,.214),panes,.19);
+   if(fy<.166||abs(u)>10.1||n.y>.5)color=trim;
+   
+   color*=1.-night*.79;
+   if(abs(n.y)<.5&&(slit||tint.r<.3)&&fy>.35&&fy<.91&&fract(u/4.3+.5)<.9&&panel>.6)
+     color+=night*mix(vec3(.22,.45,.74),vec3(.95,.73,.5),step(.8,panel));
+ }
+ color+=max(vec3(0.),diffuse-.985)*.8;
+ if(tint.r>.96&&tint.g<.4) color+=vec3(.15,.025,.0)*(1.+night*2.6);
+ if(tint.r>.99&&tint.g>.99)color+=(night+.2)*vec3(1.,.93,.81);
+ if(tint.b>.998&&tint.g>.85&&tint.r<.9)color+=night*vec3(.31,.73,1.12);
+ if(night>0.&&sz.y>=3.66&&sz.y<3.8&&abs(n.y)<.1&&wallDist>10.75){
+   float aperture=fract(wp.y*.25);
+   float r=hash(floor((wp.x+wp.z)*.211)+floor(wp.y*.25)*13.);
+   float row=smoothstep(.715,.76,aperture)*(1.-smoothstep(.785,.82,aperture));
+   float reveal=step(.55,r)*smoothstep(14.,62.,range);
+   color+=night*reveal*mix(vec3(.39,.62,1.),vec3(1.,.84,.57),step(.86,r))*(row+.13*aperture);
+ }
+ if(night>.0){
+   vec3 lamp=vec3(delta.x-14.7,wp.y-4.8,delta.y-10.);
+   color+=vec3(1.,.77,.48)*night*.7*exp(-.031*dot(lamp,lamp));
+   float entrance=min(abs(delta.x),abs(delta.y));
+   color+=vec3(.58,.75,1.)*night*.62*exp(-.098*(entrance*entrance+pow(abs(wallDist-11.),2.)+pow(abs(wp.y-2.),2.)));
+   if(wp.y>cell.z*1020.-.05&&wallDist<11.2)color+=night*diffuse*vec3(.092,.103,.135);
+   if(sz.y>15.&&range>155.&&abs(n.y)<.1){
+     vec2 lights=vec2((wp.x+wp.z)/2.6,wp.y*.24);
+     float pattern=hash(floor(lights.x)*.63+floor(lights.y)*18.);
+     if(pattern>.55&&fract(lights.y)<.64&&fract(lights.x)<.79)color+=vec3(.38,.51,.72)*night;
+   }
+ }
+ #endif
+ float haze=1.-exp(-range*range*.0000038-range*(.00071+rain*.0016));
+ vec3 fog=mix(hazeColor(),vec3(1.,.949,.865),pow(max(0.,dot(-v,sun)),10.)*(1.-night));
+ color=mix(color,fog,haze);
+ color+=night*vec3(.07,.117,.216)*exp(-abs(wp.y-24.)*.017)*smoothstep(12.,155.,range);
+ if(wp.y<wetLevel)color*=vec3(.34,.69,.81);
+ gl_FragColor=vec4(color,alpha);
+}`;
+function lighting(renderer,scene,cam){
+ const sun=V(.69,.76,-.46).normalize();
+ const bytes=new Uint8Array(256*256),rand=randomSequence(421);
+ for(let i=0;i<bytes.length;i++)bytes[i]=rand()*256;
+ const grain=new THREE.DataTexture(bytes,256,256,THREE.RedFormat);
+ grain.wrapS=grain.wrapT=THREE.RepeatWrapping;
+ grain.magFilter=THREE.LinearFilter;grain.minFilter=THREE.LinearMipmapLinearFilter;grain.generateMipmaps=true;grain.needsUpdate=true;
+ const resolution=Math.min(renderer.capabilities.maxTextureSize,4096);
+ const depth=new THREE.WebGLRenderTarget(resolution,resolution);
+ depth.depthTexture=new THREE.DepthTexture(resolution,resolution,THREE.UnsignedIntType);
+ const sunCam=new THREE.OrthographicCamera(-326,326,326,-326,1,1000);
+ sunCam.position.copy(sun).multiplyScalar(480).add(V(0,73,0));sunCam.lookAt(0,73,0);sunCam.updateMatrixWorld();
+ const windowTarget=new THREE.WebGLRenderTarget(768,432);
+ const locations=new Uint8Array(512*512*4);
+ for(let j=0;j<512;j++)for(let i=0;i<512;i++){
+   const b=world.nearest(i-256,j-256),k=(j*512+i)*4;
+   locations[k]=Math.round((b.x+256)/2);locations[k+1]=Math.round((b.z+256)/2);locations[k+2]=b.floors;
+ }
+ const borough=new THREE.DataTexture(locations,512,512);borough.needsUpdate=true;
+ const uniforms={night:{value:0},warm:{value:0},rain:{value:0},clock:{value:0},
+  borough:{value:borough},wetImage:{value:null},wetVP:{value:new THREE.Matrix4()},
+  windowImage:{value:windowTarget.texture},windowVP:{value:new THREE.Matrix4()},windowPlane:{value:new THREE.Vector4()},reflective:{value:0},
+  sun:{value:sun},grain:{value:grain},shade:{value:depth.depthTexture},texel:{value:1/resolution},
+  sunVP:{value:new THREE.Matrix4().multiplyMatrices(sunCam.projectionMatrix,sunCam.matrixWorldInverse)},wetLevel:{value:-8}};
+ const basic=new THREE.ShaderMaterial({uniforms,vertexShader:boxVS,fragmentShader:boxFS});
+ const glass=new THREE.ShaderMaterial({uniforms,vertexShader:boxVS,fragmentShader:boxFS,defines:{WINDOW:1},transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
+ const sky=new THREE.Mesh(new THREE.SphereGeometry(850,40,20),new THREE.ShaderMaterial({
+   side:THREE.BackSide,depthWrite:false,uniforms,
+   vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
+   fragmentShader:skyGLSL+`varying vec3 ray;void main(){gl_FragColor=vec4(skyColor(normalize(ray)),1.);}`
+ }));
+ sky.frustumCulled=false;sky.renderOrder=4;scene.add(sky);
+ const mirror=new THREE.WebGLRenderTarget(640,360),mirrorCam=new THREE.PerspectiveCamera();
+ const reflMatrix=new THREE.Matrix4();
+ const water=new THREE.Mesh(new THREE.PlaneGeometry(1300,1300),new THREE.ShaderMaterial({
+   uniforms:{...uniforms,t:{value:0},refl:{value:mirror.texture},reflVP:{value:reflMatrix}},side:THREE.DoubleSide,
+   vertexShader:`varying vec3 pos;varying vec4 rp;uniform mat4 reflVP;
+    void main(){pos=(modelMatrix*vec4(position,1.)).xyz;rp=reflVP*vec4(pos,1.);gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
+   fragmentShader:skyGLSL+`
+   varying vec3 pos;varying vec4 rp;uniform float t;uniform sampler2D refl;
+   float wave(vec2 uv){
+    return noise2(uv*vec2(.48,1.47)+t*.61)*.53+noise2(uv*vec2(1.6,4.)-t*.93)*.31+noise2(uv*vec2(5.,13.)+t*1.1)*.16;
+   }
+   void main(){
+    vec3 eye=normalize(cameraPosition-pos);vec2 uv=pos.xz;
+    float h=wave(uv);vec2 dn=vec2(h-wave(uv+vec2(.095,0.)),h-wave(uv+vec2(0.,.095)));
+    vec3 n=normalize(vec3(dn.x,1.,dn.y));
+    vec3 r=reflect(-eye,n);
+    float f=pow(1.-abs(dot(n,eye)),3.);
+    vec2 tc=rp.xy/rp.w*.5+.5+dn*.07;
+    vec3 env=texture2D(refl,tc).rgb;
+    vec3 col=mix((vec3(.026,.245,.31)+h*vec3(.03,.16,.2))*(1.-night*.79),env,.41+.55*f);
+    float d=length(cameraPosition-pos);
+    col+=vec3(1.,.91,.7)*pow(max(0.,dot(sun,r)),270.)*2.;
+    col=mix(col,hazeColor(),smoothstep(80.,360.,d));
+    gl_FragColor=vec4(col,1.);
+   }`
+ }));
+ water.rotation.x=-Math.PI/2;scene.add(water);
+ const override=new THREE.MeshDepthMaterial();
+ function bake(){
+   sky.visible=water.visible=false;
+   scene.overrideMaterial=override;renderer.setRenderTarget(depth);renderer.render(scene,sunCam);
+   scene.overrideMaterial=null;renderer.setRenderTarget(null);sky.visible=water.visible=true;
+ }
+ const finish=atmosphere(renderer,scene,cam,uniforms);
+ let frame=0,solar=-100;
+ function setTime(mode,storm,phase){
+   const hour=mode==="cycle"?(5+phase*24)%24:({day:12,morning:6.7,dusk:17.65,night:23})[mode];
+   const elev=Math.sin((hour-6)*Math.PI/12);
+   const night=1-clamp((elev+.21)*4,0,1);
+   uniforms.night.value=night;
+   uniforms.warm.value=(1-night)*(1-clamp((elev-.03)*1.8,0,1));
+   uniforms.rain.value=storm?1:0;
+   if(Math.abs(hour-solar)>.14){
+     solar=hour;
+     sun.set(-Math.cos((hour-8)*Math.PI/12),Math.max(.135,Math.abs(elev)*.85),Math.cos((hour-9)*Math.PI/12)).normalize();
+     sunCam.position.copy(sun).multiplyScalar(480).add(V(0,73,0));sunCam.lookAt(0,73,0);sunCam.updateMatrixWorld();
+     uniforms.sunVP.value.multiplyMatrices(sunCam.projectionMatrix,sunCam.matrixWorldInverse);
+     if(light.shadows)light.shadows();
+   }
+ }
+ // Reflect the camera across the most prominent nearby curtain wall.
+ function windows(){
+   const pos=cam.position,dir=cam.getWorldDirection(V());
+   let best=-1,normal,point;
+   for(const b of world.buildings){
+     if(dist(b,pos)>42||pos.y>b.h+8)continue;
+     for(const s of [-1,1])for(const axis of [0,1]){
+       const n=axis?V(s,0,0):V(0,0,s),a=V(b.x,clamp(pos.y,1,b.h-1),b.z).addScaledVector(n,10.91);
+       const vec=a.clone().sub(pos),len=vec.length(),fwd=dir.dot(vec)/len;
+       const score=(fwd+.22)*Math.abs(n.dot(dir))/(len+4);
+       if(n.dot(vec)<-.07&&score>best){best=score;normal=n;point=a}
+     }
+   }
+   uniforms.reflective.value=0;
+   if(best<.004)return;
+   const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(normal,point);
+   uniforms.windowPlane.value.set(normal.x,normal.y,normal.z,plane.constant);
+   mirrorCam.copy(cam);
+   mirrorCam.position.addScaledVector(normal,-2*plane.distanceToPoint(pos));
+   const aim=dir.reflect(normal).add(mirrorCam.position);
+   mirrorCam.up.copy(V(0,1,0).applyQuaternion(cam.quaternion)).reflect(normal);
+   mirrorCam.lookAt(aim);mirrorCam.updateMatrixWorld();
+   plane.applyMatrix4(mirrorCam.matrixWorldInverse);
+   const c=new THREE.Vector4(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);
+   const m=mirrorCam.projectionMatrix.elements;
+   const q=new THREE.Vector4((Math.sign(c.x)+m[8])/m[0],(Math.sign(c.y)+m[9])/m[5],-1,(1+m[10])/m[14]);
+   c.multiplyScalar(2/c.dot(q));m[2]=c.x;m[6]=c.y;m[10]=c.z+1;m[14]=c.w;
+   uniforms.windowVP.value.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);
+   glass.visible=false;renderer.setRenderTarget(windowTarget);renderer.render(scene,mirrorCam);
+   renderer.setRenderTarget(null);glass.visible=true;uniforms.reflective.value=1;
+ }
+ function draw(y,t,quality){
+   uniforms.clock.value=t;
+   uniforms.wetLevel.value=water.position.y=y;water.material.uniforms.t.value=t;
+   water.visible=y>-.05||Math.max(Math.abs(cam.position.x),Math.abs(cam.position.z))>120;
+   const visible=water.visible,planeY=visible?y:.05;
+   if((visible||uniforms.rain.value)&&frame++%(quality?2:5)===0){
+     mirrorCam.copy(cam);mirrorCam.position.y=2*planeY-cam.position.y;
+     const dir=cam.getWorldDirection(V());dir.y*=-1;
+     mirrorCam.up.set(0,-1,0);mirrorCam.lookAt(mirrorCam.position.clone().add(dir));mirrorCam.updateMatrixWorld();
+     // Oblique near clipping plane at sea level.
+     const plane=new THREE.Plane(V(0,1,0),-planeY).applyMatrix4(mirrorCam.matrixWorldInverse);
+     const c=new THREE.Vector4(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);
+     const m=mirrorCam.projectionMatrix.elements;
+     const q=new THREE.Vector4((Math.sign(c.x)+m[8])/m[0],(Math.sign(c.y)+m[9])/m[5],-1,(1+m[10])/m[14]);
+     c.multiplyScalar(2/c.dot(q));m[2]=c.x;m[6]=c.y;m[10]=c.z+1;m[14]=c.w;
+     reflMatrix.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);
+     uniforms.wetImage.value=null;
+     water.visible=false;renderer.setRenderTarget(mirror);renderer.render(scene,mirrorCam);renderer.setRenderTarget(null);water.visible=visible;
+     uniforms.wetVP.value.copy(reflMatrix);uniforms.wetImage.value=mirror.texture;
+   }
+   if(quality)windows();else uniforms.reflective.value=0;
+   finish(quality);
+ }
+ return {basic,glass,bake,draw,setTime};
+}

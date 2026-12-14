@@ -1,0 +1,254 @@
+"use strict";
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), mix=(a,b,t)=>a+(b-a)*t;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+function randomSequence(seed){
+  return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+}
+const districts=[
+  {name:"白帆港",en:"MARINA",color:0x009baa},
+  {name:"日冕工坊",en:"FOUNDRY",color:0xf1a221},
+  {name:"青屿花园",en:"GARDENS",color:0x5ba477},
+  {name:"棱镜湾",en:"PRISM",color:0x6756c2},
+  {name:"中央商务区",en:"CENTRAL",color:0xf44119}
+];
+const STEP=32, HALF=11, LIMIT=249, GOAL=308, RED=0xff451b;
+const sector=i=>i< -2?-1:i>2?1:0;
+function site(i,j){
+  const x=i*STEP+sector(i)*(i>2?55:50)+sector(j)*12;
+  const z=j*STEP+sector(j)*51-sector(i)*13;
+  return {x:x+(i< -2?-5:0)+(j>3?7:j< -3?-7:0),
+          z:z+(j>2?6:0)+(i< -3?(j>2?1:9):i>3?-8:0)};
+}
+let TIME=600;
+const uses=["住宅","办公楼","博物馆","酒店","设计工作室"];
+const hubs=[
+  {name:"中央商务区",i:0,j:0,dx:-1,dz:-1,levels:[77,44,49,32]},
+  {name:"东岸金融港",i:3,j:-3,dx:1,dz:-1,levels:[68,54,39,27]},
+  {name:"西湾商务区",i:-3,j:3,dx:-1,dz:1,levels:[57,45,36,26]}
+];
+function business(i,j){
+ for(const h of hubs){
+   const u=(i-h.i)*h.dx,v=(j-h.j)*h.dz;
+   if((u===0||u===1)&&(v===0||v===1))return {name:h.name,height:h.levels[u+2*v]};
+ }
+}
+const district=(i,j)=>business(i,j)?4:j<0?(i<0?0:1):(i<0?2:3);
+const cellKey=(i,j)=>i*1000+j;
+function city(){
+  const rand=randomSequence(732),buildings=[],grid=new Map(),links=[],hash=new Map(),panes=[],pads=[],lines=[],ladders=[],pits=[],drops=[];
+  const at=(i,j)=>grid.get(cellKey(i,j));
+  function nearest(x,z){
+    let result=null,best=Infinity;
+    for(const b of buildings){
+      const d=(x-b.x)**2+(z-b.z)**2;
+      if(d<best){best=d;result=b}
+    }
+    return result;
+  }
+  function register(o){
+    for(let i=Math.floor(o.l/8);i<=Math.floor(o.r/8);i++)
+      for(let j=Math.floor(o.n/8);j<=Math.floor(o.s/8);j++){
+        const k=cellKey(i,j);
+        if(!hash.has(k)) hash.set(k,[]);
+        hash.get(k).push(o);
+      }
+    return o;
+  }
+  function around(x,z,r=1){
+    const a=[];
+    for(let i=Math.floor((x-r)/8);i<=Math.floor((x+r)/8);i++)
+      for(let j=Math.floor((z-r)/8);j<=Math.floor((z+r)/8);j++){
+        const set=hash.get(cellKey(i,j));
+        if(set)for(const o of set)if(o.r>=x-r&&o.l<=x+r&&o.n<=z+r&&o.s>=z-r&&!o.broken&&!a.includes(o))a.push(o);
+      }
+    return a;
+  }
+  function solid(x,y,z,w,h,d,type="wall"){
+    return register({x,y,z,w,h,d,l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2,lo:y-h/2,hi:y+h/2,type});
+  }
+  function slope(x,y,z,len,rise,width,alongZ=false){
+    const o=solid(x,y+rise/2,z,alongZ?width:len,Math.abs(rise)+.18,alongZ?len:width,"slope");
+    Object.assign(o,{len,rise,width,alongZ,base:y});
+    return o;
+  }
+  for(let j=-5;j<=5;j++) for(let i=-5;i<=5;i++){
+    const zone=district(i,j),{x,z}=site(i,j);
+    const hub=business(i,j);
+    const radius=Math.min(...hubs.map(a=>Math.hypot(i-a.i,j-a.j)));
+    // Secondary peaks, transitional mixed-use blocks and low-rise precincts.
+    const local=r=>Math.exp(-r*r/3);
+    const secondary=[[3,2,27],[-4,-2,32],[1,4,16],[-2,-5,19],[5,0,14]]
+      .reduce((acc,[u,v,boost])=>acc+boost*local(Math.hypot(u-i,v-j)*1.61),0);
+    const rise=(radius<=1.1?13:radius<2.1?6:radius<3?2:0)+secondary;
+    let floors=hub?.height??Math.max(5,Math.round(5+rand()**1.65*10+rise));
+    const b={hub,x,z,i,j,zone,floors,h:floors*4,index:buildings.length,parts:[],ramps:[],windows:[],bridges:{},links:[],accent:districts[zone].color};
+    b.curtain=zone===4?[48,61].includes(b.index):b.index%13===4;
+    b.portals=new Set();
+    b.use=zone===4?1:(b.index*3+zone+Math.abs(i*j))%5;
+    b.buildingSite=zone!==4&&(zone===1&&b.index%4===0||b.index%19===0||b.index===80);
+    buildings.push(b);grid.set(cellKey(i,j),b);
+  }
+  // Renormalize the residential and mixed-use mass without flattening the peaks.
+  const stock=buildings.filter(b=>!b.hub);
+  const total=stock.reduce((s,b)=>s+b.floors-4,0);
+  for(const b of stock)b.floors=4+Math.round((b.floors-4)*(1308-stock.length*4)/total);
+  let delta=1862-buildings.reduce((s,b)=>s+b.floors,0);
+  for(const b of stock)if(delta&&b.floors>6){b.floors+=Math.sign(delta);delta-=Math.sign(delta)}
+  for(const b of buildings)b.h=b.floors*4;
+  const ranking=[...buildings].sort((a,b)=>b.h-a.h);
+  assignCompanies(ranking);
+  const target=ranking[1].h;
+  // Every noncentral roof chooses one neighbor closer to the goal. Extra
+  // routes create loops, with some streets deliberately left completely open.
+  for(const b of buildings){
+    const useX=b.i&&(!b.j||rand()<.5);
+    b.next=at(b.i-(useX?Math.sign(b.i):0),b.j-(useX?0:Math.sign(b.j)));
+    const rng=randomSequence((b.index+19)*13371);
+    // A solid service floor interrupts both cores. Other interruptions
+    // alternate between stairs and short open stretches of lift shaft.
+    b.seal=b.index===60?31:b.zone===4?10+Math.floor(rng()*10):
+      (b.index%3===1||b.index===110||b.index===9)?-1:2+Math.floor(rng()*(b.floors-2));
+    b.stairs=[];b.shaft=[];
+    for(let f=0;f<b.floors;f++){
+      const sealed=f===b.seal;
+      b.shaft[f]=!sealed&&f<b.floors-1&&(f+b.index)%4<2;
+      b.stairs[f]=!sealed&&(!b.shaft[f]||rng()<.36);
+    }
+  }
+  at(0,1).next=at(-1,1);at(-1,1).next=at(-1,0);
+  at(1,0).next=at(1,-1);at(1,-1).next=at(0,-1);
+  function topAccessible(a,b){const top=a.h>b.h?a:b;return top.seal<0||top.links.some(l=>l.line||l.pads||l.ramp)}
+  for(const a of buildings)for(const axis of [0,1]){
+    const b=at(a.i+1-axis,a.j+axis);
+    if(!b)continue;
+    if(a.index===60)continue;
+    const main=a.next===b||b.next===a;
+    if(!main&&rand()<.52)continue;
+    const dx=1-axis,dz=axis,x=(a.x+b.x)/2,z=(a.z+b.z)/2;
+    const skew=Math.abs(b.z-a.z-32*dz)+Math.abs(b.x-a.x-32*dx)>0;
+    const min=Math.min(a.floors,b.floors), diff=b.h-a.h;
+    const summit=b.index===60;
+    const level=summit?(axis?40:38):min-1-Math.floor(rand()*Math.min(min-1,4));
+    const link={a,b,x,z,dx,dz,level,axis};
+    links.push(link);a.links.push(link);b.links.push(link);
+    if(summit||rand()<(main?.22:.52)&&!skew&&level>=2){
+      // Broken catwalks are staggered vertically. Neither end may be
+      // immediately beside a sealed floor. The runner must jump the gap.
+      const low=level-1;
+      if(Math.abs(a.seal-level)>1&&Math.abs(b.seal-low)>1){
+        a.portals.add(axis+"/"+level);b.portals.add((axis+2)+"/"+low);
+        link.deck=[solid(x-3.85*dx,level*4-.14,z-3.85*dz,axis?2.8:2.3,.28,axis?2.3:2.8,"deck"),
+                   solid(x+3.45*dx,low*4-.14,z+3.45*dz,axis?3:3.1,.28,axis?3.1:3,"deck")];
+        if(summit||!main)continue;
+      }
+    }
+    if(!skew&&Math.abs(diff)>=8&&topAccessible(a,b)&&(!main||(a.next===b?diff<0:diff>0))&&rand()<.63){
+      const top=diff<0?a:b,low=diff<0?b:a,s=diff<0?1:-1;
+      const pit={x:low.x-s*dx*8,y:low.h,z:low.z-s*dz*8};
+      const drop={x:top.x+s*dx*9,y:top.h,z:top.z+s*dz*9,target:pit};
+      pits.push(pit);drops.push(drop);link.drop=drop;
+    }else if(!skew&&Math.abs(diff)<=8&&rand()<.55){
+      link.ramp=slope(x,(a.h+b.h)/2-diff/2,z,10,diff,3.6,!!axis);
+    }else if(!skew&&Math.abs(diff)<=4&&rand()<.66){
+      link.pads=[a,b].map((c,k)=>{
+        const s=k?-1:1,t=k?a:b;
+        const p={x:c.x+s*dx*9,y:c.h,z:c.z+s*dz*9,dx:s*dx,dz:s*dz,target:t};
+        pads.push(p);return p;
+      });
+    }else{
+      const end=(c,s)=>({x:c.x+s*dx*8.7,y:c.h,z:c.z+s*dz*8.7});
+      link.line={a:end(a,1),b:end(b,-1)};
+      lines.push(link.line);
+    }
+  }
+  routePlan(buildings,links,lines,solid);
+  const districts3d=cityBlocks({at,buildings,solid,slope,links});
+  const sites=planRoofs(ranking,solid,slope,districts3d);
+  for(const b of buildings){
+    const {x,z,h,floors,parts,accent}=b;
+    function part(px,y,pz,w,t,d,col,type="wall",inside=false){
+      const o=solid(x+px,y,z+pz,w,t,d,type);
+      o.col=col;o.inside=inside;parts.push(o);return o;
+    }
+    buildWings(b,districts3d,part,solid);
+    const white=0xe9eef1, graphite=0x364752;
+    for(let f=0;f<=floors;f++){
+      const y=f*4;
+      const hall=b.atria.find(a=>f>=a.f&&f<=a.f+2);
+      if(f){
+        // Leave only two service openings. The central lobby stays level.
+        for(const [l,r,n,d] of [[-11,11,-11,-5.6],[-11,11,-2,hall&&f>hall.f?2.28:11],[-11,-6.4,-5.6,-2],[-.6,7.4,-5.6,-2],[10.6,11,-5.6,-2]])
+          part((l+r)/2,y-.14,(n+d)/2,r-l,.28,d-n,white,"slab");
+        if(hall&&f>hall.f){
+          part(0,y-.14,10.98,22,.28,.04,white,"slab");
+        }
+        if(!b.stairs[f-1])part(-3.5,y-.14,-3.8,5.8,.28,3.6,white,"slab");
+        if(!b.shaft[f-1])part(9,y-.14,-3.8,3.2,.28,3.6,white,"slab");
+      }
+      if(f===floors)break;
+      if(b.stairs[f]){
+        b.ramps.push(slope(x-4.4,y,z-4.7,4,2,1.8),slope(x-4.4,y+4,z-2.9,4,-2,1.8));
+        part(-1.5,y+1.9,-3.8,1.8,.2,3.6,0xbac5c9,"slab");
+      }else part(-6.31,y+1.85,-4.7,.22,3.7,1.8,graphite,"shutter",true);
+      if(!b.shaft[f]&&!b.shaft[f-1])part(7.44,y+1.35,-3.8,.14,2.7,2.2,graphite,"shutter",true);
+      part(-3.5,y+1.86,-1.96,5.88,3.72,.12,white,"wall",true);
+      part(-.59,y+1.86,-3.8,.15,3.72,3.68,accent,"wall",true);
+      part(-3.5,y+1.86,-5.66,5.88,3.72,.12,white,"wall",true);
+      part(9,y+1.86,-5.65,3.22,3.72,.15,graphite,"wall",true);
+      part(9,y+1.86,-1.96,3.22,3.72,.12,graphite,"wall",true);
+      for(const side of [-1,1])part(7.4,y+1.86,-3.8+side*1.45,.16,3.72,.72,graphite,"wall",true);
+      part(7.4,y+3.2,-3.8,.16,1,2.26,accent,"wall",true);
+      if(hall)atriumRoom(b,hall,f,part,districts3d.grips);else floorPlan(b,f,part);
+      for(let side=0;side<4;side++){
+        const S=side<2?1:-1,alongZ=side%2===0;
+        function facade(u,height,len,t,d,col,type){
+          return part(alongZ?10.91*S:u,y+height,alongZ?u:10.91*S,alongZ?d:len,t,alongZ?len:d,col,type);
+        }
+        const wing=b.wings.find(a=>a.f===f&&a.side===side);
+        const door=!!wing||f===0||b.portals.has(side+"/"+f);
+        const siteOpen=b.buildingSite&&f>=floors-3;
+        const ribbon=(f+side+b.index)%4===0;
+        const shutter=side===((b.index+1)%4);
+        if(!b.curtain&&!siteOpen&&!door&&!ribbon&&shutter&&![2,-2].some(k=>b.portals.has(side+'/'+f+'/'+k))){
+          facade(0,1.86,22,3.72,.29,white,"concrete");
+          continue;
+        }
+        for(let k=-2;k<=2;k++){
+          const u=k*4.36;
+          if(wing&&Math.abs(u-wing.shift)+2.15<=wing.span+.15)continue;
+          if(siteOpen||door&&k===0||b.portals.has(side+"/"+f+"/"+k))continue;
+          if(b.curtain){
+            const g=facade(u,1.86,4.36,3.72,.075,0x89afcf,"glass");
+            g.side=side;g.id=panes.length;panes.push(g);b.windows.push(g);
+          }else if((!shutter&&(k===0&&f%3!==0||ribbon&&Math.abs(k)<2))||f===0&&Math.abs(k)===1){
+            // Open recessed loggias are real routes, not breakable wall tiles.
+            facade(u,3.39,4.36,.66,.32,white,"concrete");
+            facade(u,.16,4.36,.32,.34,0xb5bdc9,"concrete");
+          }else{
+            facade(u,1.86,4.36,3.72,.29,white,"concrete");
+          }
+        }
+        for(const u of [-10.8,-6.54,-2.18,2.18,6.54,10.8]){
+          if(b.curtain||siteOpen||Math.abs(u)>10)facade(u,1.86,Math.abs(u)>10?.39:.13,3.74,.34,b.curtain?graphite:white);
+        }
+      }
+    }
+    for(let start=0;start<floors;start++)if(b.shaft[start]&&!b.shaft[start-1]){
+      let end=start+1;
+      while(b.shaft[end])end++;
+      ladders.push({x:x+8.83,z:z-3.8,base:start*4,y:end*4,kind:"shaft",b});
+    }
+    if(b.buildingSite)ladders.push({x:x+8.6,z:z-6.56,y:h+13.35,base:h,kind:"crane",b});
+    if(!b.place)for(const s of [-1,1]){
+      part(s*6.6,h+.72,s*6.5,3.4,1.44,2.25,0xd4dce0,"vent");
+      part(s*5,h+.46,-s*5,3,.92,.55,RED,"prop");
+    }
+    // Low street barriers and underpasses leave an unobstructed center lane.
+    part(13,.51,-5,.68,1.02,3.3,RED,"prop");
+    part(-5,1.68,-13,4.2,1.0,.45,accent,"prop");
+    for(const s of [-1,1])part(-5+2*s,.6,-13,.18,1.2,.4,graphite);
+  }
+  routeCables(links,around);
+  return {target,sites,ranking,districts3d,buildings,links,panes,pads,lines,ladders,pits,drops,nearest,around,at,solid};
+}
+const slopeY=(o,x,z)=>o.surface?o.surface(x,z):o.base+o.rise*(.5+clamp(((o.alongZ?z-o.z:x-o.x)/o.len),-.5,.5));
