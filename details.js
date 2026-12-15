@@ -51,6 +51,7 @@ function landscape(box,beam,label,commit,w){
    const point=(t,offset,h)=>rot?V(t,h,at(s,t)+offset):V(at(s,t)+offset,h,t);
    for(let t=-224;t<224;t+=4){
      if(Math.abs(t)<88)continue;
+     if(![-17,0,17].every(d=>{const p=point(t,d,0);return p.z+5<quay(p.x)}))continue;
      const a=point(t,0,.06),b=point(t+4,0,.06),r=-Math.atan2(b.z-a.z,b.x-a.x);
      function strip(offset,width,col,y,len=.25){
        const m=point(t+2,offset,y);

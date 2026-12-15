@@ -87,3 +87,11 @@ input[type=range]{width:50%}input[type=checkbox]{width:23px;height:23px}
 #floorInfo{margin-top:1vw;font-size:1.03vw;color:#ccdeeb}
 @media(max-width:920px){#profile{width:42vw;right:2vw}.row button{font-size:13px}#go{gap:1em}}
 @media(max-width:760px),(max-height:550px){.keys{grid-template-columns:1fr}.row{gap:8px}#go{gap:18px}.brand{font-size:15px}.brand svg{width:32px}#audio span,#mission{display:none}footer{justify-content:flex-end}#tour button{width:35px;height:35px;min-width:35px}#district{font-size:13px}#story{font-size:13px}.row button{height:40px;font-size:14px}.buttons button{height:34px;min-width:34px}#nav{bottom:2%}}
+
+#vitals{position:absolute;left:3%;bottom:calc(5% + 92px);font:600 13px/1.6 var(--mono);background:#0b2134bf;padding:10px 15px;min-width:190px;border-radius:3px}
+#health{height:5px;background:#ffffff44;margin-bottom:6px}
+#health i{display:block;height:100%;background:#87f2d6;transition:width .14s}
+#prefs input[type=number]{width:70px;padding:5px;background:#19364b;color:white;border:1px solid #aabfcc77}
+#prefs output{width:50px;text-align:right;font:14px var(--mono)}
+#prefs input[type=range]{width:43%}
+#prefs{overflow:auto;max-height:72vh;padding-right:12px}

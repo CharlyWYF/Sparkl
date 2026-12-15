@@ -87,24 +87,6 @@ function skyline(scene,uniforms,w){
      }
    }
  }
- // Finer, tapered skyline on the opposite shore.
- for(let i=0;i<310;i++){
-   const a=seed()*Math.PI*2,r=295+seed()*178,x=r*Math.sin(a),z=r*Math.cos(a);
-   const h=28+seed()**2*146,size=5+seed()*12,count=[4,6,8,16][i%4],angle=Math.round(seed()*8)*Math.PI/4;
-   const scheme=[0x354971,0x24365a,0xbfcbd8,0x455271][i%4];
-   const ring=(j,t)=>{
-     const theta=angle+j/count*Math.PI*2;
-     const tilt=i%3===0?Math.sin(theta)*.13*t:0;
-     const k=size*(1-(i%5===0?.17:0)*t);
-     return V(x+k*Math.cos(theta)+t*size*.37,(t+tilt)*h-5,z+k*Math.sin(theta));
-   };
-   for(let j=0;j<count;j++){
-     const l=ring(j,0),r=ring(j+1,0),p=ring(j+1,1),q=ring(j,1);
-     quad(l,r,p,q,scheme,1);tri(q,p,V(x+size*.37,h-5,z),ice,0);
-     if(j%2===0)blade(l,q,.74,V(0,0,.26),ice,0);
-     blade(p,q,1,V(0,.4,0),i%7===0?RED:ice,2);
-   }
- }
  const geo=new THREE.BufferGeometry();
  for(const [key,array,num] of [["position",positions,3],["normal",normals,3],["base",colors,3],["kind",kinds,1]])
    geo.setAttribute(key,new THREE.Float32BufferAttribute(array,num));

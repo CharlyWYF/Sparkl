@@ -123,7 +123,7 @@ function animatedCity(scene,w,light){
    side:THREE.DoubleSide,uniforms:{power:{value:0}},
    vertexShader:`varying vec2 coord;void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
    fragmentShader:`uniform float power;varying vec2 coord;void main(){gl_FragColor=vec4(.31,.58,1.,power*coord.y*coord.y);}`});
- for(const [i,j] of [[0,0],[1,-1],[-1,1],[3,3],[-3,-3],[3,-3],[-3,3]]){
+ for(const [i,j] of [[0,0],[1,-1],[-1,1],[11,1],[-3,-3],[3,-3],[-10,2]]){
    const b=w.at(i,j);
    for(let q=0;q<4;q++){
      const m=new THREE.Mesh(cone,glow);m.scale.set(.42,230,.42);

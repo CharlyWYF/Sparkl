@@ -6,10 +6,15 @@ class Run {
   }
   reset(spawn,rule="escape"){
     const w=this.w;
+    for(const c of w.cars){
+      c.code=0;c.ready=false;c.until=0;this.positionCar(c,c.base);
+    }
     w.districts3d.museum.progress=0;w.districts3d.museum.lift.y=8.12;
+    if(this.life)for(const o of this.life.failed.keys())this.life.repair(o);
+    this.life=new Survival(this);this.fallPeak=null;this.panel=null;
     this.rule=rule;this.gates=[];this.gate=0;
     if(rule==="relay"){
-      spawn=w.at(-5,5);
+      spawn=w.at(-14,2);
       for(let a=spawn;;a=a.next){
         this.gates.push(a);
         if(a.index===60)break;
@@ -60,7 +65,7 @@ class Run {
     const y=h+Math.sin(p.pitch)*f,scale=speed/Math.max(1,Math.hypot(x,y,z));
     const a=1-Math.exp(-dt*14);
     p.vx=mix(p.vx,x*scale,a);p.vy=mix(p.vy,y*scale,a);p.vz=mix(p.vz,z*scale,a);
-    p.x=clamp(p.x+p.vx*dt,-LIMIT,LIMIT);p.z=clamp(p.z+p.vz*dt,-LIMIT,LIMIT);
+    p.x=clamp(p.x+p.vx*dt,-LIMIT,LIMIT);p.z=clamp(p.z+p.vz*dt,-340,540);
     p.y=clamp(p.y+p.vy*dt,0,480);
     p.ground=false;p.eye=1.61;p.wall=0;
     this.near=this.glass=null;
@@ -86,7 +91,11 @@ class Run {
   actionDown(k){
     if(k==="KeyV"){this.toggleFlight();return}
     if(this.flying)return;
-    if(k==="Space")this.jump=.2;
+    if(k==="KeyH")this.life.heal();
+    if(k==="Space"){
+      this.jump=.2;
+      if(this.p.slide>0&&this.p.ground)this.p.slide=0;
+    }
     if(k==="KeyE")this.use=true;
     if(k==="KeyF"||k==="Mouse")this.punch=true;
     if(["KeyC","ControlLeft","ControlRight"].includes(k)){
@@ -101,14 +110,42 @@ class Run {
     if(g.broken)return;
     g.broken=true;this.broken.push(g);this.p.hit=.28;this.event("glass",g);this.say("破窗");
   }
+  positionCar(c,y){
+    c.y=y;
+    Object.assign(c.slab,{hi:y,lo:y-.22,y:y-.11});
+  }
+  terminal(c,id){
+    if(c.ready)return;
+    if(c.route===9){
+      c.code=c.order[c.code]===id?c.code+1:+(c.order[0]===id);
+      c.ready=c.code===3;
+    }else{
+      if(c.route===11&&!c.code)c.until=this.time+9;
+      c.code=c.route===10?c.code^[3,7,6][id]:c.code|(1<<id);
+      c.ready=c.code===(c.route===10?5:7);
+    }
+    this.event(c.ready?"win":"step");
+    this.say(c.ready?"升降机已通电":"电路已切换");
+  }
   scan(){
     const p=this.p,w=this.w;
     this.near=this.glass=null;
+    this.panel=null;
+    for(const c of w.cars){
+      if(Math.abs(c.x-p.x)>11||Math.abs(c.z-p.z)>8||p.y<c.base-.15||p.y>c.base+8.15)continue;
+      if(!c.ready&&c.route===11&&c.code&&this.time>c.until)c.code=0;
+      this.panel=c;
+      if(Math.abs(p.y-c.base)<.3){
+        for(const a of c.switches)if(dist(a,p)<1.7)this.near={type:"terminal",a,c};
+        if(dist(p,c)<1.65)this.near={type:"car",a:c};
+      }
+      if(Math.abs(p.y-c.base-8)<.3&&dist(p,c)<2.9)this.near={type:"car",a:c};
+    }
     for(const l of w.lines)for(const s of ["a","b"]){
       const a=l[s],b=l[s==="a"?"b":"a"];
       if(Math.abs(p.y-a.y)<1.8&&dist(p,a)<2.6)this.near={type:"line",a,b,path:s==="a"?l.path:l.path.slice().reverse(),length:l.length};
     }
-    for(const a of w.ladders)if(dist(p,a)<(a.kind==="shaft"?2.05:1.68)&&p.y<a.y-.1&&p.y>=(a.base||0)-.2)this.near={type:"ladder",a};
+    for(const a of w.ladders)if(!a.broken&&dist(p,a)<(a.kind==="shaft"?2.05:1.68)&&p.y<a.y-.1&&p.y>=(a.base||0)-.2)this.near={type:"ladder",a};
     for(const a of w.pads)if(dist(p,a)<1.9&&Math.abs(p.y-a.y)<.6)this.near={type:"pad",a};
     for(const a of w.drops)if(dist(p,a)<1.9&&Math.abs(p.y-a.y)<.6)this.near={type:"drop",a};
     if(this.catchLock<=0)for(const a of w.districts3d.grips){
@@ -169,6 +206,7 @@ class Run {
     if(m.type==="lift"){
       m.t=Math.min(1,m.t+dt/2.45);
       p.y=m.a.y=mix(m.from,m.to,m.t*m.t*(3-2*m.t));
+      if(m.a.slab)this.positionCar(m.a,p.y);
       p.vx=p.vy=p.vz=0;p.ground=true;this.action="展厅货梯";
       if(m.t===1){this.mode=null;this.event("land")}
       return;
@@ -243,6 +281,10 @@ class Run {
         }
         this.jump=0;return;
       }
+      if(p.y>m.a.base+1.22&&p.y<m.a.base+1.8){
+        this.life.collapse(m.a,p.x,p.y,p.z);
+        if(!this.mode)return;
+      }
       const vy=k.KeyS?-4:6;
       p.y=Math.max(m.a.base||0,p.y+vy*dt);
       if(vy<0&&p.y===(m.a.base||0))this.mode=null;
@@ -276,6 +318,7 @@ class Run {
     const p=this.p,k=this.input();
     const x0=p.x,z0=p.z;
     this.time+=dt;
+    this.life.tick(dt);if(this.end)return;
     const lift=this.w.districts3d.museum.lift;
     if(lift.y>8.12&&this.mode?.type!=="lift"&&dist(p,lift)>4)lift.y=Math.max(8.12,lift.y-dt*3.4);
     const dining=this.w.sites[2];
@@ -294,9 +337,16 @@ class Run {
     if(this.flying)this.fly(dt);
     else if(this.mode)this.special(dt);
     else if((this.use&&(!n||n.type==="swing")||k.Space&&k.KeyW&&!n)&&this.grab()){this.action="抓沿"}
-    else if(n&&(this.use||(!["line","swing","ladder","door","art","lift"].includes(n.type)&&this.jump>0))){
+    else if(n&&(this.use||(!["line","swing","ladder","door","art","lift","terminal","car"].includes(n.type)&&this.jump>0))){
       const a=n.a;
       const museum=this.w.districts3d.museum;
+      if(n.type==="terminal")this.terminal(n.c,a.id);
+      if(n.type==="car"){
+        if(!a.ready)this.say("先接通三组控制台");
+        else if(Math.abs(a.y-p.y)>1)this.positionCar(a,p.y>a.base+4?a.base+8:a.base);
+        else if(dist(p,a)>1.64)this.say("请站到轿厢中央");
+        else this.mode={type:"lift",a,t:0,from:a.y,to:a.y>a.base+4?a.base:a.base+8};
+      }
       if(n.type==="art"&&museum.progress<museum.order.length){
         const match=a.id===museum.order[museum.progress];
         museum.progress=match?museum.progress+1:a.id===museum.order[0]?1:0;
@@ -331,12 +381,14 @@ class Run {
       }
       this.move(dt);
     }
+    if(this.mode||this.flying)this.fallPeak=null;
     this.travel+=Math.hypot(p.x-x0,p.z-z0);
     this.best=Math.max(this.best,p.y);
     this.jump=Math.max(0,this.jump-dt);this.use=this.punch=false;
-    const wet=p.y<=this.water;
+    const wet=p.y<=this.water||portWater(p.x,p.z)&&p.y<=-.85;
     if(wet&&!this.wet)this.event("splash");
     this.wet=wet?this.wet+dt:0;
+    if(this.end)return;
     if(this.rule==="free"||this.rule==="flight")return;
     if(this.rule==="relay"){
       const target=this.gates[this.gate];
@@ -404,13 +456,14 @@ class Run {
       if(this.jump>0){
         p.vx+=nx*8;p.vz+=nz*8;p.vy=7.6;p.wallLock=.32;this.jump=0;this.event("jump");
       }
-    }else if(this.jump>0&&p.coyote>0&&!crouch){
+    }else if(this.jump>0&&p.coyote>0&&(!crouch||duck&&!here.some(o=>o.type!=="slope"&&overlaps(o)&&o.lo>=p.y+.93&&o.lo<p.y+1.79))){
       p.vy=8.5;p.ground=false;p.coyote=0;this.jump=0;this.event("jump");
     }
     const oldY=p.y,oldGround=p.ground;
+    this.fallPeak=Math.max(this.fallPeak??oldY,oldY);
     for(const a of ["x","z"]){
       const vel="v"+a;
-      p[a]=clamp(p[a]+p[vel]*dt,-LIMIT,LIMIT);
+      p[a]=clamp(p[a]+p[vel]*dt,a==="x"?-LIMIT:-340,a==="x"?LIMIT:540);
       for(const o of here){
         if(o.duct&&overlaps(o)&&!crouch&&Math.abs(p.y-slopeY(o,p.x,p.z))<.41){
           p[a]-=p[vel]*dt;p[vel]=0;continue;
@@ -435,11 +488,15 @@ class Run {
       }
     }
     p.vy-=dt*(wall?3:21);p.y+=p.vy*dt;
-    let floor=0;
+    let floor=portWater(p.x,p.z)?-1.32:Math.max(0,foothill(p.x,p.z));
     for(const o of here){
       if(o.broken||!overlaps(o))continue;
       if(o.type==="slope"){
         const sy=slopeY(o,p.x,p.z);
+        if(o.stair&&p.ground&&Math.abs(sy-oldY)<.14&&p.x>o.x-.55&&p.x<o.x+.55){
+          this.life.collapse(o,p.x,p.y,p.z);
+          if(o.broken)continue;
+        }
         if(sy<=oldY+.36)floor=Math.max(floor,sy);
         else if(oldY+H<=sy-.13&&p.y+H>sy-.13){p.y=sy-.13-H;p.vy=Math.min(p.vy,0)}
       }else{
@@ -449,11 +506,10 @@ class Run {
     }
     p.ground=p.vy<=0&&p.y<=floor+(oldGround?.22:.001);
     if(p.ground){
-      if(p.vy < -17){
-        if(w.pits.some(a=>dist(p,a)<2.8&&Math.abs(a.y-floor)<.4))this.say("沙坑缓冲");
-        else if(duck)this.say("翻滚缓冲");
-        else {this.stun=.85;p.vx=p.vz=0;this.say("重落地 · 按住 C 可缓冲")}
-      }
+      p.y=floor;
+      this.life.landing(this.fallPeak-floor,duck);
+      this.fallPeak=null;
+      if(this.end)return;
       if(p.vy<-3){p.land=Math.min(.36,-p.vy*.018);this.event("land")}
       p.vy=0;p.y=floor;
       if(v>.7&&!p.slide){
@@ -473,7 +529,7 @@ class PadInput {
     run.pad={};
     const down=i=>device?.buttons[i]?.pressed;
     const buttons=new Set();
-    for(const [i,key] of [[0,"Space"],[1,"KeyC"],[2,"KeyE"],[3,"KeyF"],[4,"KeyV"],[8,"KeyM"],[9,"Start"]]){
+    for(const [i,key] of [[0,"Space"],[1,"KeyC"],[2,"KeyE"],[3,"KeyF"],[4,"KeyV"],[5,"KeyH"],[8,"KeyM"],[9,"Start"]]){
       if(down(i))buttons.add(key);
     }
     const old=this.previous;
@@ -488,4 +544,133 @@ class PadInput {
     look(rx*dt*2.35,ry*dt*1.75);
     for(const key of buttons)if(!old.has(key)&&!run.keys[key])run.actionDown(key);
   }
+}
+
+// Per-run state. Loot belongs to a storey, security to its tenant.
+class Survival {
+ constructor(r){
+   this.r=r;this.items=new Map();this.alarm=null;this.debris=[];
+   this.failed=new Map();this.tried=new Set();this.hp=100;this.packs=0;
+   this.cooldown=0;this.hurt=0;this.attack=0;this.random=Math.random;
+ }
+ floor(b,f){
+   if(!b||f<0||f>=b.floors)return null;
+   const key=b.index*128+f;
+   if(!this.items.has(key)){
+     const k=b.leases?.[f]?.k??-1,owner=b.owner?.k;
+     const sec=[.14,.2,.055,.1,.085,.14,.16,.11][k]??.08;
+     const chance=.16*(owner===0?1.2:1);
+     const armed=.06*(owner===7?1.2:1);
+     const room={b,f,k,y:f*4,secure:this.random()<sec,loot:[]};
+     if(this.random()<chance)room.loot.push({x:b.x-3,z:b.z+.28,name:"急救包",med:true});
+     if(this.random()<armed)room.loot.push({x:b.x+3,z:b.z+.28,name:
+       ["光刃","指虎","教尺","软鞭","冲击手套","法槌","脉冲刃","扳手"][k]||["拳套","短刃","光鞭"][key%3],
+       reach:k===3||key%3===2?3.8:2.8,power:k===5||k===7?3:2});
+     this.items.set(key,room);
+   }
+   return this.items.get(key);
+ }
+ damage(n,reason){
+   this.hp=Math.max(0,this.hp-n);this.hurt=.4;
+   this.r.event("land");this.r.say(reason+"  −"+n);
+   if(!this.hp){this.r.end="dead";this.reason=reason}
+ }
+ heal(){
+   if(this.hp===100||!this.packs)return this.r.say(this.packs?"生命值已满":"未持有急救包");
+   this.hp=Math.min(100,this.hp+50);this.packs--;this.r.say("已包扎");this.r.event("step");
+ }
+ landing(drop,duck){
+   const r=this.r,p=r.p;
+   if(drop<=10+1e-6)return;
+   if(r.w.pits.some(a=>Math.abs(p.x-a.x)<=2.45&&Math.abs(p.z-a.z)<=2.6&&Math.abs(a.y-p.y)<.4)){
+     r.say("沙坑缓冲");return;
+   }
+   if(drop<=40+1e-6&&duck)this.damage(50,"翻滚缓冲");
+   else this.damage(100,"高处坠落");
+ }
+ collapse(o,x,y,z){
+   if(this.tried.has(o))return;
+   this.tried.add(o);
+   if(this.random()>=.08)return;
+   const r=this.r;
+   this.failed.set(o,r.time+5);o.broken=true;r.event("fracture",o);
+   r.say("结构断裂 · 5 秒后恢复");
+   if(r.mode?.type==="ladder"){r.mode=null;r.p.vy=-1}
+   for(let j=-2;j<=2;j++){
+     const d={x:x+j*.17,y:y+.12,z,vx:j*1.1,vy:1.6+Math.random(),vz:Math.random()*3-1.5,age:0};
+     this.debris.push(d);
+   }
+ }
+ repair(o){
+   o.broken=false;this.failed.delete(o);this.r.event("repair",o);
+ }
+ rubble(dt){
+   const r=this.r,p=r.p;
+   for(const [o,end] of this.failed)if(r.time>=end)this.repair(o);
+   for(let j=this.debris.length-1;j>=0;j--){
+     const d=this.debris[j];
+     if((d.age+=dt)>4.5){this.debris.splice(j,1);continue}
+     d.vy-=21*dt;
+     const nearby=r.w.around(d.x,d.z,.48);
+     for(const a of ["x","z","y"]){
+       const v="v"+a,old=d[a];d[a]+=d[v]*dt;
+       for(const o of nearby){
+         if(o.open||d.x+.15<o.l||d.x-.15>o.r||d.z+.13<o.n||d.z-.13>o.s)continue;
+         const top=o.type==="slope"?slopeY(o,d.x,d.z):o.hi;
+         if(d.y-.09>=top||d.y+.09<o.lo)continue;
+         if(a==="y"&&old-.09>=top-.01){d.y=top+.09;d.vx*=.73;d.vz*=.73}
+         else if(o.type!=="slope")d[a]=old;else continue;
+         d[v]*=-.25;break;
+       }
+     }
+     if(d.y<.09){d.y=.09;d.vy*=-.23;d.vx*=.8;d.vz*=.8}
+     if(d.y+.09>p.y&&d.y<p.y+1.7&&dist(d,p)<.48){
+       d.vx=(d.x-p.x)*8;d.vz=(d.z-p.z)*8;
+     }
+   }
+ }
+ tick(dt){
+   const r=this.r,p=r.p,t=r.time;
+   this.hurt=Math.max(0,this.hurt-dt);this.attack=Math.max(0,this.attack-dt);
+   if(this.failed.size||this.debris.length)this.rubble(dt);
+   if(r.flying){this.room=null;this.alarm=null;return}
+   if(!this.b||Math.abs(this.b.x-p.x)>15||Math.abs(this.b.z-p.z)>15){
+     if(!this.b||t>=this.nextQuery){this.b=r.w.nearest(p.x,p.z);this.nextQuery=t+.12}
+   }
+   const b=this.b,inside=Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<10.85;
+   const f=Math.floor((p.y+.06)/4),room=this.room=inside?this.floor(b,f):null;
+   if(room){
+     for(const a of room.loot)if(!a.taken&&dist(a,p)<1.17&&p.y-room.y<1.4){
+       a.taken=true;if(a.med)this.packs++;else this.gear=a;
+       r.say("拾取 "+a.name+(a.med?" · H 使用":" · F 近战"));r.event("step");
+     }
+     if(room.secure&&t>this.cooldown&&!this.alarm){
+       const s=this.sweep(room),x=p.x-b.x,z=p.z-b.z;
+       if(p.y-room.y<1.85&&((Math.abs(z-s)<.19&&Math.abs(x)<6.8&&p.y-room.y<.38)||
+          (Math.hypot(x-s,z)<1.28&&p.eye>1))){
+         this.alarm={b,f,until:t+18,units:[-1,1].filter(i=>f+i>=0&&f+i<b.floors).map(i=>({
+           x:b.x+i*5,y:(f+i)*4+1.55,z:b.z+.8,f:f+i,hp:3,shot:t+1.6}))};
+         r.event("alarm");r.say("警报 · 邻层守卫已启动");
+       }
+     }
+   }
+   const alarm=this.alarm;
+   if(!alarm)return;
+   if(t>alarm.until||!alarm.units.some(d=>d.hp)){this.alarm=null;this.cooldown=t+9;return}
+   for(const d of alarm.units){
+     if(!d.hp||d.f!==f||alarm.b!==b||!inside)continue;
+     const range=dist(d,p)||.01;
+     // The sentries patrol the unobstructed cross-corridor.
+     if(range>1.52)d.x+=clamp(p.x-d.x,-dt*2.4,dt*2.4);
+     d.z=b.z+.35+.44*Math.sin(t*2);d.y=f*4+1.56+.13*Math.cos(3*t);
+     if(range<8&&Math.abs(p.z-b.z)<1.65&&t>=d.shot){
+       d.shot=t+2.35;d.beam={x:p.x,y:p.y+1,z:p.z,until:t+.17};this.damage(14,"守卫脉冲");
+     }
+     if(r.punch&&!this.attack&&range<(this.gear?.reach||1.95)){
+       this.attack=.32;p.hit=.28;r.punch=false;
+       d.hp=Math.max(0,d.hp-(this.gear?.power||1));r.say(d.hp?"命中守卫":"守卫离线");r.event("glassHit");
+     }
+   }
+ }
+ sweep(room){return 5.7*Math.sin(this.r.time*1.55+room.f)}
 }

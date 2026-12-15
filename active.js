@@ -1,0 +1,123 @@
+"use strict";
+function activeProps(scene,w,light){
+ const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),light.basic,512);
+ mesh.setColorAt(0,new THREE.Color());mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);
+ const T=new THREE.Object3D(),color=new THREE.Color();
+ const ivory=0xf3f2ed,iron=0x293644,red=0xff2a15,cyan=0xadfaff,brass=0xb19663;
+ let count=0;
+ function block(x,y,z,l,h,d,col,q=null){
+   T.position.set(x,y,z);T.scale.set(l,h,d);
+   if(q)T.quaternion.copy(q);else T.quaternion.identity();
+   T.updateMatrix();mesh.setMatrixAt(count,T.matrix);
+   mesh.setColorAt(count++,color.setRGB((col>>16)/255,((col>>8)&255)/255,(col&255)/255));
+ }
+ function line(a,b,t,col){
+   const u=b.clone().sub(a),c=a.clone().add(b).multiplyScalar(.5);
+   block(c.x,c.y,c.z,t,t,u.length(),col,new THREE.Quaternion().setFromUnitVectors(V(0,0,1),u.normalize()));
+ }
+ // Damped shallow-water wave grid, fixed steps and reflective pool walls.
+ const N=37,grid=new THREE.PlaneGeometry(4.56,4.43,N-1,N-1);
+ grid.rotateX(-Math.PI/2);
+ const height=new Float32Array(N*N),velocity=height.slice();
+ const surface=new THREE.Mesh(grid,new THREE.ShaderMaterial({
+   uniforms:light.basic.uniforms,
+   vertexShader:`varying vec3 n,p;
+   void main(){p=(modelMatrix*vec4(position,1.)).xyz;n=normal;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+   fragmentShader:`varying vec3 n,p;uniform vec3 sun;uniform float night;
+   void main(){vec3 v=normalize(cameraPosition-p),N=normalize(n);vec3 r=reflect(-v,N);
+   vec3 a=mix(vec3(.05,.32,.37),vec3(.7,.86,.91),pow(1.-abs(dot(v,N)),2.));
+   float slat=smoothstep(.83,.88,fract(r.x*3.+r.z*1.8));
+   gl_FragColor=vec4((a+slat*.22+pow(max(0.,dot(r,normalize(vec3(.3,.95,.1)))),45.)*.55)*(1.-night*.52),1.);
+   }`
+ }));
+ scene.add(surface);let current=null,acc=0;
+ function ripple(p,dt,t){
+   const pool=w.pools.find(q=>Math.abs(q.y-p.y)<12&&dist(q,p)<22);
+   surface.visible=!!pool;
+   if(!pool)return;
+   if(current!==pool){height.fill(0);velocity.fill(0);current=pool}
+   surface.position.set(pool.x,pool.y+.13,pool.z);
+   acc+=Math.min(.1,dt);
+   for(;acc>=1/60;acc-=1/60){
+     const x=Math.round((p.x-pool.x)*7.9+18),z=Math.round((p.z-pool.z)*8+18);
+     if(x>0&&x<N-1&&z>0&&z<N-1&&p.y<pool.y+.24)
+       velocity[z*N+x]-=Math.min(.014,(Math.hypot(p.vx,p.vz)+p.land*20)*.0018);
+     velocity[18*N+18]+=.0018*Math.sin(t*9);
+     for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){
+       const k=j*N+i;
+       velocity[k]=.978*(velocity[k]+.23*(height[k-1]+height[k+1]+height[k-N]+height[k+N]-4*height[k]));
+     }
+     for(let k=0;k<N*N;k++)height[k]=clamp(height[k]+velocity[k],-.057,.058);
+   }
+   for(let k=0;k<N*N;k++)grid.attributes.position.setY(k,height[k]);
+   grid.attributes.position.needsUpdate=true;grid.computeVertexNormals();
+ }
+ return (r,dt)=>{
+   count=0;
+   const {life,p,time:t}=r,b=life.b;
+   ripple(p,dt,t);
+   if(b&&dist(b,p)<19){
+     const f=Math.floor((p.y+.06)/4);
+     for(let i=f-1;i<=f+1;i++){
+       const room=life.floor(b,i);if(!room)continue;
+       for(const a of room.loot){
+         if(a.taken)continue;
+         const {x,z}=a,y=room.y+.38+.04*Math.cos(4*t);
+         block(x,room.y+.07,z,.83,.11,.53,iron);
+         block(x,room.y+.14,z,.84,.03,.54,a.med?cyan:brass);
+         if(a.med){
+           block(x,y,z,.57,.32,.36,ivory);
+           for(const s of [-1,1]){
+             block(x,y,z+s*.19,.23,.065,.025,red);block(x,y,z+s*.19,.072,.23,.024,red);
+           }
+         }else{
+           block(x,y,z,.65,.12,.13,iron);
+           block(x+.19,y,z,.16,.2,.18,brass);
+           block(x-.13,y+.069,z,.36,.042,.12,cyan);
+           if(a.name==="法槌"||a.name==="扳手")block(x-.31,y,z,.13,.38,.18,brass);
+         }
+       }
+       if(room.secure){
+         const y=room.y,s=life.sweep(room);
+         block(b.x,y+3.51,b.z,.44,.4,.42,iron);
+         block(b.x,y+3.27,b.z,.22,.11,.23,red);
+         block(b.x,y+.16,b.z+s,13.6,.035,.045,red);
+         for(const side of [-1,1]){
+           block(b.x+side*6.8,y+.16,b.z+s,.16,.24,.19,iron);
+           line(V(b.x,y+3.26,b.z),V(b.x+s+side*1.2,y+.07,b.z),.018,red);
+         }
+         for(let n=0;n<12;n++){
+           const v=i=>V(b.x+s+1.21*Math.cos(i*Math.PI/6),y+.075,b.z+1.21*Math.sin(i*Math.PI/6));
+           line(v(n),v(n+1),.034,red);
+         }
+       }
+     }
+   }
+   for(const c of w.cars)if(dist(p,c)<32&&Math.abs(p.y-c.base)<17){
+     block(c.x,c.y-.11,c.z,3.6,.22,3.6,iron);
+     for(let j=-7;j<=7;j++)block(c.x+j*.22,c.y+.005,c.z,.026,.012,3.48,0x728696);
+     for(const s of [-1,1])block(c.x+1.69*s,c.y+.018,c.z,.09,.03,3.57,c.ready?cyan:brass);
+     for(const a of c.switches){
+       const on=c.route===9?c.order.slice(0,c.code).includes(a.id):c.code&(1<<a.id);
+       block(a.x,a.y+1.33,a.z,.98,.11,.6,on?cyan:0xba6139);
+     }
+   }
+   for(const d of life.alarm?.units||[]){
+     if(!d.hp)continue;
+     const {x,y,z}=d;
+     block(x,y,z,.68,.35,.57,iron);
+     block(x,y+.15,z,.58,.14,.59,ivory);
+     for(const s of [-1,1]){
+       block(x,y,z+s*.29,.44,.075,.05,red);
+       for(const k of [-1,1]){
+         block(x+k*.42,y+.09,z+s*.31,.36,.12,.26,iron);
+         block(x+k*.49,y+.18,z+s*.32,.54,.032,.08,ivory,new THREE.Quaternion().setFromAxisAngle(V(0,1,0),s*t*38));
+       }
+     }
+     const v=d.beam;if(v&&t<v.until)line(V(x,y,z),V(v.x,v.y,v.z),.06,red);
+   }
+   for(const d of life.debris)block(d.x,d.y,d.z,.3,.18,.26,0xa5b2bd);
+   mesh.count=count;mesh.instanceMatrix.needsUpdate=true;
+   if(count)mesh.instanceColor.needsUpdate=true;
+ };
+}

@@ -3,7 +3,7 @@
 // shared by life-size editions, tabletop studies and the west gallery.
 function artCollection(scene,w,{grid,pipe,take}){
  const tau=2*Math.PI,pi=Math.PI,{sin,cos}=Math;
- const gold=0xedaa48,ink=0x173251,ice=0xf9f1d9,coral=0xf34d2b,jade=0x0ab8a1;
+ const gold=0xad9672,ink=0x1d2c38,ice=0xe4e3dc,coral=0x926f5a,jade=0x587578;
  const museum=w.districts3d.museum,{names,lift}=museum;
  const titles=[],models=[];
  function surface(c,n,m,fn){grid("ART",c,n,m,fn)}
@@ -51,7 +51,7 @@ function artCollection(scene,w,{grid,pipe,take}){
  ring(gold,.92,.756,0,.026,pi/2);collect();
  // Thrown vessel with a fluted shoulder and gold inlay.
  const radius=t=>.238+.305*sin(pi*t)**2+.132*sin(2*pi*t)-.11*t+.085*t**12;
- surface(0x1c9f9d,96,40,(s,t)=>{
+ surface(0x5c7777,96,40,(s,t)=>{
    const R=radius(t)*(1+.031*sin(s*tau*16+.6*t));
    return [cos(s*tau)*R,.04+1.58*t,sin(s*tau)*R];
  });
@@ -71,7 +71,7 @@ function artCollection(scene,w,{grid,pipe,take}){
    const x=(j-13)*.051;
    const high=.81+.55*sin(j*.301)+.21*cos(j*.7);
    const bend=(s,t)=>[x+(t-.5)*.042+.084*sin(pi*s),.06+high*s,.295*cos(4.62*s+j*.14)];
-   surface([0x07959b,0x087184,0x12b3ca,0x135d9d][j%4],16,1,bend);
+   surface([0x5b7272,0x4c5a60,0x7b9399,0x304554][j%4],16,1,bend);
    ball(gold,...bend(1,.5),.027,.027,.027,8);
  }
  collect();

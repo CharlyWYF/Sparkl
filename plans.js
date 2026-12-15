@@ -17,8 +17,8 @@ function buildWings(b,districts3d,part,solid){
    const X=axis?0:sign,Z=axis?sign:0;
    if(!axis&&Math.abs(z)<66&&(x===64&&sign===1||x===151&&sign===-1||x===-64&&sign===-1||x===-151&&sign===1))continue;
    if(axis&&Math.abs(x)<80&&((z===64&&sign===1)||(z===-64&&sign===-1)||(z===153&&sign===-1)))continue;
-   const out=axis?b.j*sign===5:b.i*sign===5;
-   const setback=out?Math.min(18,246-11-(axis?z:x)*sign):4.22;
+   const out=axis?false:b.i*sign===16;
+   const setback=out?Math.min(18,635-11-(axis?z:x)*sign):4.22;
    const podium=districts3d.campuses.find(p=>p.axis===axis&&(sign>0?p.a:p.b)===b);
    const link=b.links.find(l=>l.axis===axis&&(sign>0?l.a:l.b)===b);
    const ad=(!b.buildingSite&&(index%3===1||b.owner||b.zone===4))&&side===(b.zone===4&&(b.j>0||index===60)?1:2);
@@ -26,7 +26,7 @@ function buildWings(b,districts3d,part,solid){
    for(let f=1;f<floors;f++){
      if(b.buildingSite&&f>=floors-3||ad&&f*4>b.h-38||podium&&f*4<=podium.high)continue;
      if(side===1&&districts3d.grips.some(g=>Math.abs(g.x-x)<5&&Math.abs(g.z-z-12.58)<1&&g.y>=f*4-.2&&g.y<f*4+8.1))continue;
-     if(b.portals.has(side+"/"+f)||b.portals.has(side+"/"+(f-1)))continue;
+     if(b.portals.has(side+"/"+(f+1))||b.portals.has(side+"/"+f)||b.portals.has(side+"/"+(f-1)))continue;
      if(link?.line&&f>=floors-3)continue;
      if(link&&(link.deck&&Math.abs(f-link.level)<3||link.ramp&&f>=floors-2||link.line&&f*4>=Math.min(link.a.h,link.b.h)-3&&link.a.h!==link.b.h&&f>=floors-2))continue;
      const phase=Math.floor(f/(3+index%5)),q=(index+phase+side*2)%5;
@@ -86,7 +86,8 @@ function floorPlan(b,f,part){
  const p=(x,h,z,a,t,d,col,kind="wall")=>part(x,y+h,z,a,t,d,col,kind,true);
  const item=(x,h,z,a,t,d,col,r=0)=>plan.items.push([x,h,z,a,t,d,col,r]);
  function wallX(l,r,z,c=wall){if(r>l)p((l+r)/2,1.86,z,r-l,3.72,.15,c)}
- function wallZ(x,a,b,c=wall){if(b>a)p(x,1.86,(a+b)/2,.15,3.72,b-a,c)}
+ const tower=b;
+ function wallZ(x,a,b,c=wall){if(Math.abs(x)<.65&&tower.portals.has((a<0?3:1)+"/"+f))return;if(b>a)p(x,1.86,(a+b)/2,.15,3.72,b-a,c)}
  function door(l,r,z,x,name){
    wallX(l,x-.82,z);wallX(x+.82,r,z);
    p(x,3.16,z,1.64,1.12,.15,tone);
@@ -422,7 +423,7 @@ function routePlan(buildings,links,lines,solid){
  }
 }
 
-const hallTypes=["挑空中庭","折返书廊","悬挑画廊","百叶风道","钟摆展厅"];
+const hallTypes=["挑空中庭","折返书廊","悬挑画廊","百叶风道","钟摆展厅","回字天井","双肩桁架","交错书塔","折线悬庭","序列升降厅","并联配电厅","限时货运厅"];
 function atriumRoom(b,a,f,part,grips){
  const {dir,variant}=a;
  const y=a.f*4,s=f-a.f,items=[];
@@ -435,6 +436,51 @@ function atriumRoom(b,a,f,part,grips){
  item(-.55,3.59,1.65,12,.11,.29,0xffffee);
  if(s)return;
  // Leave the central landing and the route through the void completely clear.
+ if(a.route>=5){
+   const pier=(x,z,h,w,d,col)=>part(dir*x,y+h-.2,z,w,.4,d,col,"ledge",true);
+   const slate=0x344958,stone=0xdee2dc,bronze=0xa38d70;
+   if(a.route<=8){
+     // Tiles touch at the edge. Each 2 m rise needs a real handhold.
+     const grid=[
+       [[-2,0],[-2,1],[-1,1],[-1,0]],
+       [[-2,0],[-1,0],[0,0],[1,0]],
+       [[-1,0],[-1,1],[0,1],[1,1]],
+       [[-2,0],[-1,0],[-1,1],[0,1]]
+     ][a.route-5];
+     a.path=grid.map(([x,z])=>[3.6*x,4.08+3.6*z]);
+     a.path.forEach(([x,z],i)=>{
+       const h=2+i*2;
+       pier(x,z,h,3.6,3.6,[bronze,slate,stone,slate][i]);
+       if(!i)part(x*dir,y+.8,z,3.52,1.6,3.52,slate,"wall",true);
+       else for(const u of [-1,1])item(x+1.56*u,(h+11.72)/2,z+1.54,.042,11.72-h,.042,bronze);
+       item(x,h-.14,z-1.815,3.48,.045,.036,0xfff5df);
+     });
+     const [ex,ez]=a.path[3];
+     if(ez>6)pier(ex,4.08,8,3.6,3.6,slate);
+     if(a.route===6)for(const x of [-5.4,-1.8,1.8])item(x,9.9,4.08,.12,2.7,3.64,bronze);
+     a.pool={x:b.x+dir*7,z:b.z+7.65,y};
+     for(const u of [-1,1]){
+       item(7+u*2.38,.1,7.65,.16,.2,4.72,stone);
+       item(7,.1,7.65+u*2.31,4.7,.2,.16,stone);
+     }
+     item(7,.035,7.65,4.6,.07,4.5,0x224356);
+     b.plans[f].art=[[1,dir*7,.16,7.65,.8,.65,.8]];
+   }else{
+     const lift=part(0,y-.105,4.08,3.6,.22,3.6,slate,"lift",true);
+     lift.inside=false;
+     a.car={x:b.x,y:y+.005,z:b.z+4.08,base:y+.005,slab:lift,route:a.route,
+       switches:[-5,0,5].map((x,id)=>({x:b.x+x,z:b.z+8.5,y,id})),order:[[1,0,2],[2,0,1],[0,2,1]][a.variant]};
+     for(const u of [-1,1]){
+       item(u*1.93,5.84,4.08,.14,11.68,.34,slate);
+       item(u*1.93,5.84,3.88,.075,11.68,.05,0xfff9dc);
+     }
+     for(const x of [-5,0,5]){
+       part(x,y+.62,8.5,1.12,1.24,.75,slate,"prop",true);
+       for(let j=0;j<2+x/5;j++)item(dir*(x+j*.22-.22),.82,8.105,.11,.39,.05,0xfff8e2);
+     }
+   }
+   return;
+ }
  const galleryX=a.route===3||a.route===4?-3.45:7.86;
  const galleryZ=a.route===3||a.route===4?9.15:4.14;
  const X=galleryX*dir;

@@ -20,7 +20,7 @@
   <main>
     <div class="kicker" id="kicker">第一人称城市跑酷</div>
     <h1 id="title">逆潮</h1>
-    <p id="story">在海潮吞没城市之前，<br>沿任意路线登上 <span id="escapeHeight">272</span> 米。</p>
+    <p id="story">在海潮吞没城市之前，<br>沿任意路线登上 <span id="escapeHeight">228</span> 米。</p>
     <div id="stats"></div>
     <div id="modes"><button data-mode="escape" class="chosen">潮汐逃生</button><button data-mode="relay">天台接力</button><button data-mode="free">自由探索</button><button data-mode="flight">飞行巡游</button></div>
     <div class="row">
@@ -32,7 +32,7 @@
   </main>
   <aside id="profile" hidden><div class="kicker">城市高度剖面</div><canvas id="section" width="1040" height="580"></canvas><div id="level"></div><div id="floorInfo"></div></aside>
   <footer>
-    <div id="mission"><span class="smallIcon">◷</span><span id="duration">10:00</span> <i></i><svg viewBox="0 0 24 24"><path d="M3 19 12 4l9 15zM8 12h8"/></svg> <span id="missionHeight">272 M</span></div>
+    <div id="mission"><span class="smallIcon">◷</span><span id="duration">10:00</span> <i></i><svg viewBox="0 0 24 24"><path d="M3 19 12 4l9 15zM8 12h8"/></svg> <span id="missionHeight">228 M</span></div>
     <div id="tour"><div><div id="district">中央商务区</div><div id="districtEN">CENTRAL</div></div>
     <button id="prev" aria-label="上一区"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
     <button id="next" aria-label="下一区"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
@@ -43,7 +43,7 @@
   <div id="destination"><b>◇</b><span></span></div>
   <div id="reticle"></div>
   <div id="prompt"></div><div id="warn"></div>
-  <div id="alt"></div>
+  <div id="vitals"><div id="health"><i></i></div><div id="gear"></div></div><div id="alt"></div>
   <div id="action"></div>
   <div id="nav"><canvas id="radar" width="320" height="320"></canvas><div>M　城市地图</div></div>
   <div id="map" hidden><canvas width="900" height="900"></canvas><div>已发现　·　橙线　滑索　　白点　断桥　　黄线　跃降　　青线　跳板　　绿线　坡道</div></div>
@@ -51,9 +51,9 @@
 </div>
 <dialog id="info"><button id="close" aria-label="关闭">×</button>
 <section id="controls"><h2>操作指南</h2>
-<p>水位从 −8 米开始上涨。默认 10 分钟，约 46 秒后漫过街道。连续触水 10 秒或倒计时结束即失败。橙色菱形指向附近的高楼。达到全城第二高楼的高度即可获救，不限位置。</p>
+<p>水位从 −8 米开始上涨。默认 10 分钟，约 46 秒后漫过街道。连续触水 10 秒或倒计时结束即失败。橙色菱形指向附近的高楼。达到全城第三高楼的高度即可获救，不限位置。</p>
 <p>手柄 · 左摇杆从慢走到疾跑，右摇杆转向。A 跳跃，B 蹲下或滑铲，X 交互，Y 破窗，LB 飞行，按住 View 查看地图，Start 暂停或继续。</p>
-<div class="keys">
+<p>自动拾取物资。H / RB 用急救包，F / Y 近战。红色扫描圈可蹲避，地面红线可跳过。10 米以内落地无伤，10 米以上至 40 米须按住 C，扣 50 生命，超过 40 米只有沙坑能救你。断梯 5 秒后恢复。</p><div class="keys">
 <div><kbd>W A S D</kbd>移动　鼠标转向</div><div><kbd>Shift</kbd>按住疾跑</div>
 <div><kbd>空格</kbd>跳跃，靠近矮墙时翻越</div><div><kbd>C / Ctrl</kbd>下蹲、滑铲、落地翻滚</div>
 <div><kbd>F / 左键</kbd>破窗，也可疾跑撞碎</div><div><kbd>E</kbd>开关门、抓沿、攀爬、滑索</div>
@@ -65,9 +65,9 @@
 <section id="prefs"><h2>游戏设置</h2>
 <label>时段<select id="daytime"><option value="morning">清晨</option><option value="day" selected>白日</option><option value="dusk">黄昏</option><option value="night">夜晚</option><option value="cycle">动态昼夜</option></select></label>
 <label>天气<select id="weather"><option value="clear">晴天</option><option value="rain">雨天</option></select></label>
-<label>局长（新一局生效）<select id="length"><option value="300">5 分钟</option><option selected value="600">10 分钟</option><option value="900">15 分钟</option><option value="1200">20 分钟</option></select></label>
-<label>鼠标灵敏度<input type="range" id="sens" min=".35" max="2.4" step=".05" value="1"></label>
-<label>手柄灵敏度<input type="range" id="padSens" min=".35" max="2.4" step=".05" value="1"></label>
+<label>逃生时限（下一局）<span><input id="minutes" type="number" min="0" max="999" value="10"> 分　<input id="seconds" type="number" min="0" max="59" value="0"> 秒</span></label>
+<label>鼠标灵敏度<input type="range" id="sens" min=".05" max="6" step=".05" value="1"></label>
+<label>手柄灵敏度<input type="range" id="padSens" min=".05" max="6" step=".05" value="1"></label>
 <label>视野角度<input type="range" id="fov" min="63" max="100" value="79"></label>
 <label>图像质量<select id="quality"><option value="2">自动 · 目标 30 FPS</option><option value="1">高清</option><option value="0">流畅</option></select></label>
 <label>镜头晃动<input type="checkbox" id="motion" checked></label>
@@ -77,6 +77,6 @@
 <div id="loading"><div class="brand">HIGHWATER</div><p>正在构建海岸城…</p></div>
 <script src="vendor/three.min.js"></script>
 <script src="blocks.js"></script><script src="identity.js"></script><script src="plans.js"></script><script src="city.js"></script><script src="runner.js"></script>
-<script src="atmosphere.js"></script><script src="light.js"></script><script src="skyline.js"></script><script src="details.js"></script><script src="crowns.js"></script><script src="exhibits.js"></script><script src="surfaces.js"></script><script src="architecture.js"></script>
-<script src="sound.js"></script><script src="hands.js"></script><script src="motion.js"></script><script src="game.js"></script>
+<script src="atmosphere.js"></script><script src="light.js"></script><script src="skyline.js"></script><script src="details.js"></script><script src="crowns.js"></script><script src="exhibits.js"></script><script src="surfaces.js"></script><script src="harbor.js"></script><script src="architecture.js"></script>
+<script src="sound.js"></script><script src="hands.js"></script><script src="motion.js"></script><script src="active.js"></script><script src="game.js"></script>
 </body></html>

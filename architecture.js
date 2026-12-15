@@ -3,8 +3,9 @@ function construct(scene,light,w){
  const random=randomSequence(291),cube=new THREE.BoxGeometry(),mat=new THREE.Matrix4(),rgb=new THREE.Color();
  const white=0xf4f6f5,metal=0x526571,dark=0x263745,amber=0xffb126;
  const near=[],panels=[],glassMeshes=[],labels=new Map(),distant=[];
- let batch=[];
+ let batch=[],fragile=null;
  function box(x,y,z,a,b,c,col,rx=0,ry=0,rz=0,pane){
+   if(fragile){pane={};(fragile.pieces??=[]).push(pane)}
    batch.push({x,y,z,a,b,c,col,rx,ry,rz,pane});
  }
  function commit(material=light.basic){
@@ -46,9 +47,8 @@ function construct(scene,light,w){
    }
  }
  // Embankment, avenue markings, street lights and planted islands
- box(0,-4.05,0,506,8.1,506,0x737b82);
- for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
-   const {x,z}=site(i,j);
+ harborScene(scene,light,w,box,beam,label);
+ for(const {i,j,x,z} of w.buildings){
    box(x,.023,z,27,.046,27,0xb6bdc1);
    for(let s of [-1,1]){
      box(x+s*13.5,.06,z,.19,.12,27,white);box(x,.06,z+s*13.5,27,.12,.19,white);
@@ -79,10 +79,12 @@ function construct(scene,light,w){
  for(const b of w.buildings){
    const {x,z,h,accent:c,zone,floors}=b;
    const id=b.index===60?"01":String(b.index+10);
-   for(const o of b.parts)if(!o.inside&&o.type!=="glass")box(o.x,o.y,o.z,o.w,o.h,o.d,o.col);
+   for(const o of b.parts)if(!o.inside&&o.type!=="glass"&&o.type!=="lift")box(o.x,o.y,o.z,o.w,o.h,o.d,o.col);
    for(const o of b.ramps){
+     fragile=o.stair?o:null;
      box(o.x,o.y-.18,o.z,4.46,.14,1.8,0x75818a,0,0,Math.atan(o.rise/4));
    }
+   fragile=null;
    function face(side,u,y,offset,width,height,depth,col){
      const s=side<2?1:-1,axis=side%2;
      box(x+(axis?u:s*offset),y,z+(axis?s*offset:u),axis?width:depth,height,axis?depth:width,col);
@@ -177,14 +179,16 @@ function construct(scene,light,w){
    }
    b.outer=commit();
    for(const o of b.ramps){
+     fragile=o.stair?o:null;
      for(let j=0;j<11;j++){
        const t=(j+.5)/11,y=o.base+o.rise*t;
        box(o.x-2+t*4,y-.02,o.z,.367,.19,1.78,0xc4cacc);
        box(o.x-2+t*4-Math.sign(o.rise)*.155,y+.08,o.z,.047,.02,1.76,RED);
      }
-     beam(V(o.x-2,o.base+.85,o.z-.75),V(o.x+2,o.base+o.rise+.85,o.z-.75),.055,metal);
-     for(let j=0;j<3;j++)box(o.x-2+2*j,o.base+o.rise*j/2+.44,o.z-.75,.038,.87,.038,metal);
+     beam(V(o.x-2,o.base+.85,o.z+Math.sign(o.rise)*.81),V(o.x+2,o.base+o.rise+.85,o.z+Math.sign(o.rise)*.81),.055,metal);
+     for(let j=0;j<3;j++)box(o.x-2+2*j,o.base+o.rise*j/2+.44,o.z+Math.sign(o.rise)*.81,.038,.87,.038,metal);
    }
+   fragile=null;
    for(const o of b.parts)if(o.inside&&o.type!=="door"&&o.type!=="table"){
      box(o.x,o.y,o.z,o.w,o.h,o.d,o.col);
      if(o.type==="shutter")for(const s of [-1,1])box(o.x-.133,o.y,o.z,.05,.14,o.d*.93,amber,s*.61);
@@ -196,7 +200,11 @@ function construct(scene,light,w){
      if(b.shaft[f])box(x+9,4*f+2,z-3.8+s*.62,.073,4,.1,RED);
      box(x+10.36,4*f+2,z-3.8+s*1.4,.13,4,.13,metal);
      if(s===1){
-       if(b.shaft[f])for(let j=0;j<10;j++)box(x+9,4*f+.22+.4*j,z-3.8,.075,.07,1.32,metal);
+       if(b.shaft[f]){
+         fragile=w.ladders.find(o=>o.b===b&&o.kind==="shaft"&&o.base<=4*f&&o.y>4*f);
+         for(let j=0;j<10;j++)box(x+9,4*f+.22+.4*j,z-3.8,.075,.07,1.32,metal);
+         fragile=null;
+       }
        if(b.stairs[f]){box(x-7.5,4*f+.014,z-4.7,1.3,.028,1.6,RED);
        box(x-7.5,4*f+.04,z-4.7,.62,.04,.09,white);
        for(const side of [-1,1])box(x-7.24,4*f+.04,z-4.7+side*.14,.084,.04,.41,white,0,-side*.61);}
@@ -205,16 +213,16 @@ function construct(scene,light,w){
 
    }
    near.push({mesh:commit(),b});
-   for(const o of b.windows)box(o.x,o.y,o.z,o.w,o.h,o.d,zone===4?0x9cc9dc:zone===3?0xcad3ec:0xbfdde7,0,0,0,o);
+   for(const o of b.windows)box(o.x,o.y,o.z,o.w,o.h,o.d,0x38485d,0,0,0,o);
    b.glass=commit(light.glass);glassMeshes.push(b.glass);
-   box(x,h/2,z,22,h,22,b.curtain?0x122337:0xe7eaf0);
+   box(x,h/2,z,22,h,22,b.obsidian?0x122337:0xe7eaf0);
    for(const wing of b.wings){
      const {f,side,shift,span,depth,above}=wing;
      if(wing.below&&wing.below.depth===depth&&wing.below.shift===shift&&wing.below.span===span)continue;
      let end=wing;
      while(end.above&&end.above.depth===depth&&end.above.shift===shift&&end.above.span===span)end=end.above;
      const height=(end.f-f+1)*4;
-     face(side,shift,f*4+height/2,11+depth*.44,span*1.9,height,depth*.88,b.curtain?0x325879:0xd9e2ea);
+     face(side,shift,f*4+height/2,11+depth*.44,span*1.9,height,depth*.88,b.obsidian?0x162538:0xd9e2ea);
      face(side,shift,f*4+height-.67,11+depth*.89,span*1.92,1.28,.18,b.zone===4?metal:c);
    }
    if(!b.curtain)for(let side=0;side<4;side++){
@@ -280,13 +288,7 @@ function construct(scene,light,w){
  }
  commit();
  skyline(scene,light.basic.uniforms,w);
- for(let i=0;i<180;i++){
-   const a=random()*Math.PI*2,r=345+random()*190,x=r*Math.cos(a),z=r*Math.sin(a),h=10+random()**2*48;
-   const size=11+random()*17;
-   box(x,h*.5-9,z,size,h+18,size,0x6a8497);
-   box(x,h,z,size*.78,random()*8,size*.68,0x637786);
- }
- distant.push(commit());
+
  const finishes=citySurfaces(scene,light,w);
  function shadows(){
    finishes.beforeBake();

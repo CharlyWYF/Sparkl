@@ -3,7 +3,7 @@ const {city,Run,TIME,GOAL,seaAt,ornaments,landscape,arena,cableAt}=new Function(
 const w=city(),r=new Run(w),noop=()=>{};
 landscape(noop,noop,noop,noop,w);
 for(const b of w.buildings)ornaments(b,noop,noop,w);
-console.log(w.buildings.length,w.buildings.reduce((s,b)=>s+b.h,0)/121,w.panes.length,w.links.length,...["deck","pads","line","drop","ramp"].map(k=>w.links.filter(a=>a[k]).length));
+console.log(w.buildings.length,w.buildings.reduce((s,b)=>s+b.h,0)/w.buildings.length,w.panes.length,w.links.length,...["deck","pads","line","drop","ramp"].map(k=>w.links.filter(a=>a[k]).length));
 const step=(time)=>{for(let i=0;i<Math.round(time*120);i++)r.step(1/120)};
 const failures=[];
 for(const l of w.links){

@@ -111,8 +111,8 @@ void main(){
  detail-=.036*smoothstep(.982,1.,fract(proj.x*.33))*(1.-smoothstep(8.,30.,range));
  vec3 diffuse=tint;
  float occlusion=1.;
- vec4 cell=texture2D(borough,wp.xz/512.+.5);
- vec2 delta=wp.xz-(cell.xy*510.-256.);
+ vec4 cell=texture2D(borough,wp.xz/vec2(1280.,720.)+.5);
+ vec2 delta=wp.xz-((cell.xy-.5)*vec2(1280.,720.));
  vec2 block=abs(delta);
  float wallDist=max(block.x,block.y);
  float inside=(1.-smoothstep(10.7,11.3,wallDist))*step(wp.y,cell.z*1020.-.055);
@@ -168,6 +168,13 @@ void main(){
      color=mix(color,texture2D(wetImage,uv).rgb,wet*(.16+.39*pow(1.-abs(v.y),2.)));
    }
  }
+ if(sz.y>3.6&&abs(n.y)<.1&&distance(tint,vec3(.063,.09,.145))<.014){
+    vec3 r=reflect(-v,n);
+    float strip=fract((wp.x+wp.z)*.687);
+    color=vec3(.014,.023,.044)+vec3(.09,.14,.23)*(.4+.6*smoothstep(-.45,.6,r.y))*(1.-.8*night);
+    color+=pow(1.-abs(dot(n,v)),4.)*.22+pow(max(0.,dot(r,sun)),120.)*.76;
+    color*=.75+.25*smoothstep(.0,.03,strip);
+ }
  if(sz.y>=15.95&&abs(sz.x-22.)<.025&&abs(sz.z-22.)<.025){
    float u=(abs(n.x)>.5?localPos.z:localPos.x)*22.;
    float fy=fract((wp.y+.63)/4.);
@@ -175,7 +182,7 @@ void main(){
    float panel=hash(floor(u/4.3+.5)+floor(wp.y/4.)*17.);
    vec3 panes=mix(vec3(.18,.325,.415),vec3(.59,.785,.934),smoothstep(-.68,.35,r.y)+.16*panel);
    vec3 trim=vec3(.94,.965,.98)*(amb+vec3(.61,.53,.43)*light*vis);
-   color=tint.r<.3?mix(panes,trim,step(.955,fract(u/4.3+.5))*.68):trim*(.986+.025*panel);
+   color=tint.r<.3?mix(panes*vec3(.14,.16,.21),trim,step(.955,fract(u/4.3+.5))*.68):trim*(.986+.025*panel);
    bool slit=abs(u)<2.12||mod(floor(wp.y*.25),4.)<.5&&abs(u)<6.3;
    if(tint.r>.3&&slit&&fy>.24&&fy<.88)color=mix(vec3(.105,.143,.214),panes,.19);
    if(fy<.166||abs(u)>10.1||n.y>.5)color=trim;
@@ -225,13 +232,13 @@ function lighting(renderer,scene,cam){
  const resolution=Math.min(renderer.capabilities.maxTextureSize,4096);
  const depth=new THREE.WebGLRenderTarget(resolution,resolution);
  depth.depthTexture=new THREE.DepthTexture(resolution,resolution,THREE.UnsignedIntType);
- const sunCam=new THREE.OrthographicCamera(-326,326,326,-326,1,1000);
- sunCam.position.copy(sun).multiplyScalar(480).add(V(0,73,0));sunCam.lookAt(0,73,0);sunCam.updateMatrixWorld();
+ const sunCam=new THREE.OrthographicCamera(-620,620,535,-535,1,1760);
+ sunCam.position.copy(sun).multiplyScalar(860).add(V(0,73,0));sunCam.lookAt(0,73,0);sunCam.updateMatrixWorld();
  const windowTarget=new THREE.WebGLRenderTarget(768,432);
  const locations=new Uint8Array(512*512*4);
  for(let j=0;j<512;j++)for(let i=0;i<512;i++){
-   const b=world.nearest(i-256,j-256),k=(j*512+i)*4;
-   locations[k]=Math.round((b.x+256)/2);locations[k+1]=Math.round((b.z+256)/2);locations[k+2]=b.floors;
+   const b=world.nearest(i*2.5-640,j*1.40625-360),k=(j*512+i)*4;
+   locations[k]=Math.round((b.x+640)*255/1280);locations[k+1]=Math.round((b.z+360)*255/720);locations[k+2]=b.floors;
  }
  const borough=new THREE.DataTexture(locations,512,512);borough.needsUpdate=true;
  const uniforms={night:{value:0},warm:{value:0},rain:{value:0},clock:{value:0},
@@ -249,7 +256,7 @@ function lighting(renderer,scene,cam){
  sky.frustumCulled=false;sky.renderOrder=4;scene.add(sky);
  const mirror=new THREE.WebGLRenderTarget(640,360),mirrorCam=new THREE.PerspectiveCamera();
  const reflMatrix=new THREE.Matrix4();
- const water=new THREE.Mesh(new THREE.PlaneGeometry(1300,1300),new THREE.ShaderMaterial({
+ const water=new THREE.Mesh(new THREE.PlaneGeometry(2500,2500),new THREE.ShaderMaterial({
    uniforms:{...uniforms,t:{value:0},refl:{value:mirror.texture},reflVP:{value:reflMatrix}},side:THREE.DoubleSide,
    vertexShader:`varying vec3 pos;varying vec4 rp;uniform mat4 reflVP;
     void main(){pos=(modelMatrix*vec4(position,1.)).xyz;rp=reflVP*vec4(pos,1.);gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
@@ -266,10 +273,10 @@ function lighting(renderer,scene,cam){
     float f=pow(1.-abs(dot(n,eye)),3.);
     vec2 tc=rp.xy/rp.w*.5+.5+dn*.07;
     vec3 env=texture2D(refl,tc).rgb;
-    vec3 col=mix((vec3(.026,.245,.31)+h*vec3(.03,.16,.2))*(1.-night*.79),env,.41+.55*f);
+    vec3 col=mix((vec3(.018,.214,.27)+h*vec3(.03,.16,.2))*(1.-night*.79),env,.41+.55*f);
     float d=length(cameraPosition-pos);
     col+=vec3(1.,.91,.7)*pow(max(0.,dot(sun,r)),270.)*2.;
-    col=mix(col,hazeColor(),smoothstep(80.,360.,d));
+    col=mix(col,hazeColor(),smoothstep(135.,790.,d));
     gl_FragColor=vec4(col,1.);
    }`
  }));
@@ -292,7 +299,7 @@ function lighting(renderer,scene,cam){
    if(Math.abs(hour-solar)>.14){
      solar=hour;
      sun.set(-Math.cos((hour-8)*Math.PI/12),Math.max(.135,Math.abs(elev)*.85),Math.cos((hour-9)*Math.PI/12)).normalize();
-     sunCam.position.copy(sun).multiplyScalar(480).add(V(0,73,0));sunCam.lookAt(0,73,0);sunCam.updateMatrixWorld();
+     sunCam.position.copy(sun).multiplyScalar(860).add(V(0,73,0));sunCam.lookAt(0,73,0);sunCam.updateMatrixWorld();
      uniforms.sunVP.value.multiplyMatrices(sunCam.projectionMatrix,sunCam.matrixWorldInverse);
      if(light.shadows)light.shadows();
    }
@@ -330,9 +337,9 @@ function lighting(renderer,scene,cam){
  }
  function draw(y,t,quality){
    uniforms.clock.value=t;
-   uniforms.wetLevel.value=water.position.y=y;water.material.uniforms.t.value=t;
-   water.visible=y>-.05||Math.max(Math.abs(cam.position.x),Math.abs(cam.position.z))>120;
-   const visible=water.visible,planeY=visible?y:.05;
+   uniforms.wetLevel.value=water.position.y=Math.max(-.86,y);water.material.uniforms.t.value=t;
+   water.visible=true;
+   const visible=water.visible,planeY=water.position.y;
    if((visible||uniforms.rain.value)&&frame++%(quality?2:5)===0){
      mirrorCam.copy(cam);mirrorCam.position.y=2*planeY-cam.position.y;
      const dir=cam.getWorldDirection(V());dir.y*=-1;

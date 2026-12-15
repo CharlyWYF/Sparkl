@@ -3,8 +3,9 @@ const $=id=>document.getElementById(id);
 const world=city(),sound=new Sound(),run=new Run(world,gameEvent);
 let state="menu",view=0,last=performance.now(),acc=0,quality=1,dirty=true,scale=1,frames=0,sample=0;
 const canvas=$("world"),renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
-const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(62,1,.19,1000);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(62,1,.19,1650);
 const light=lighting(renderer,scene,cam),updateScene=construct(scene,light,world);
+const props=activeProps(scene,world,light);
 const drawHands=makeHands(renderer),advanceCity=animatedCity(scene,world,light);
 $("escapeHeight").textContent=world.target;
 let selected="escape",record=0;
@@ -17,7 +18,7 @@ for(const y of [.11,.34,2.9]){
 }
 beacon.add(new THREE.Mesh(new THREE.CylinderGeometry(3.35,3.35,5.8,36,1,true),new THREE.MeshBasicMaterial({color:0xff7a25,transparent:true,opacity:.14,side:THREE.DoubleSide,depthWrite:false})));
 beacon.visible=false;scene.add(beacon);
-const relayCount=(()=>{let n=1,b=world.at(-5,5);while(b.index!==60){b=b.next;n++}return n})();
+const relayCount=(()=>{let n=1,b=world.at(-14,2);while(b.index!==60){b=b.next;n++}return n})();
 const descriptions={
  escape:["在海潮吞没城市之前，<br>沿任意路线登上 "+world.target+" 米。","开始逃生"],
  relay:["依次踏入 "+relayCount+" 个天台光环，冲向中央塔。<br>按序打卡，挑战你的个人最佳用时。","开始接力"],
@@ -29,7 +30,7 @@ function choose(mode){
  selected=mode;
  for(const el of document.querySelectorAll("[data-mode]"))el.classList.toggle("chosen",el.dataset.mode===mode);
  $("missionHeight").textContent=mode==="escape"?world.target+" M":mode==="flight"?"480 M":mode==="free"?"CITY":GOAL+" M";
- $("duration").textContent=(mode==="free"||mode==="flight")?"∞":mode==="relay"?(record?"PB "+stopwatch(record):relayCount+" 站"):formatTime(+$("length").value);
+ $("duration").textContent=(mode==="free"||mode==="flight")?"∞":mode==="relay"?(record?"PB "+stopwatch(record):relayCount+" 站"):formatTime(roundSeconds());
  if(state==="menu"){
    $("story").innerHTML=descriptions[mode][0];$("go").firstChild.nodeValue=descriptions[mode][1];
  }else{
@@ -38,7 +39,7 @@ function choose(mode){
 }
 for(const el of document.querySelectorAll("[data-mode]"))el.onclick=()=>choose(el.dataset.mode);
 const views=[
- [-41,166,338,-138,158,0,4],
+ [-353,115,385,11,62,99,4,"岬湾港","PORT AZUR"],
  [-108.7,16.81,-18,-103,15.5,-2,0,"西岸博物馆","WEST MUSEUM"],
  [103,94,51,101,5,-1,1,"东岸体育场","ARENA"],
  [-86,25,-99,-25,13,-106,2,"北站综合体","NORTH STATION"],
@@ -65,12 +66,16 @@ for(let k=1;k<8;k++){
  views.push([b.x+2.2,9.77,b.z+.83,b.x+5.92,9.24,b.z+6.52,b.zone,b.owner.zh,b.owner.name]);
  visits.push([b.x+2.2,8,b.z+.83,2.52]);
 }
-for(const k of [4,3,2,1,0]){
+views.push([-120,16,245,-63,9,176,2,"游艇码头","MARINA"]);
+visits.push([-65-39*world.marina.boats[3].S,.1,world.marina.boats[3].z-11,Math.PI]);
+views.push([195,17,305,218,7,243,1,"东岸游艇 · 艉甲板","EAST MARINA"]);
+visits.push([218-39*world.marina.boats[5].S,1.22*world.marina.boats[5].S,world.marina.boats[5].z,Math.PI/2]);
+for(const k of [5,6,7,8,9,10,11,4,3,2,1,0]){
  const tower=world.ranking.find(b=>b.atria.some(h=>h.route===k));
  const a=tower.atria.find(h=>h.route===k);
  const y=a.f*4;
- views.push([tower.x-8.4*a.dir,y+2.28,tower.z+2.91,tower.x,y+4.87,tower.z+6.8,tower.zone,hallTypes[k],["ATRIUM","STACKS","FRIEZE","PLENUM","PENDULUM"][k]]);
- visits.push([tower.x-[7.5,6.75,7.45,6.94,7.96][k]*a.dir,y,tower.z+1.1,Math.PI]);
+ views.push([tower.x-8.4*a.dir,y+2.28,tower.z+2.91,tower.x,y+4.87,tower.z+6.8,tower.zone,hallTypes[k],["ATRIUM","STACKS","FRIEZE","PLENUM","PENDULUM","CLOISTER","TRUSS","STACK","OFFSET","SEQUENCE","CIRCUIT","EXPRESS"][k]]);
+ visits.push([tower.x-([7.5,6.75,7.45,6.94,7.96][k]??3)*a.dir,y,tower.z+1.1,Math.PI]);
 }
 function resize(){
  const level=+$("quality").value;
@@ -98,9 +103,24 @@ $("guide").onclick=()=>dialog("controls");$("settings").onclick=()=>dialog("pref
 $("close").onclick=()=>$("info").close();
 $("quality").onchange=resize;
 for(const id of ["daytime","weather"])$(id).onchange=()=>{dirty=true};
-$("length").onchange=()=>choose(selected);
+function roundSeconds(){
+ return Math.max(1,clamp(Math.trunc(+$("minutes").value),0,999)*60+clamp(Math.trunc(+$("seconds").value),0,59));
+}
+for(const id of ["minutes","seconds"])$(id).onchange=()=>{
+ const t=roundSeconds();$("minutes").value=Math.floor(t/60);$("seconds").value=t%60;choose(selected);
+};
+for(const id of ["sens","padSens"]){
+ const el=$(id),v=document.createElement("output");el.after(v);
+ el.oninput=()=>v.textContent=(+el.value).toFixed(2);el.oninput();
+}
 function gameEvent(type,g){
  sound.event(type);
+ if(type==="fracture"||type==="repair"){
+   for(const ref of g.pieces||[]){
+     ref.mesh.setMatrixAt(ref.idx,type==="repair"?ref.mat:new THREE.Matrix4().makeScale(0,0,0));
+     ref.mesh.instanceMatrix.needsUpdate=true;
+   }
+ }
  if(type==="glass"){
    g.mesh.setMatrixAt(g.idx,new THREE.Matrix4().makeScale(0,0,0));g.mesh.instanceMatrix.needsUpdate=true;
    shatter(g);
@@ -129,7 +149,7 @@ function start(fresh=false,fromPad=false){
  const carry=!fresh&&state==="win"&&selected===run.rule&&run.continueEscape();
  if(!carry&&(state!=="pause"||fresh||selected!==run.rule)){
    for(const g of run.broken){g.mesh.setMatrixAt(g.idx,g.mat);g.mesh.instanceMatrix.needsUpdate=true}
-   TIME=+$("length").value;
+   TIME=roundSeconds();
    particles(3);run.reset(null,selected);
    if(selected==="flight"){
      const [x,y,z,tx,ty,tz]=view?views[view]:[79,183,220,-15,112,-40];
@@ -175,6 +195,11 @@ function stop(k){
    $("kicker").textContent="飞行巡游";$("story").textContent="V 切换步行 · 滚轮调速 · Shift 加速";$("go").firstChild.nodeValue="继续巡游";
  }else if(run.rule==="free"){
    $("kicker").textContent="自由探索";$("story").textContent="无涨潮 · 无时限";$("go").firstChild.nodeValue="继续探索";
+ }
+ if(k==="dead"){
+   $("title").textContent="生命耗尽";$("kicker").textContent="行动终止";
+   $("story").textContent=run.life.reason+" · 最高 "+run.best.toFixed(1)+" 米";
+   $("go").firstChild.nodeValue="再试一次";
  }
  sound.update(0,0,false,false);
 }
@@ -265,7 +290,10 @@ function relativeMove(x,y,t){
 addEventListener("mousemove",e=>{
  if(state!=="play")return;
  if(document.pointerLockElement===canvas){
-   relativeMove(e.movementX,e.movementY,e.timeStamp);
+   const packets=e.getCoalescedEvents?.();
+   if(packets?.length)for(const m of packets)relativeMove(m.movementX,m.movementY,m.timeStamp);
+   else relativeMove(e.movementX,e.movementY,e.timeStamp);
+   applyMouse();
  }else if(drag){
    // In unlocked mode the absolute position is stable across lock changes.
    mouseX+=e.clientX-drag.x;mouseY+=e.clientY-drag.y;
@@ -282,8 +310,8 @@ function camera(dt){
  const p=run.p,v=run.flying?0:Math.hypot(p.vx,p.vz),bob=$("motion").checked?1:0;
  cam.rotation.order="YXZ";
  cam.position.set(p.x,p.y+p.eye+bob*((p.ground||run.mode?.type==="ladder"?Math.sin(p.bob*2)*.033*Math.min(1,v/6):0)-p.land),p.z);
- cam.rotation.set(p.pitch-bob*p.land*.24,-p.yaw,p.roll*bob,"YXZ");
- cam.fov=mix(cam.fov,+$("fov").value+bob*Math.max(0,v-5)*1.6,1-Math.exp(-dt*7));
+ cam.rotation.set(p.pitch-bob*p.land*.125,-p.yaw,p.roll*bob*.64,"YXZ");
+ cam.fov=mix(cam.fov,+$("fov").value+bob*Math.max(0,v-5)*.94,1-Math.exp(-dt*7));
  cam.updateProjectionMatrix();cam.updateMatrixWorld();
 }
 function formatTime(t){
@@ -293,12 +321,17 @@ function formatTime(t){
 function radar(full){
  const p=run.p,el=full?$("map").firstChild:$("radar"),ctx=el.getContext("2d"),width=el.width;
  ctx.save();ctx.clearRect(0,0,width,width);ctx.translate(width/2,width/2);
- ctx.scale(full?1.85:2.15,full?1.85:2.15);if(!full){ctx.rotate(-p.yaw);ctx.translate(-p.x,-p.z)}
+ ctx.scale(full?.69:2.15,full?.69:2.15);if(!full){ctx.rotate(-p.yaw);ctx.translate(-p.x,-p.z)}
+ ctx.fillStyle="#108fa693";ctx.beginPath();ctx.moveTo(-650,650);
+ for(let u=-650;u<=650;u+=2)ctx.lineTo(u,quay(u));
+ ctx.lineTo(650,650);ctx.fill();
+ ctx.fillStyle="#fbead4";for(const a of world.marina.decks)ctx.fillRect(a.x-a.w/2,a.z-a.d/2,a.w,a.d);
+ ctx.fillStyle="#effcff";for(const a of world.marina.boats){ctx.beginPath();ctx.ellipse(a.x,a.z,a.len/2,7*a.S,0,0,Math.PI*2);ctx.fill()}
  for(const s of [-1,1])for(const rot of [0,1]){
    ctx.strokeStyle="#73949072";ctx.lineWidth=12;ctx.beginPath();
-   for(let t=-224;t<=224;t+=4){
+   for(let t=-224;t<=(rot?224:132);t+=4){
      const o=s*101+12*Math.sin(t/106)+5*Math.sin(t/29);
-     ctx.lineTo(rot?t:o,rot?o:t);
+     if((rot?o:t)<quay(rot?t:o))ctx.lineTo(rot?t:o,rot?o:t);
    }
    ctx.stroke();
  }
@@ -310,7 +343,7 @@ function radar(full){
    ctx.fillStyle="#b7c7ce";if(name==="体育场"){ctx.beginPath();ctx.roundRect(77,-52,48,104,24);ctx.fill()}else ctx.fillRect(x-w/2,z-d/2,w,d);
    ctx.fillStyle="#122636";ctx.textAlign="center";ctx.font="bold 9px Arial";ctx.fillText(name,x,z+3);
  }
- for(const peak of world.ranking.slice(0,2)){
+ for(const peak of world.ranking.slice(0,3)){
     ctx.strokeStyle="#ffdf53";ctx.lineWidth=1.6;ctx.strokeRect(peak.x-11.7,peak.z-11.7,23.4,23.4);
  }
  for(const b of world.buildings){
@@ -327,7 +360,7 @@ function radar(full){
    }
    ctx.globalAlpha=1;
    if(b.place){ctx.strokeStyle="#98fbd9";ctx.lineWidth=1;ctx.beginPath();ctx.arc(b.x,b.z,9.3,0,2*Math.PI);ctx.stroke()}
-   ctx.fillStyle="white";ctx.font="bold 7px Arial";ctx.textAlign="center";ctx.fillText(b.h,b.x,b.z+2.3);
+   ctx.fillStyle="white";ctx.font=full?"bold 10px Arial":"bold 7px Arial";ctx.textAlign="center";ctx.fillText(b.h,b.x,b.z+2.3);
 
  }
  for(const d of world.districts3d.ducts)if(Math.abs(d.y-p.y)<6&&dist(p,d)<34){
@@ -358,13 +391,18 @@ function radar(full){
 const hints={swing:"E　抓住悬杆",ladder:"E　攀爬",line:"E　搭乘滑索",pad:"空格　跳板起跳",drop:"空格　跃入沙坑"};
 function hud(){
  const p=run.p,b=world.nearest(p.x,p.z);
- const venue=Math.abs(p.z+100)<15&&Math.abs(p.x)<66?"北站":Math.abs(p.z-104)<24&&Math.abs(p.x)<64?"南岸商场":Math.abs(p.x+104)<22&&Math.abs(p.z)<57?"西岸博物馆":arena.coords(p.x,p.z)[1]<24?"东岸体育场":dist(p,b)>21?"滨海公园":b.buildingSite?"施工楼":b.owner?b.owner.zh:uses[b.use];
+ const venue=portWater(p.x,p.z)?"岬湾港":Math.abs(p.z+100)<15&&Math.abs(p.x)<66?"北站":Math.abs(p.z-104)<24&&Math.abs(p.x)<64?"南岸商场":Math.abs(p.x+104)<22&&Math.abs(p.z)<57?"西岸博物馆":arena.coords(p.x,p.z)[1]<24?"东岸体育场":dist(p,b)>21?"滨海公园":b.buildingSite?"施工楼":b.owner?b.owner.zh:uses[b.use];
  const destination=world.sites.find(a=>Math.abs(p.y-a.place.y)<2.5&&dist(a,p)<a.place.r+2);
  $("location").textContent=destination?skyPlaces[destination.place.kind]+" · "+destination.place.y.toFixed(1)+" m":(b.hub?.name||districts[b.zone].name)+" · "+venue+(Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<11&&p.y<b.h?"  "+(Math.floor(p.y/4)+1)+"F · "+b.plans[Math.floor(p.y/4)]?.name:"");
  $("clock").textContent=run.overtime?"已逃生":run.rule==="relay"?stopwatch(run.time):run.rule==="flight"?"巡游":run.rule==="free"?"探索":formatTime(Math.ceil(TIME-run.time));
  $("alt").innerHTML="高度　"+p.y.toFixed(1)+(!run.overtime&&run.rule==="escape"?" / "+world.target:"")+" m<br><span>潮位　"+run.water.toFixed(1)+" m</span>";
  $("warn").textContent=run.wet?"连续触水　"+(10-run.wet).toFixed(1)+" 秒后失败":"";
  $("action").textContent=run.toastTime>0?run.toast:run.action;
+ const life=run.life,hp=$("health").firstChild;
+ hp.style.width=life.hp+"%";hp.style.background=life.hp<=30?"#ff603d":"#87f2d6";
+ $("gear").textContent=life.hp+" HP　+ "+life.packs+" [H]　"+(life.gear?.name||"徒手");
+ $("hud").style.boxShadow=life.hurt?"inset 0 0 90px #ff311888":"none";
+ if(!run.wet&&life.alarm)$("warn").textContent="警报　"+life.alarm.units.filter(d=>d.hp).map(d=>(d.f+1)+"F").join(" / ")+"　"+Math.ceil(life.alarm.until-run.time)+"s";
  const tip=run.flying?"空格 ↑　 C ↓　 Shift 加速　 滚轮调速　 V 步行":run.mode?(run.mode.type==="hang"?(run.mode.covered?"上方受阻　 A / D 横移　 S 松手":"A / D 横移　 W 撑起　 S 松手"):run.mode.type==="swing"?"W / S 蓄势　 空格 腾跃　 E 松手":run.mode.type==="ladder"?(run.mode.a.kind==="shaft"?"E　就近楼层出井　 S 下行":"S 下行　 空格 脱离"):""):run.near?(run.near.type==="door"?"E　"+(run.near.a.open?"关门":"开门")+" · "+run.near.a.name:run.near.a.kind==="shaft"?"E　攀爬电梯井":run.near.a.kind==="crane"?"E　攀登塔吊":hints[run.near.type]):run.glass?"左键 / F　破窗":world.districts3d.ducts.some(d=>Math.abs(p.z-d.z)<1.4&&Math.abs(p.x-d.x)<d.len/2+2.4&&Math.abs(p.y-slopeY(d,p.x,p.z))<.6)?"按住 C　钻入通风管":run.time<15&&p.y<.3?"Shift 疾跑　 F 破窗　 E 互动　 M 地图":"";
  const museum=world.districts3d.museum;
  const inHall=!run.flying&&!run.mode&&Math.abs(p.x+104)<18&&Math.abs(p.z)<52&&p.y>=7.98&&p.y<10.5;
@@ -376,9 +414,17 @@ function hud(){
    const inspect=run.near?.type==="art"?"E　"+museum.names[run.near.a.id][0]+"　·　":"";
    puzzle=inspect+"观星，借风，听螺声　"+museum.progress+" / 3";
  }
+ const c=run.panel;
+ if(c&&!run.flying&&!run.mode){
+   const id=run.near?.type==="terminal"?run.near.a.id+1:0;
+   const lights=[0,1,2].map(i=>c.code&(1<<i)?"●":"○").join(" ");
+   puzzle=c.ready?(run.near?.type==="car"?"E　呼叫 / 乘坐升降机":"供电恢复 · 返回升降台"):
+     (id?"E　切换 "+id+" 号　":"")+(c.route===9?"依次启动 "+c.order.map(i=>i+1).join(" → ")+"　"+c.code+"/3":
+     c.route===10?"联动相邻灯 · 点亮两端　"+lights:"9 秒内点亮三盏灯　"+lights+(c.code?"　"+Math.ceil(c.until-run.time)+"s":""));
+ }
  $("prompt").textContent=puzzle||tip;
- const peaks=world.ranking.slice(0,2);
- const target=run.gates[run.gate]||(dist(peaks[0],p)<dist(peaks[1],p)?peaks[0]:peaks[1]);
+ const peaks=world.ranking.slice(0,3);
+ const target=run.gates[run.gate]||peaks.reduce((a,b)=>dist(a,p)<dist(b,p)?a:b);
  beacon.visible=run.rule==="relay";beacon.position.set(target.x,target.h,target.z);
  const to=V(target.x,run.rule==="escape"?world.target:target.h+2,target.z).sub(cam.position),d=to.length(),mark=$("destination");
  const rel=to.applyQuaternion(cam.quaternion.clone().invert());
@@ -388,7 +434,7 @@ function hud(){
  const fit=Math.max(1,Math.abs(u)/.81,Math.abs(v)/.78);
  mark.style.left=(50+u/fit*50)+"%";mark.style.top=(50+v/fit*50)+"%";
  mark.hidden=run.overtime||run.flying||run.rule==="flight";
- mark.lastChild.textContent=(run.rule==="relay"?"接力 "+(run.gate+1)+"/"+run.gates.length:target.index===60?"中央塔":"东岸塔")+" "+Math.ceil(d)+" m";
+ mark.lastChild.textContent=(run.rule==="relay"?"接力 "+(run.gate+1)+"/"+run.gates.length:target.index===60?"中央塔":target.i<0?"西湾塔":"东岸塔")+" "+Math.ceil(d)+" m";
  const submerged=run.water>cam.position.y;
  $("fx").style.background=submerged?"#006e9299":run.wet?"radial-gradient(ellipse,transparent 37%,#008cafb0)":"radial-gradient(ellipse,transparent 58%,#07213042)";
  const fullMap=!!run.input().KeyM;
@@ -414,7 +460,7 @@ function loop(now){
    look(((k.ArrowRight?1:0)-(k.ArrowLeft?1:0))*dt*2.35,((k.ArrowDown?1:0)-(k.ArrowUp?1:0))*dt*1.75);
    acc+=dt;
    while(acc>=1/120){run.step(1/120);acc-=1/120}
-   particles(dt);camera(dt);hud();
+   particles(dt);camera(dt);hud();props(run,dt);
    sound.update(Math.hypot(run.p.vx,run.p.vz),run.time,$("music").checked,true);
    if(run.end)stop(run.end);
  }
@@ -430,7 +476,7 @@ function loop(now){
 }
 function profile(){
  const p=run.p,b=world.nearest(p.x,p.z),ctx=$("section").getContext("2d");
- const route=world.buildings.filter(a=>a.j===b.j);
+ const route=world.buildings.filter(a=>a.j===b.j).sort((a,b)=>a.i-b.i);
  const y=h=>463-h*410/GOAL,n=route.length,dx=850/Math.max(2,n-1),x=i=>148+dx*i;
  ctx.clearRect(0,0,1040,580);
  ctx.font="bold 21px Consolas";ctx.textAlign="right";
@@ -444,7 +490,7 @@ function profile(){
    ctx.strokeStyle="#"+a.accent.toString(16).padStart(6,"0");ctx.lineWidth=3;
    ctx.strokeRect(left,y(a.h),width,410*a.h/GOAL);
    for(let k=4;k<a.h;k+=4){ctx.fillStyle="#698596";ctx.fillRect(left,y(k),width,1)}
-   ctx.textAlign="center";ctx.fillStyle="#e4f5ff";ctx.fillText(a.h+"m",x(i),y(a.h)-12);
+   ctx.textAlign="center";ctx.fillStyle="#e4f5ff";ctx.font="bold 15px Arial";ctx.fillText(a.h+"m",x(i),y(a.h)-12,dx*.96);
    
    ctx.fillStyle="#d5e4ec";ctx.font="20px Microsoft YaHei";
    ctx.fillText(a.index===60?"中央塔":a.buildingSite?"施工楼":uses[a.use],x(i),552,dx*.9);
@@ -452,8 +498,8 @@ function profile(){
  if(run.rule==="escape"){ctx.fillStyle="#ff642a";ctx.fillRect(87,y(world.target),936,3);ctx.textAlign="right";ctx.fillText("安全高度 "+world.target+"m",1014,y(world.target)-7)}
  ctx.fillStyle="#19bdeb4a";ctx.fillRect(87,y(run.water),936,507-y(run.water));
  ctx.fillStyle="#57d8ff";ctx.fillRect(87,y(run.water),936,4);
- ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x(b.i+5),y(p.y),13,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#ff4d19";ctx.beginPath();ctx.arc(x(b.i+5),y(p.y),8,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x(route.indexOf(b)),y(p.y),13,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#ff4d19";ctx.beginPath();ctx.arc(x(route.indexOf(b)),y(p.y),8,0,Math.PI*2);ctx.fill();
  $("level").textContent="●  当前 "+p.y.toFixed(1)+" m　　 ≈  潮位 "+run.water.toFixed(1)+" m";
  $("floorInfo").textContent="当前位置所在街区 · 东西向剖面"+(!run.overtime&&run.rule==="escape"?"　·　剩余 "+formatTime(Math.ceil(TIME-run.time)):"");
 }

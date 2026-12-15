@@ -4,7 +4,7 @@ const w=city(),r=new Run(w),noop=()=>{};
 
 const step=(seconds)=>{for(let i=0;i<seconds*120;i++)r.step(1/120)};
 function push(x,y,z,yaw){
- r.reset(null,"free");
+ r.reset(null,"free");r.life.random=()=>1;
  Object.assign(r.p,{x,y,z,yaw});
  r.press("KeyW");step(.8);
  return r.p;

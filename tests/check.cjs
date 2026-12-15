@@ -1,9 +1,12 @@
 const fs=require("fs"),assert=require("node:assert/strict");
 const {city,Run,TIME,GOAL,seaAt,ornaments,landscape,arena}=new Function("V",["blocks","identity","plans","city","runner","details"].map(n=>fs.readFileSync(n+".js","utf8")).join("\n")+"\nreturn {city,Run,TIME,GOAL,seaAt,ornaments,landscape,arena};")((x,y,z)=>({x,y,z,distanceTo:v=>Math.hypot(v.x-x,v.y-y,v.z-z)}));
 const w=city(),r=new Run(w),noop=()=>{};
+// Isolate route geometry from random incidents. Faults are covered in survival.cjs.
+const reset=r.reset.bind(r);
+r.reset=(...args)=>{reset(...args);r.life.random=()=>1};
 landscape(noop,noop,noop,noop,w);
 for(const b of w.buildings)ornaments(b,noop,noop,w);
-console.log(w.buildings.length,w.buildings.reduce((s,b)=>s+b.h,0)/121,w.panes.length,w.links.length,...["deck","pads","line","drop","ramp"].map(k=>w.links.filter(a=>a[k]).length));
+console.log(w.buildings.length,w.buildings.reduce((s,b)=>s+b.h,0)/225,w.panes.length,w.links.length,...["deck","pads","line","drop","ramp"].map(k=>w.links.filter(a=>a[k]).length));
 const step=(time)=>{for(let i=0;i<Math.round(time*120);i++)r.step(1/120)};
 const m=w.districts3d.museum;
 r.reset(null,"free");
@@ -44,7 +47,7 @@ Object.assign(r.p,{x:73,y:0,z:0,yaw:Math.PI/2});
 r.press("KeyW");step(3.3);
 assert(r.p.x>90&&r.p.y===.18,"tunnel "+JSON.stringify(r.p));
 console.log("amenities",w.sites.map(b=>[b.index,b.x,b.z,b.h]));
-assert.equal(new Set(w.buildings.map(b=>JSON.stringify(b.profile))).size,121);
+assert.equal(new Set(w.buildings.map(b=>JSON.stringify(b.profile))).size,225);
 for(const b of w.sites){
  r.reset(b,"free");
  Object.assign(r.p,{x:b.x-9.62,z:b.z+2.62,y:b.h,yaw:Math.PI/2});
@@ -164,7 +167,24 @@ function ascend(b,floor){
        r.press("KeyW");step(.12);r.keys.KeyW=false;step(.45);
      };
      const right=dir*Math.PI*.5;
-     if(atrium.route===0){
+     if(atrium.car){
+       const c=atrium.car;
+       const tap=()=>{r.press("KeyE");step(.05);r.keys.KeyE=false;step(.05)};
+       for(const id of (c.route===9?c.order:c.route===10?[0,2]:[0,1,2])){
+         Z(6.1);X((id-1)*5*dir);Z(7.5);tap();
+       }
+       assert(c.ready,"power "+c.route);
+       Z(5);X(0);Z(4.08);tap();step(2.6);
+     }else if(atrium.path){
+       let x=atrium.path[0][0],z=.48;
+       X(x);
+       for(const [u,v] of atrium.path){
+         const dx=Math.sign(u-x),dz=Math.sign(v-z);
+         if(dx)X(u-dx*2.34);else Z(v-dz*2.34);
+         climb(Math.atan2(dx*dir,-dz));
+         X(u);Z(v);x=u;z=v;
+       }
+     }else if(atrium.route===0){
        X(-7.5);Z(z-2.31);climb(Math.PI);
        Z(z);X(-6.06);climb(right);
        X(-3.17);Z((z+exitZ)/2);X(-2.32);climb(right);
@@ -207,7 +227,7 @@ function ascend(b,floor){
  }
 }
 if(process.argv.includes("--halls")){
- for(const route of [1,2,3,4,0])for(const dir of [-1,1]){
+ for(const route of [5,6,7,8,9,10,11,1,2,3,4,0])for(const dir of [-1,1]){
    const b=w.buildings.find(b=>b.atria.some(a=>a.route===route&&a.dir===dir));
    const a=b.atria.find(a=>a.route===route&&a.dir===dir);
    r.reset(b,"free");Object.assign(r.p,{x:b.x,y:4*a.f,z:b.z});
@@ -230,7 +250,7 @@ console.log('full ascent and transfer tests ok. Sealed towers:',w.buildings.filt
 
 
 const roofs=new Set(w.buildings.filter(b=>b.seal<0));
-for(let i=0;i<121;i++)for(const l of w.links){
+for(let i=0;i<225;i++)for(const l of w.links){
  if(l.line||l.pads||l.ramp){
   if(roofs.has(l.a)||roofs.has(l.b)){roofs.add(l.a);roofs.add(l.b)}
  }else if(l.drop){
@@ -241,16 +261,16 @@ for(let i=0;i<121;i++)for(const l of w.links){
    if(roofs.has(l.b)&&l.level>l.a.seal)roofs.add(l.a);
  }else if(l.deck&&roofs.has(l.a)&&l.level-1>l.b.seal)roofs.add(l.b);
 }
-assert.equal(roofs.size,121,'unreachable roofs '+w.buildings.filter(b=>!roofs.has(b)).map(a=>a.index));
+assert.equal(roofs.size,225,'unreachable roofs '+w.buildings.filter(b=>!roofs.has(b)).map(a=>a.index));
 
 const mean=arr=>arr.reduce((n,b)=>n+b.h,0)/arr.length;
 const cbd=w.buildings.filter(b=>b.hub);
 const meanH=mean(w.buildings);
 assert(Math.abs(mean(cbd)/meanH-3)<.01);
 assert(Math.abs(w.ranking[0].h/meanH-5)<.01);
-assert.equal(w.target,w.ranking[1].h);
+assert.equal(w.target,w.ranking[2].h);
 assert.equal(seaAt(1,w.target),w.target-1.2);
-assert(w.buildings.filter(b=>b.curtain).length<18);
+assert(w.buildings.filter(b=>b.curtain).length<25);
 console.log('CBD mean',mean(cbd),'top',w.ranking.slice(0,5).map(a=>a.h),'glass buildings',w.buildings.filter(b=>b.curtain).length,'podiums',w.districts3d.campuses.length,'grips',w.districts3d.grips.length);
 r.reset();Object.assign(r.p,{x:197,z:186,y:w.target-.1,vy:0});step(.01);assert(!r.end);
 r.p.y=w.target+.01;step(.01);assert.equal(r.end,'win');

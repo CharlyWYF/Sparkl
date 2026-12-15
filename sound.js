@@ -27,7 +27,10 @@ class Sound {
    node.connect(g).connect(this.master);src.start(t);src.stop(t+duration+.01);
  }
  event(k){
-   if(k==="glass"){
+   if(k==="alarm"){
+     for(let j=0;j<3;j++)this.tone(550,930,.28,.26,"triangle",j*.32);
+   }else if(k==="fracture")this.tone(2800,92,.56,.7,"noise");
+   else if(k==="glass"){
      this.tone(6800,870,.68,1,"noise");
      for(let j=0;j<12;j++){const f=1800+Math.random()*4200;this.tone(f,f*.91,.23+Math.random()*.31,.085,"sine",Math.random()*.18)}
    }else if(k==="land"||k==="step"||k==="vault"){

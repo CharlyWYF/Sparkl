@@ -11,20 +11,31 @@ const districts=[
   {name:"棱镜湾",en:"PRISM",color:0x6756c2},
   {name:"中央商务区",en:"CENTRAL",color:0xf44119}
 ];
-const STEP=32, HALF=11, LIMIT=249, GOAL=308, RED=0xff451b;
+const STEP=32, HALF=11, LIMIT=637, GOAL=308, RED=0xff451b;
 const sector=i=>i< -2?-1:i>2?1:0;
+// Coastal terraces are set back from an independent, continuous high-water line.
+function coastBend(x){
+ return 41*Math.sin(x*.0085)+16*Math.sin(x*.0158+.45)+.00035*x*x;
+}
+function quay(x){
+ const cape=(u,r,h)=>h*Math.exp(-(((x-u)/r)**2));
+ return 137+coastBend(x)+7*Math.sin(.042*x)+3*Math.sin(.122*x+.31)+
+   1.7*Math.cos(.29*x)+cape(-270,53,47)+cape(74,30,25)+cape(426,45,39)-cape(193,46,22);
+}
+function ridge(x){return Math.min(-228,-233+coastBend(x)-13*Math.cos(x*.012))}
+function portWater(x,z){return z>quay(x)}
 function site(i,j){
   const x=i*STEP+sector(i)*(i>2?55:50)+sector(j)*12;
   const z=j*STEP+sector(j)*51-sector(i)*13;
   return {x:x+(i< -2?-5:0)+(j>3?7:j< -3?-7:0),
-          z:z+(j>2?6:0)+(i< -3?(j>2?1:9):i>3?-8:0)};
+          z:z+(Math.abs(i)<=3?0:Math.round(coastBend(Math.trunc(i/2)*64+sector(i)*56)))};
 }
 let TIME=600;
 const uses=["住宅","办公楼","博物馆","酒店","设计工作室"];
 const hubs=[
   {name:"中央商务区",i:0,j:0,dx:-1,dz:-1,levels:[77,44,49,32]},
-  {name:"东岸金融港",i:3,j:-3,dx:1,dz:-1,levels:[68,54,39,27]},
-  {name:"西湾商务区",i:-3,j:3,dx:-1,dz:1,levels:[57,45,36,26]}
+  {name:"东岸金融港",i:11,j:1,dx:1,dz:-1,levels:[68,54,39,27]},
+  {name:"西湾商务区",i:-10,j:2,dx:-1,dz:-1,levels:[57,45,36,26]}
 ];
 function business(i,j){
  for(const h of hubs){
@@ -71,7 +82,16 @@ function city(){
     Object.assign(o,{len,rise,width,alongZ,base:y});
     return o;
   }
-  for(let j=-5;j<=5;j++) for(let i=-5;i<=5;i++){
+  // Resettle the old inland blocks along an east-west waterfront, retaining core IDs.
+  const terraces=[];
+  for(let i=-16;i<=16;i++)for(let j=-4;j<=2;j++){
+    if(Math.abs(i)===16&&j<-1)continue;
+    if(Math.abs(i)>5)terraces.push([i,j]);
+  }
+  const outerRandom=randomSequence(1491);
+  for(const ring of [false,true])for(let v=-7;v<=7;v++)for(let u=-7;u<=7;u++){
+    if((Math.max(Math.abs(u),Math.abs(v))>5)!==ring)continue;
+    const [i,j]=Math.abs(u)>5||v>2||v< -4?terraces.shift():[u,v];
     const zone=district(i,j),{x,z}=site(i,j);
     const hub=business(i,j);
     const radius=Math.min(...hubs.map(a=>Math.hypot(i-a.i,j-a.j)));
@@ -80,29 +100,28 @@ function city(){
     const secondary=[[3,2,27],[-4,-2,32],[1,4,16],[-2,-5,19],[5,0,14]]
       .reduce((acc,[u,v,boost])=>acc+boost*local(Math.hypot(u-i,v-j)*1.61),0);
     const rise=(radius<=1.1?13:radius<2.1?6:radius<3?2:0)+secondary;
-    let floors=hub?.height??Math.max(5,Math.round(5+rand()**1.65*10+rise));
+    let floors=hub?.height??Math.max(5,Math.round(ring?7+outerRandom()**1.45*21:5+rand()**1.65*10+rise));
     const b={hub,x,z,i,j,zone,floors,h:floors*4,index:buildings.length,parts:[],ramps:[],windows:[],bridges:{},links:[],accent:districts[zone].color};
     b.curtain=zone===4?[48,61].includes(b.index):b.index%13===4;
     b.portals=new Set();
     b.use=zone===4?1:(b.index*3+zone+Math.abs(i*j))%5;
     b.buildingSite=zone!==4&&(zone===1&&b.index%4===0||b.index%19===0||b.index===80);
+    b.obsidian=b.curtain||(!b.buildingSite&&(b.index%5===2||b.index===30||b.index===90));
     buildings.push(b);grid.set(cellKey(i,j),b);
   }
   // Renormalize the residential and mixed-use mass without flattening the peaks.
   const stock=buildings.filter(b=>!b.hub);
-  const total=stock.reduce((s,b)=>s+b.floors-4,0);
-  for(const b of stock)b.floors=4+Math.round((b.floors-4)*(1308-stock.length*4)/total);
-  let delta=1862-buildings.reduce((s,b)=>s+b.floors,0);
-  for(const b of stock)if(delta&&b.floors>6){b.floors+=Math.sign(delta);delta-=Math.sign(delta)}
+  let delta=3465-buildings.reduce((s,b)=>s+b.floors,0);
+  while(delta)for(const b of stock)if(delta&&b.floors>5){b.floors+=Math.sign(delta);delta-=Math.sign(delta)}
   for(const b of buildings)b.h=b.floors*4;
   const ranking=[...buildings].sort((a,b)=>b.h-a.h);
   assignCompanies(ranking);
-  const target=ranking[1].h;
+  const target=ranking[2].h;
   // Every noncentral roof chooses one neighbor closer to the goal. Extra
   // routes create loops, with some streets deliberately left completely open.
   for(const b of buildings){
-    const useX=b.i&&(!b.j||rand()<.5);
-    b.next=at(b.i-(useX?Math.sign(b.i):0),b.j-(useX?0:Math.sign(b.j)));
+    const useX=b.i&&(!b.j||(b.index<121?rand():outerRandom())<.5);
+    b.next=at(b.i-(useX?Math.sign(b.i):0),b.j-(useX?0:Math.sign(b.j)))||at(b.i,b.j-Math.sign(b.j));
     const rng=randomSequence((b.index+19)*13371);
     // A solid service floor interrupts both cores. Other interruptions
     // alternate between stairs and short open stretches of lift shaft.
@@ -118,9 +137,9 @@ function city(){
   at(0,1).next=at(-1,1);at(-1,1).next=at(-1,0);
   at(1,0).next=at(1,-1);at(1,-1).next=at(0,-1);
   function topAccessible(a,b){const top=a.h>b.h?a:b;return top.seal<0||top.links.some(l=>l.line||l.pads||l.ramp)}
-  for(const a of buildings)for(const axis of [0,1]){
+  for(const ring of [false,true])for(const a of buildings)for(const axis of [0,1]){
     const b=at(a.i+1-axis,a.j+axis);
-    if(!b)continue;
+    if(!b||(Math.max(a.index,b.index)>=121)!==ring)continue;
     if(a.index===60)continue;
     const main=a.next===b||b.next===a;
     if(!main&&rand()<.52)continue;
@@ -188,8 +207,10 @@ function city(){
       if(f===floors)break;
       if(b.stairs[f]){
         b.ramps.push(slope(x-4.4,y,z-4.7,4,2,1.8),slope(x-4.4,y+4,z-2.9,4,-2,1.8));
+        b.ramps.at(-2).stair=true;
         // Separate the flights, leaving the turning landing clear.
-        part(-4.4,y+2,-3.8,4,4,.1,graphite,"wall",true);
+        // A low rail follows each incline. Collision stops lateral falls.
+        solid(x-4.4,y+2,z-3.8,4,4,.08,"rail");
         part(-1.5,y+1.9,-3.8,1.8,.2,3.6,0xbac5c9,"slab");
       }else part(-6.31,y+1.85,-4.7,.22,3.7,1.8,graphite,"shutter",true);
       if(!b.shaft[f]&&!b.shaft[f-1])part(7.44,y+1.35,-3.8,.14,2.7,2.2,graphite,"shutter",true);
@@ -204,6 +225,7 @@ function city(){
       for(let side=0;side<4;side++){
         const S=side<2?1:-1,alongZ=side%2===0;
         function facade(u,height,len,t,d,col,type){
+          if(b.obsidian&&type==="concrete"&&height===1.86&&(side%2===0||Math.abs(u)<7))col=0x101725;
           return part(alongZ?10.91*S:u,y+height,alongZ?u:10.91*S,alongZ?d:len,t,alongZ?len:d,col,type);
         }
         const wing=b.wings.find(a=>a.f===f&&a.side===side);
@@ -251,6 +273,54 @@ function city(){
     for(const s of [-1,1])part(-5+2*s,.6,-13,.18,1.2,.4,graphite);
   }
   routeCables(links,around);
-  return {target,sites,ranking,districts3d,buildings,links,panes,pads,lines,ladders,pits,drops,nearest,around,at,solid};
+  const marina=harborPlan(solid,slope);
+  const halls=buildings.flatMap(b=>b.atria);
+  const cars=halls.map(a=>a.car).filter(Boolean),pools=halls.map(a=>a.pool).filter(Boolean);
+  return {marina,cars,pools,target,sites,ranking,districts3d,buildings,links,panes,pads,lines,ladders,pits,drops,nearest,around,at,solid};
 }
 const slopeY=(o,x,z)=>o.surface?o.surface(x,z):o.base+o.rise*(.5+clamp(((o.alongZ?z-o.z:x-o.x)/o.len),-.5,.5));
+
+// The first switchback on the north ridge is reachable on foot.
+function foothill(x,z){
+ return Math.max(0,ridge(x)-z)*(.36+.08*Math.cos(x*.045));
+}
+function harborPlan(solid,slope){
+ const decks=[],boats=[],ramps=[],steps=[];
+ const dock=(x,z,w,d,y=.1)=>decks.push(solid(x,y-.36,z,w,.72,d,"dock"));
+ // Separate piers follow the shoreline. X is the keel axis.
+ for(const [x,len,off,variant] of [[-493,53,41,1],[-342,86,68,0],[-184,64,52,2],[-65,92,49,0],[62,73,58,1],[218,101,64,2],[366,62,71,0],[506,80,48,1]]){
+   const low=quay(x)-6;
+   const z=Math.max(...[-.55,-.25,0,.25,.55].map(i=>quay(x+i*len)))+off;
+   const dir=variant===1?-1:1;
+   dock(x,(low+z-10)/2,5,z-10-low);
+   dock(x,z-11,len*1.01,4.6);
+   const S=len/80;
+   boats.push({x,z,len,dir,variant,S});
+   const deck=(u,h,l,w)=>solid(x+dir*u*S,h*S-.32,z,l*S,.64,w*S,"yacht");
+   deck(-37,1.22,5.8,11.1);deck(-3,3.45,63,13.1);
+   deck(31,3.45,7,9.6);deck(36,3.45,5,5.1);
+   let base=3.45;
+   for(const [u,h,l,w] of yachtLevels(variant)){
+     deck(u,h,l,w);
+     // Aft companionway between each pair of sundecks.
+     const left=u-l/2;
+     const n=Math.ceil((h-base)*S/.265);
+     for(let k=0;k<n;k++){
+       const y=mix(base,h,(k+1)/n);
+       steps.push(solid(x+dir*(left-3.9+(k+.5)*3.9/n)*S,y*S-.13,z+2.24*S,3.9*S/n+.006,.26,1.35*S,"step"));
+     }
+     base=h;
+   }
+   const ramp=slope(x-dir*39*S,.1,z-(11+5.96*S)/2,11-5.96*S,1.22*S-.1,2.4,true);
+   ramps.push(ramp);
+   for(const s of [-1,1])for(let i=0;i<12;i++){
+     const y=(1.22+(i+1)*2.23/12)*S;
+     steps.push(solid(x+dir*(-37.95+(i+.5)*3.45/12)*S,y-.13,z+s*4.12*S,.29*S,.26,1.7*S,"step"));
+   }
+   for(const s of [-1,1])dock(x+s*len*.38,z-13.7,2,.98,-.42);
+ }
+ return {decks,boats,ramps,steps};
+}
+function yachtLevels(v){
+ return [[-2,6.7,52,12.25],[-1,9.93,43,11],[1,13.08,32,9.64],...(v===1?[]:[[0,16,22,8]])];
+}
