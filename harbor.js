@@ -11,13 +11,13 @@ function harborScene(scene,light,w,box,beam,label){
    }
  }
  function quad(a,b,c,d,col,lum){tri(a,b,c,col,lum);tri(a,c,d,col,lum)}
- function pine(x,y,z,size,tall=false){
+ function pine(x,y,z,size,tall=false,compact=false){
    const h=size*(tall?1.6:1),r=size*(tall?.113:.49);
    const tone=[0x305748,0x46674c,0x284c40,0x6a804d][Math.floor(random()*4)];
    // Clustered crowns near the coast. Distant slopes use the light silhouette.
    if(y===0){
      const tree=randomSequence(Math.floor((x+997)*571+z*37));
-     const clusters=tall?2:6;
+     const clusters=tall?2:compact?4:6;
      for(let k=0;k<clusters;k++){
        const a=k*2.4,offset=k&& !tall?.55*r:0;
        const cx=x+offset*Math.cos(a),cz=z+offset*Math.sin(a);
@@ -64,33 +64,10 @@ function harborScene(scene,light,w,box,beam,label){
  // Coastal ribbons share the exact crest sampled by the player.
  for(let x=-656;x<656;x+=2){
    const shore=quay(x),next=quay(x+2);
-   const parkAt=u=>10+4*Math.cos(u*.029)+1.42*Math.sin(u*.103);
-   const across=(a,b,y,c)=>{
-     const shift=q=>q>=park?q+parkAt(x+2)-park:q;
-     quad(V(x,y,shore-a),V(x+2,y,next-shift(a)),V(x+2,y,next-shift(b)),V(x,y,shore-b),c);
-   };
-   box(x+1,-5,((shore+next)/2-350)/2,2,10,350+(shore+next)/2-.98,0x676f76);
-   const park=parkAt(x);
    const a=V(x,.06,shore),b=V(x+2,.06,next);
    quad(a,b,V(x+2,-6,next),V(x,-6,shore),0x928a74);
-   across(-.02,.32,.076,chalk);
-   across(.32,5,.052,0xd9c7ab);across(5,park,.046,0x6b8754);
-   across(park,park+6,.043,0x46525b);
-   if(x%6===0)across(park+3,park+3.12,.061,chalk);
-   // A series of waterfront parks takes up the wide pockets between streets and sea.
-   const edge=w.nearest(x,shore-22);
-   const gap=shore-edge.z-22;
-   if(gap>26&&Math.abs(x)>77){
-     const end=park+6+Math.min(gap-24,42);
-     across(park+6,end,.027,0x819565);
-     for(let k=0;k<3;k++){
-       const z=shore-park-7-random()*(end-park-7);
-       if(random()>.37&&dist({x,z},w.nearest(x,z))>21){
-         pine(x,0,z,3+random()*6,random()<.26);
-       }
-     }
-     if(x%10===0)box(x,.26,shore-park-6.4,3.9,.52,.76,0xc3b7a7);
-   }
+   quad(a,b,V(x+2,.06,next-5),V(x,.06,shore-5),0xd9c7ab);
+   quad(V(x,.082,shore),V(x+2,.082,next),V(x+2,.082,next-.32),V(x,.082,shore-.32),chalk);
    if(Math.abs(x)<77||w.marina.boats.some(o=>Math.abs(o.x-x)<5))continue;
    if(x%6===0&&w.nearest(x,shore-7).z<shore-21){
      pine(x,0,shore-6,3+random()*4,random()<.57);
@@ -106,6 +83,10 @@ function harborScene(scene,light,w,box,beam,label){
        box(x+random()*2,-.75+random()*.26,shore+q*1.25,1.4+random(),.63+random(),1.1+random(),j%2?0x756f63:0x918875,random(),random(),random());
      }
    }
+ }
+ for(const {x,z,h,tall} of w.streets.trees){
+   pine(x,0,z,h,tall,true);
+   w.solid(x,h*.23,z,.2,h*.46,.2);
  }
  // A distant island ridge runs parallel to the shipping channel.
  for(let x=-980;x<980;x+=10)for(let z=650;z<990;z+=10){

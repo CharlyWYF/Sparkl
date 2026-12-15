@@ -187,7 +187,7 @@ function city(){
     const {x,z,h,floors,parts,accent}=b;
     function part(px,y,pz,w,t,d,col,type="wall",inside=false){
       const o=solid(x+px,y,z+pz,w,t,d,type);
-      o.col=col;o.inside=inside;parts.push(o);return o;
+      o.col=col;o.inside=inside;o.structure=true;parts.push(o);return o;
     }
     buildWings(b,districts3d,part,solid);
     const white=0xe9eef1, graphite=0x364752;
@@ -261,6 +261,14 @@ function city(){
       let end=start+1;
       while(b.shaft[end])end++;
       ladders.push({x:x+8.83,z:z-3.8,base:start*4,y:end*4,kind:"shaft",b});
+    }
+    // Each service connection keeps at least one permanent way up.
+    const shafts=ladders.filter(o=>o.b===b&&o.kind==="shaft");
+    for(const o of b.ramps)if(o.stair){
+      o.backup=shafts.find(a=>a.base<=o.base&&a.y>=o.base+4);
+    }
+    for(const a of shafts){
+      a.backups=b.ramps.filter(o=>o.stair&&o.backup===a);
     }
     if(b.buildingSite)ladders.push({x:x+8.6,z:z-6.56,y:h+13.35,base:h,kind:"crane",b});
     if(!b.place)for(const s of [-1,1]){

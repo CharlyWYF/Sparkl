@@ -52,6 +52,9 @@ uniform vec4 windowPlane;
 uniform mat4 windowVP;
 uniform float reflective;
 uniform sampler2D borough;
+#ifdef STREETS
+uniform sampler2D streetImage;
+#endif
 uniform sampler2D wetImage;
 uniform mat4 wetVP;
 float visibility(){
@@ -110,6 +113,9 @@ void main(){
  float detail=grainA*.08+(noise2(proj*5.)-.5)*.052+(noise2(proj*.7)-.5)*.074;
  detail-=.036*smoothstep(.982,1.,fract(proj.x*.33))*(1.-smoothstep(8.,30.,range));
  vec3 diffuse=tint;
+ #ifdef STREETS
+ if(n.y>.7)diffuse=texture2D(streetImage,wp.xz/vec2(1280.,640.)+.5).rgb;
+ #endif
  float occlusion=1.;
  vec4 cell=texture2D(borough,wp.xz/vec2(1280.,720.)+.5);
  vec2 delta=wp.xz-((cell.xy-.5)*vec2(1280.,720.));

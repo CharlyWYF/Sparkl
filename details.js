@@ -44,40 +44,7 @@ function ornaments(b,box,beam,w){
  }
 }
 function landscape(box,beam,label,commit,w){
- const rnd=randomSequence(498),steel=0x405362,ice=0xeaf3ef,yellow=0xf8ad1c;
- const at=(s,t)=>s*101+12*Math.sin(t/106)+5*Math.sin(t/29);
- // Curving cross-city boulevards, pocket parks and cycle paths
- for(const s of [-1,1])for(const rot of [0,1]){
-   const point=(t,offset,h)=>rot?V(t,h,at(s,t)+offset):V(at(s,t)+offset,h,t);
-   for(let t=-224;t<224;t+=4){
-     if(Math.abs(t)<88)continue;
-     if(![-17,0,17].every(d=>{const p=point(t,d,0);return p.z+5<quay(p.x)}))continue;
-     const a=point(t,0,.06),b=point(t+4,0,.06),r=-Math.atan2(b.z-a.z,b.x-a.x);
-     function strip(offset,width,col,y,len=.25){
-       const m=point(t+2,offset,y);
-       box(m.x,m.y,m.z,a.distanceTo(b)+len,.02,width,col,0,r);
-     }
-     strip(0,11,0x454c55,.082);
-     strip(0,.11,ice,.099,-1.25);
-     for(const k of [-1,1]){
-       strip(k*5,.14,ice,.099);
-       strip(k*7,3,0xc2c3b7,.073);
-       strip(k*13,9,0x829954,.062);
-     }
-     if(t%12===0){
-       const p=point(t,11.5*(rnd()>.5?1:-1),0);
-       const bld=w.nearest(p.x,p.z);
-       if(Math.max(Math.abs(bld.x-p.x),Math.abs(bld.z-p.z))<16||Math.abs(Math.abs(p.x)-100)<7&&Math.abs(Math.abs(p.z)-100)<7)continue;
-       const h=3+rnd()*3;
-       box(p.x,h/2,p.z,.29,h,.3,0x634c39);w.solid(p.x,h/2,p.z,.32,h,.32);
-       for(let k=0;k<18;k++)box(p.x+rnd()*3-1.5,h+rnd()*2,p.z+rnd()*3-1.5,1.65,1.4,1.9,[0x8bb450,0x608438,0x3e6841][k%3],rnd(),rnd(),rnd());
-       box(p.x+2,.46,p.z,1.95,.16,.65,0xaa7547);
-       for(const u of [-1,1])box(p.x+2+.78*u,.24,p.z,.11,.46,.56,steel);
-       w.solid(p.x+2,.31,p.z,1.95,.52,.6);
-     }
-   }
-   commit();
- }
+ const steel=0x405362,ice=0xeaf3ef,yellow=0xf8ad1c;
  // North interchange. A folded canopy rises from two low platforms.
  for(const s of [-1,1]){
    const z=-100+s*6;

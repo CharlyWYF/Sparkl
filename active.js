@@ -65,7 +65,13 @@ function activeProps(scene,w,light){
          const {x,z}=a,y=room.y+.38+.04*Math.cos(4*t);
          block(x,room.y+.07,z,.83,.11,.53,iron);
          block(x,room.y+.14,z,.84,.03,.54,a.med?cyan:brass);
-         if(a.med){
+         if(a.shield){
+           for(let j=0;j<6;j++){
+             const point=i=>V(x+.32*Math.sin(i*Math.PI/3),y+.16+.32*Math.cos(i*Math.PI/3),z);
+             line(point(j),point(j+1),.055,cyan);
+           }
+           block(x,y+.16,z,.075,.33,.08,cyan);
+         }else if(a.med){
            block(x,y,z,.57,.32,.36,ivory);
            for(const s of [-1,1]){
              block(x,y,z+s*.19,.23,.065,.025,red);block(x,y,z+s*.19,.072,.23,.024,red);
@@ -101,6 +107,12 @@ function activeProps(scene,w,light){
        const on=c.route===9?c.order.slice(0,c.code).includes(a.id):c.code&(1<<a.id);
        block(a.x,a.y+1.33,a.z,.98,.11,.6,on?cyan:0xba6139);
      }
+   }
+   if(r.mode?.type==="rope"){
+     const a=r.mode.a,end=V(a.x,a.y,a.z);
+     const hand=V(p.x+.32*Math.cos(p.yaw),p.y+p.eye-.35,p.z+.32*Math.sin(p.yaw));
+     line(hand,end,.047,brass);
+     block(a.x,a.y,a.z,.21,.21,.21,cyan);
    }
    for(const d of life.alarm?.units||[]){
      if(!d.hp)continue;

@@ -47,16 +47,9 @@ function construct(scene,light,w){
    }
  }
  // Embankment, avenue markings, street lights and planted islands
+ streetGround(light,w,box,commit);
  harborScene(scene,light,w,box,beam,label);
  for(const {i,j,x,z} of w.buildings){
-   box(x,.023,z,27,.046,27,0xb6bdc1);
-   for(let s of [-1,1]){
-     box(x+s*13.5,.06,z,.19,.12,27,white);box(x,.06,z+s*13.5,27,.12,.19,white);
-   }
-   for(let m=-2;m<=2;m++){
-     box(x+16,.015,z+4*m,.11,.022,2,white);box(x+m*4,.015,z+16,2,.022,.11,white);
-     box(x+16+m*.83,.018,z+12.1,.45,.022,1.5,white);box(x+12.1,.018,z+16+m*.83,1.5,.022,.45,white);
-   }
    box(x+13,2.82,z+10,.115,5.6,.115,metal);
    box(x+14.1,5.55,z+10,2.32,.11,.17,metal);
    box(x+15,5.47,z+10,.92,.08,.28,white);

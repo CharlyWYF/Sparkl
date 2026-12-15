@@ -209,7 +209,75 @@ document.addEventListener("pointerlockchange",()=>{
  if(document.pointerLockElement===canvas&&state!=="play")document.exitPointerLock();
  if(!document.pointerLockElement&&state==="play")stop("pause");
 });
+// Pause the simulation while managing items. Keep selections by item identity,
+// since two pickups of the same model can be used independently.
+const bag=$("bag"),materials=new Set();
+function inventory(){
+ const life=run.life;
+ $("bagCount").textContent=life.weapons.length+" 件装备";
+ $("packUse").textContent="急救包 × "+life.packs+"　回复 50 HP";
+ $("packUse").disabled=!life.packs||life.hp===100;
+ $("shieldState").textContent=life.shield?"护盾已激活 · 自动抵挡下次激光":"护盾空缺 · 拾取后自动激活";
+ $("ropeUse").textContent="绳索 × "+life.ropes+"　瞄准后按 G";
+ $("bagHP").textContent=life.hp+" / 100 HP";
+ const list=$("weapons");list.replaceChildren();
+ function row(a,i){
+   const li=document.createElement("div"),btn=document.createElement("button");
+   btn.textContent=(life.gear===a?"● 已装备　":"○ 装备　")+(a?a.name:"徒手");
+   btn.classList.toggle("equipped",life.gear===a);
+   btn.onclick=()=>{life.gear=a;inventory()};
+   li.append(btn);
+   if(a){
+     const stats=document.createElement("small"),check=document.createElement("input");
+     stats.textContent="威力 "+a.power+"　范围 "+a.reach+" m";
+     check.type="checkbox";check.checked=materials.has(a);
+     check.setAttribute("aria-label","选作材料 "+(i+1)+" "+a.name);
+     check.disabled=!check.checked&&materials.size===3;
+     check.onchange=()=>{if(check.checked)materials.add(a);else materials.delete(a);inventory()};
+     li.append(stats,check);
+   }
+   list.append(li);
+ }
+ row(null);life.weapons.forEach(row);
+ $("craft").disabled=materials.size!==3;
+ $("craft").textContent="合成绳索　"+materials.size+" / 3";
+ $("craftNote").textContent=materials.has(life.gear)?"已选中当前装备，合成会消耗它。":"勾选任意三件装备，可合成一条 120 米绳索。";
+}
+function openBag(){
+ state="bag";clearMouse();run.keys={};run.pad={};run.jump=0;run.use=run.punch=false;
+ document.exitPointerLock?.();$("map").hidden=true;
+ materials.clear();inventory();bag.showModal();
+ sound.update(0,0,false,false);
+}
+function closeBag(){
+ if(state!=="bag")return;
+ bag.close();clearMouse();state="play";last=performance.now();sample=last;frames=0;acc=0;
+ lockMouse();
+}
+$("craft").onclick=()=>{
+ if(run.life.craft([...materials])){materials.clear();inventory();$("craftNote").textContent="已收纳 1 条绳索。瞄准建筑按 G。"}
+};
+$("packUse").onclick=()=>{run.life.heal();inventory()};
+$("closeBag").onclick=closeBag;
+bag.oncancel=e=>{e.preventDefault();closeBag()};
 const controller=new PadInput();
+let bagButtons=[];
+function padInventory(pad){
+ const previous=bagButtons,now=pad?.buttons.map(b=>b.pressed)||[],pressed=i=>now[i]&&!previous[i];
+ bagButtons=now;
+ if(!document.hasFocus())return;
+ if(state==="play"&&pressed(12)){openBag();return}
+ if(state!=="bag")return;
+ if(pressed(1)||pressed(9)){closeBag();return}
+ const controls=()=>[...bag.querySelectorAll("button:enabled,input:enabled")];
+ const list=controls(),i=list.indexOf(document.activeElement);
+ if(pressed(0)){
+   list[i]?.click();
+   const next=controls();
+   next[Math.min(i,next.length-1)]?.focus();
+ }else if(pressed(12)||pressed(14))list[(i+list.length-1)%list.length].focus();
+ else if(pressed(13)||pressed(15))list[(i+1)%list.length].focus();
+}
 function pollController(dt){
  let pad=null;
  try{
@@ -218,9 +286,11 @@ function pollController(dt){
  const status=$("padStatus");
  const label=pad?"手柄已连接 · Start 开始 / 暂停":"手柄未连接 · 按任意手柄键连接";
  if(status.textContent!==label)status.textContent=label;
+ const bagWasOpen=state==="bag";
+ padInventory(pad);
  const padGain=+$("padSens").value;
- controller.update(pad,run,state==="play",dt,(x,y)=>look(x*padGain,y*padGain),()=>{
-   if(!document.hasFocus()||$("info").open)return;
+ controller.update(pad,run,state==="play"&&!bagWasOpen,dt,(x,y)=>look(x*padGain,y*padGain),()=>{
+   if(!document.hasFocus()||$("info").open||state==="bag"||bagWasOpen)return;
    if(state==="play")stop("pause");
    else start(false,true);
  });
@@ -228,6 +298,11 @@ function pollController(dt){
 addEventListener("blur",()=>{run.pad={};if(state==="play")stop("pause")});
 addEventListener("keydown",e=>{
  if($("info").open||e.repeat)return;
+ if(state==="bag"){
+   if(["KeyB","KeyI","Escape"].includes(e.code)){e.preventDefault();closeBag()}
+   return;
+ }
+ if(state==="play"&&(e.code==="KeyB"||e.code==="KeyI")){e.preventDefault();openBag();return}
  if(state!=="play"){
    if(e.code==="Enter"){e.preventDefault();start()}
    else if(state==="menu"&&e.code==="ArrowLeft")changeView(-1);
@@ -320,21 +395,15 @@ function formatTime(t){
 }
 function radar(full){
  const p=run.p,el=full?$("map").firstChild:$("radar"),ctx=el.getContext("2d"),width=el.width;
- ctx.save();ctx.clearRect(0,0,width,width);ctx.translate(width/2,width/2);
- ctx.scale(full?.69:2.15,full?.69:2.15);if(!full){ctx.rotate(-p.yaw);ctx.translate(-p.x,-p.z)}
+ ctx.save();ctx.clearRect(0,0,width,el.height);ctx.translate(width/2,el.height/2);
+ if(full)ctx.translate(0,-clamp(20,p.z-292,p.z+292)*.69);
+ ctx.scale(full?.69:2.15,full?.69:2.15);if(!full)ctx.translate(-p.x,-p.z)
+ ctx.drawImage(world.streets.chart,-640,-320,1280,640);
  ctx.fillStyle="#108fa693";ctx.beginPath();ctx.moveTo(-650,650);
  for(let u=-650;u<=650;u+=2)ctx.lineTo(u,quay(u));
  ctx.lineTo(650,650);ctx.fill();
  ctx.fillStyle="#fbead4";for(const a of world.marina.decks)ctx.fillRect(a.x-a.w/2,a.z-a.d/2,a.w,a.d);
  ctx.fillStyle="#effcff";for(const a of world.marina.boats){ctx.beginPath();ctx.ellipse(a.x,a.z,a.len/2,7*a.S,0,0,Math.PI*2);ctx.fill()}
- for(const s of [-1,1])for(const rot of [0,1]){
-   ctx.strokeStyle="#73949072";ctx.lineWidth=12;ctx.beginPath();
-   for(let t=-224;t<=(rot?224:132);t+=4){
-     const o=s*101+12*Math.sin(t/106)+5*Math.sin(t/29);
-     if((rot?o:t)<quay(rot?t:o))ctx.lineTo(rot?t:o,rot?o:t);
-   }
-   ctx.stroke();
- }
  for(const c of world.districts3d.campuses){
    ctx.fillStyle="rgba(151,180,193,.35)";
    ctx.fillRect(c.x-(c.axis?10:5),c.z-(c.axis?5:10),c.axis?20:10,c.axis?10:20);
@@ -342,6 +411,14 @@ function radar(full){
  for(const [x,z,w,d,name] of [[0,-100,132,26,"北站"],[0,104,128,47,"商场"],[-104,0,44,114,"博物馆"],[101,0,46,108,"体育场"]]){
    ctx.fillStyle="#b7c7ce";if(name==="体育场"){ctx.beginPath();ctx.roundRect(77,-52,48,104,24);ctx.fill()}else ctx.fillRect(x-w/2,z-d/2,w,d);
    ctx.fillStyle="#122636";ctx.textAlign="center";ctx.font="bold 9px Arial";ctx.fillText(name,x,z+3);
+ }
+ if(full){
+   ctx.textAlign="center";ctx.font="bold 10px Arial";ctx.fillStyle="#e5ffd2";
+   for(const {x,z,name} of world.streets.parks){
+     const wide=ctx.measureText(name).width+8;
+     ctx.fillStyle="#193d32e8";ctx.fillRect(x-wide/2,z-7,wide,14);
+     ctx.fillStyle="#e5ffd2";ctx.fillText(name,x,z+3);
+   }
  }
  for(const peak of world.ranking.slice(0,3)){
     ctx.strokeStyle="#ffdf53";ctx.lineWidth=1.6;ctx.strokeRect(peak.x-11.7,peak.z-11.7,23.4,23.4);
@@ -386,7 +463,19 @@ function radar(full){
      ctx.beginPath();ctx.fillStyle="#ffe242";ctx.arc(x+Math.sign(l.drop.target.x-x)*4,z+Math.sign(l.drop.target.z-z)*4,2.1,0,Math.PI*2);ctx.fill();
    }
  }
- ctx.translate(p.x,p.z);ctx.rotate(p.yaw);ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(4,4);ctx.lineTo(0,2);ctx.lineTo(-4,4);ctx.closePath();ctx.fillStyle="white";ctx.strokeStyle="#142637";ctx.lineWidth=1;ctx.stroke();ctx.fill();ctx.restore();
+ ctx.translate(p.x,p.z);
+ const scale=full?1/.69:1/2.15;ctx.scale(scale,scale);
+ if(full){
+   const side=p.x>490?-1:1;
+   ctx.fillStyle="#071a29";ctx.fillRect(side>0?23:-119,-15,96,30);
+   ctx.font="bold 16px sans-serif";ctx.textAlign="center";ctx.fillStyle="white";ctx.fillText("你在这里",side*71,6);
+   ctx.strokeStyle="#82fffd";ctx.lineWidth=3;
+   ctx.beginPath();ctx.arc(0,0,21+5*Math.sin(run.time*5),0,Math.PI*2);ctx.stroke();
+ }
+ ctx.rotate(p.yaw);ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(12,12);ctx.lineTo(0,7);ctx.lineTo(-12,12);ctx.closePath();
+ ctx.lineJoin="round";ctx.strokeStyle="#041625";ctx.lineWidth=7;ctx.stroke();
+ ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.stroke();ctx.fillStyle="#00e4ef";ctx.fill();
+ ctx.restore();
 }
 const hints={swing:"E　抓住悬杆",ladder:"E　攀爬",line:"E　搭乘滑索",pad:"空格　跳板起跳",drop:"空格　跃入沙坑"};
 function hud(){
@@ -400,9 +489,14 @@ function hud(){
  $("action").textContent=run.toastTime>0?run.toast:run.action;
  const life=run.life,hp=$("health").firstChild;
  hp.style.width=life.hp+"%";hp.style.background=life.hp<=30?"#ff603d":"#87f2d6";
- $("gear").textContent=life.hp+" HP　+ "+life.packs+" [H]　"+(life.gear?.name||"徒手");
+ $("hpValue").textContent=life.hp+" / 100 HP";
+ $("shieldHUD").textContent=life.shield?"◆ 护盾就绪":"◇ 无护盾";
+ if(!life.ropes||run.mode||run.flying)life.aim=null;
+ else if(run.time>=(life.nextAim||0)){life.aim=run.anchor();life.nextAim=run.time+.09}
+ $("aim").textContent=life.aim?"G　"+life.aim.d.toFixed(1)+" m":"";
+ $("loadout").textContent=(life.gear?.name||"徒手")+"　急救包 "+life.packs+" [H]　绳索 "+life.ropes+" [G]";
  $("hud").style.boxShadow=life.hurt?"inset 0 0 90px #ff311888":"none";
- if(!run.wet&&life.alarm)$("warn").textContent="警报　"+life.alarm.units.filter(d=>d.hp).map(d=>(d.f+1)+"F").join(" / ")+"　"+Math.ceil(life.alarm.until-run.time)+"s";
+ if(!run.wet&&life.alarm)$("warn").textContent="警报　"+life.alarm.units.filter(d=>d.hp).length+" 架　"+[...new Set(life.alarm.units.filter(d=>d.hp).map(d=>(d.f+1)+"F"))].join(" / ")+"　"+Math.ceil(life.alarm.until-run.time)+"s";
  const tip=run.flying?"空格 ↑　 C ↓　 Shift 加速　 滚轮调速　 V 步行":run.mode?(run.mode.type==="hang"?(run.mode.covered?"上方受阻　 A / D 横移　 S 松手":"A / D 横移　 W 撑起　 S 松手"):run.mode.type==="swing"?"W / S 蓄势　 空格 腾跃　 E 松手":run.mode.type==="ladder"?(run.mode.a.kind==="shaft"?"E　就近楼层出井　 S 下行":"S 下行　 空格 脱离"):""):run.near?(run.near.type==="door"?"E　"+(run.near.a.open?"关门":"开门")+" · "+run.near.a.name:run.near.a.kind==="shaft"?"E　攀爬电梯井":run.near.a.kind==="crane"?"E　攀登塔吊":hints[run.near.type]):run.glass?"左键 / F　破窗":world.districts3d.ducts.some(d=>Math.abs(p.z-d.z)<1.4&&Math.abs(p.x-d.x)<d.len/2+2.4&&Math.abs(p.y-slopeY(d,p.x,p.z))<.6)?"按住 C　钻入通风管":run.time<15&&p.y<.3?"Shift 疾跑　 F 破窗　 E 互动　 M 地图":"";
  const museum=world.districts3d.museum;
  const inHall=!run.flying&&!run.mode&&Math.abs(p.x+104)<18&&Math.abs(p.z)<52&&p.y>=7.98&&p.y<10.5;
@@ -432,7 +526,7 @@ function hud(){
  let u=rel.x/(screen*cam.aspect),v=-rel.y/screen;
  if(rel.z>=0){u=Math.sign(rel.x||1)*2.4;v=-.25}
  const fit=Math.max(1,Math.abs(u)/.81,Math.abs(v)/.78);
- mark.style.left=(50+u/fit*50)+"%";mark.style.top=(50+v/fit*50)+"%";
+ mark.style.left=(50+u/fit*50)+"%";mark.style.top=Math.max(Math.abs(u/fit)<.48?innerHeight*.03+124:68,(.5+.5*v/fit)*innerHeight)+"px";
  mark.hidden=run.overtime||run.flying||run.rule==="flight";
  mark.lastChild.textContent=(run.rule==="relay"?"接力 "+(run.gate+1)+"/"+run.gates.length:target.index===60?"中央塔":target.i<0?"西湾塔":"东岸塔")+" "+Math.ceil(d)+" m";
  const submerged=run.water>cam.position.y;
