@@ -948,11 +948,7 @@ function profile(){
  const p=run.p,b=world.nearest(p.x,p.z),ctx=$("section").getContext("2d");
  const route=world.buildings.filter(a=>a.j===b.j).sort((a,b)=>a.i-b.i);
  const goal=profileGoal(run.rule);
- $("profHeight").textContent=p.y.toFixed(1);
- $("profWater").textContent=run.water.toFixed(1);
- $("profTarget").textContent=goal==null?"任意":goal;
- $("profTargetUnit").hidden=goal==null;
- const W=1040,H=450,L=84,R=1018,T=24,B=418,plotW=R-L,plotH=B-T;
+ const W=1040,H=520,L=88,R=1002,T=34,B=486,plotW=R-L,plotH=B-T;
  const cur=route.indexOf(b),n=route.length,step=plotW/Math.max(1,n);
  const topH=route.reduce((m,a)=>Math.max(m,a.h),0);
  const maxY=Math.max(40,Math.ceil(Math.max(GOAL,topH,run.water+12,goal||0)/40)*40);
@@ -960,7 +956,7 @@ function profile(){
  const Y=h=>B-(h-minY)/(maxY-minY)*plotH;
  ctx.clearRect(0,0,W,H);
  const bg=ctx.createLinearGradient(0,T,0,B);
- bg.addColorStop(0,"rgba(92,152,186,.07)");bg.addColorStop(.7,"rgba(20,48,68,.04)");bg.addColorStop(1,"rgba(4,14,22,.2)");
+ bg.addColorStop(0,"rgba(92,152,186,.06)");bg.addColorStop(.7,"rgba(20,48,68,.02)");bg.addColorStop(1,"rgba(4,14,22,.13)");
  ctx.fillStyle=bg;ctx.fillRect(L,T,plotW,plotH);
  const gStep=maxY>360?80:40;
  ctx.textAlign="right";ctx.textBaseline="middle";
@@ -968,7 +964,7 @@ function profile(){
    const yy=Y(h);
    ctx.fillStyle=h===0?"rgba(255,255,255,.22)":"rgba(255,255,255,.07)";
    ctx.fillRect(L,yy,plotW,1.5);
-   ctx.font="700 19px Consolas";ctx.fillStyle=h===0?"#bdd2df":"#7b98ab";
+   ctx.font="700 19px Consolas";ctx.fillStyle=h===0?"#c8dbe8":"#7f9cb0";
    ctx.fillText(h+"m",L-18,yy);
  }
  ctx.fillStyle="rgba(255,255,255,.1)";ctx.fillRect(L-1,T,1,plotH);
@@ -1011,5 +1007,27 @@ function profile(){
    ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(mx,my,1.7,0,Math.PI*2);ctx.fill();ctx.restore();
  }
  ctx.restore();
+ const pillFont='700 21px Consolas,"Microsoft YaHei",monospace';
+ const pillW=text=>{ctx.save();ctx.font=pillFont;const w=Math.ceil(ctx.measureText(text).width)+30;ctx.restore();return w};
+ const pill=(left,centerY,text,color,fill,stroke,lead)=>{
+   ctx.save();
+   ctx.font=pillFont;
+   const w=pillW(text),h=38,x=clamp(left,L+4,R-w-4),yy=clamp(centerY-h/2,T+2,B-h-2);
+   ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=1.2;
+   ctx.beginPath();ctx.roundRect(x,yy,w,h,19);ctx.fill();ctx.stroke();
+   if(lead){ctx.fillStyle=lead;ctx.beginPath();ctx.arc(x+15,yy+h/2,4.2,0,Math.PI*2);ctx.fill();}
+   ctx.fillStyle=color;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,x+w/2+(lead?5:0),yy+h/2+1.5);
+   ctx.restore();
+ };
+ if(goal!=null&&goal<=maxY)pill(R-pillW("目标 "+goal+" m")-6,Y(goal),"目标 "+goal+" m","#ffbfa2","rgba(38,16,8,.62)","rgba(255,128,76,.62)","#ff7a45");
+ const tideText="潮位 "+run.water.toFixed(1)+" m";
+ pill(R-pillW(tideText)-6,wy,tideText,"#b2f0ff","rgba(5,27,40,.62)","rgba(104,226,255,.52)","#68e2ff");
+ if(cur>=0){
+   const mx=L+(cur+.5)*step,my=Y(p.y),txt="当前 "+p.y.toFixed(1)+" m",w=pillW(txt);
+   let px=mx+16;
+   if(px+w>R-6)px=mx-w-16;
+   const py=my-38<T+2?my+22:my-38;
+   pill(px,py,txt,"#ffffff","rgba(10,26,40,.66)","rgba(210,240,255,.6)","#f2fbff");
+ }
 }
 requestAnimationFrame(loop);
