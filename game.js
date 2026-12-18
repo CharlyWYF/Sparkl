@@ -151,8 +151,8 @@ $("bulletin").onclick=()=>dialog("history");
 $("settings").onclick=openSettings;
 $("close").onclick=()=>$("info").close();
 $("sfxToggle").onclick=()=>{sound.toggle();syncSfxToggle()};
-$("settingsGuide").onclick=()=>{if(isRebinding())clearRebind();if(isKeyRebinding())clearKeyRebind();$("settingsOverlay").close();dialog("controls")};
-$("closeSettings").onclick=()=>{if(isRebinding())clearRebind();if(isKeyRebinding())clearKeyRebind();$("settingsOverlay").close()};
+$("settingsGuide").onclick=()=>{closeSettings(true);dialog("controls")};
+$("closeSettings").onclick=()=>closeSettings();
 
 const padNames=["A","B","X","Y","LB","RB","LT","RT","View","Start","L3","R3","↑","↓","←","→"];
 const padName=i=>padNames[i]||("按键 "+(i+1));
@@ -362,11 +362,29 @@ function finishKeyRebind(code){
  clearKeyRebind();
 }
 function isKeyRebinding(){return !!rebindKeyAction}
+let settingsCloseTimer=0;
 function openSettings(){
  if(state==="play")return;
+ const d=$("settingsOverlay");
+ if(d.open)return;
+ clearTimeout(settingsCloseTimer);
  syncSfxToggle();
- $("settingsOverlay").showModal();renderBindings();showSettingsPage(settingsPages[0][0]);
+ d.classList.remove("closing");
+ d.showModal();renderBindings();showSettingsPage(settingsPages[0][0]);
 }
+function closeSettings(immediate=false){
+ const d=$("settingsOverlay");
+ if(!d.open||d.classList.contains("closing"))return;
+ if(isRebinding())clearRebind();if(isKeyRebinding())clearKeyRebind();
+ clearTimeout(settingsCloseTimer);
+ if(immediate){d.classList.remove("closing");d.close();return}
+ d.classList.add("closing");
+ settingsCloseTimer=setTimeout(()=>{
+   d.classList.remove("closing");
+   if(d.open)d.close();
+ },300);
+}
+$("settingsOverlay").addEventListener("cancel",e=>{e.preventDefault();closeSettings()});
 $("quality").onchange=resize;
 for(const id of ["daytime","weather"])$(id).onchange=()=>{dirty=true};
 function roundSeconds(){

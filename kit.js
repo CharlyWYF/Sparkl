@@ -237,7 +237,7 @@ function padMenus(pad){
      return;
    }
    if(press(5)||press(4)){settingsPageStep(press(4)?-1:1);return}
-   if(press(1)){$("settingsOverlay").close();return}
+   if(press(1)){closeSettings();return}
    if(Math.abs(pad.axes[3])>.2)$("settingsBody").scrollTop+=pad.axes[3]*13;
    const axis=now[12]||pad.axes[1]<-.55?-1:now[13]||pad.axes[1]>.55?1:now[14]||pad.axes[0]<-.55?-2:now[15]||pad.axes[0]>.55?2:0;
    const move=axis!==0&&(axis!==padAxis||performance.now()>repeatAt);
