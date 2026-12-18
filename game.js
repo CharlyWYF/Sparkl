@@ -948,7 +948,7 @@ function profile(){
  const p=run.p,b=world.nearest(p.x,p.z),ctx=$("section").getContext("2d");
  const route=world.buildings.filter(a=>a.j===b.j).sort((a,b)=>a.i-b.i);
  const goal=profileGoal(run.rule);
- const W=1040,H=520,L=88,R=1002,T=34,B=486,plotW=R-L,plotH=B-T;
+ const W=1040,H=620,L=88,R=1004,T=34,B=586,plotW=R-L,plotH=B-T;
  const cur=route.indexOf(b),n=route.length,step=plotW/Math.max(1,n);
  const topH=route.reduce((m,a)=>Math.max(m,a.h),0);
  const maxY=Math.max(40,Math.ceil(Math.max(GOAL,topH,run.water+12,goal||0)/40)*40);
