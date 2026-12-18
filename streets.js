@@ -160,7 +160,7 @@ function streetPlan(w){
 // Bake road markings and turf once, so junctions have one surface even from
 // very high viewpoints. A smaller chart uses the same geometry for both maps.
 function streetCanvas(plan,chart=false){
- const canvas=document.createElement("canvas"),scale=chart?1:3.2;
+ const canvas=document.createElement("canvas"),scale=chart?2:3.2;
  canvas.width=1280*scale;canvas.height=640*scale;
  const c=canvas.getContext("2d");
  c.setTransform(scale,0,0,scale,640*scale,320*scale);
@@ -177,7 +177,7 @@ function streetCanvas(plan,chart=false){
      c.stroke();
    }
  }
- c.fillStyle=chart?"#24514b":"#769459";c.fillRect(-640,-320,1280,640);
+ if(chart){c.fillStyle="rgba(240,247,252,.22)";c.fillRect(-640,-320,1280,640)}else{c.fillStyle="#769459";c.fillRect(-640,-320,1280,640)}
  if(!chart){
    const rand=randomSequence(369);
    for(let i=0;i<5100;i++)disc(rand()*1280-640,rand()*640-320,rand()*14,rand()<.5?"#3c6f4016":"#ded87016");
@@ -186,18 +186,18 @@ function streetCanvas(plan,chart=false){
      disc(0,0,.95,"#93ad5b83");c.restore();
    }
  }
- c.fillStyle=chart?"#273844":"#bac1bf";
+ c.fillStyle=chart?"rgba(24,36,45,.15)":"#bac1bf";
  for(const [x,z,a,b] of lots)c.fillRect(x-a-.7,z-b-.7,a*2+1.4,b*2+1.4);
- stroke(walks,chart?"#548878":"#897856",.44);
- stroke(walks,chart?"#73a993":"#d9c7a3");
+ stroke(walks,chart?"rgba(24,36,45,.19)":"#897856",.44);
+ stroke(walks,chart?"rgba(24,36,45,.3)":"#d9c7a3");
  for(const {x,z} of parks){
-   disc(x,z,6,chart?"#92b8a8":"#f3dfb3");
-   disc(x,z,5.1,chart?"#397865":"#b59b7d");
-   disc(x,z,4.65,chart?"#397865":"#e0cdb0");
+   disc(x,z,6,chart?"rgba(24,36,45,.13)":"#f3dfb3");
+   disc(x,z,5.1,chart?"rgba(24,36,45,.08)":"#b59b7d");
+   disc(x,z,4.65,chart?"rgba(24,36,45,.21)":"#e0cdb0");
  }
  if(chart){
-   stroke(roads,"#91a8b4");
-   c.globalCompositeOperation="destination-in";c.beginPath();
+   stroke(roads,"rgba(24,36,45,.62)",.45);
+   c.globalCompositeOperation="destination-in";c.fillStyle="#000";c.beginPath();
    for(let x=-640;x<=640;x+=2)c.lineTo(x,ridge(x));
    for(let x=640;x>=-640;x-=2)c.lineTo(x,quay(x));
    c.closePath();c.fill();

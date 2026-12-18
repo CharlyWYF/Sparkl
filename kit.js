@@ -19,6 +19,7 @@ const glyphs={
  med:"M3 7h18v14H3ZM9 7V3h6v4m-3 3v8m-4-4h8",
  tool:"M3 8h18v12H3ZM9 8V4h6v4M3 12h18m-9-1v4",
  rope:"M14 4a8 8 0 1 0 6 8V3l-5 4m0 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7 18l-4 4",
+ bag:"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M5 6h14v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM5 11h14M9 15h6",
  credit:"M12 2 3 7v10l9 5 9-5V7ZM15 9h-6v6h6",
  fist:"M5 13V7q0-3 4-1V4q2-2 4 0v2q2-3 4 0v2q4-2 4 2v5l-5 6H8L3 14Q2 10 5 13ZM9 6v5m4-5v5m4-3v4"
 };
@@ -34,7 +35,7 @@ function openBag(type="arms",offer=null){
  state="bag";pageKind=type;clearMouse();run.keys={};run.pad={};run.jump=0;run.use=run.punch=false;
  document.exitPointerLock?.();$("map").hidden=true;
  materials.clear();inventory();$("bag").showModal();
- $("tabs").querySelector(".chosen").focus();sound.update(0,0,false,false);
+ ($("bagList").querySelector("button:enabled")||$("closeBag")).focus();sound.update(0,0,false,false);
 }
 function updateBagClose(){
  const label=incoming?.chest?"保留原物品":"返回游戏";
@@ -54,88 +55,78 @@ function closeBag(){
  if(!padMode)lockMouse();
 }
 function inventory(message=""){
- const l=run.life,shop=trader,grid=$("weapons"),tabs=$("tabs"),reels=$("reels");
- const button=(text,fn,off=false)=>{
-   const el=document.createElement("button");el.innerHTML=text;el.disabled=off;el.onclick=fn;return el;
- };
- if(pageKind==="slots"&&shop?.pending){
-   incoming={prize:shop.pending,item:shop.pending.reward};pageKind="manage";chosenDrop=null;
- }
- const arms=pageKind==="arms",casino=pageKind==="slots";
- $("bagTitle").textContent=shop?(shop.large?"50F　高区补给站":"30F　中继补给站"):"行动背包";
- $("bagCount").textContent=l.used+" / "+l.limit+"　已用格数";
+ const l=run.life,shop=trader,list=$("bagList");
+ const packBtn=$("packUse"),action=$("craft"),note=$("craftNote");
+ if(shop?.pending&&!incoming){incoming={prize:shop.pending,item:shop.pending.reward};chosenDrop=null}
+ const item=incoming?.item,swap=!!incoming,free=l.used<l.limit;
+ const shopMode=!!shop&&!swap;
+ $("bagTitle").textContent=item?(free?"领取奖励":"背包已满 · 选择替换"):shop?(shop.large?"50F 补给站":"30F 补给站"):"背包";
+ $("bagCount").textContent=l.used+" / "+l.limit+" 格";
  $("balance").innerHTML=icon("credit")+" "+l.money;
- $("bagHP").textContent=l.hp+" / 100 HP";
- $("packUse").innerHTML=icon("med")+" 急救包 × "+l.packs+"　+50";
- $("packUse").disabled=!!incoming||!l.packs||l.hp>=100;
- if(incoming){
-   $("bagTitle").textContent=(l.used>=l.limit?"背包已满":"领取奖励")+" · "+incoming.item.name;
- }
  updateBagClose();
- $("shieldState").textContent=l.shield?"护盾就绪":"无护盾";
- $("ropeUse").textContent="牵引绳 × "+l.ropes+(l.long?"　180 m 就绪":"");
- tabs.replaceChildren();grid.replaceChildren();grid.hidden=casino;reels.hidden=!casino;
- const names=incoming?.chest?{manage:"选择替换物品"}:shop?{store:"采购",sell:"出售",slots:shop.pending?"领取奖品":"摇奖",manage:"整理"}:{arms:"武器",suit:"防具",tools:"道具",manage:"整理"};
- for(const [id,text] of Object.entries(names)){
-   const btn=button(text,()=>{if(spinning)return;
-     if(!incoming?.chest)incoming=null;
-     chosenDrop=null;pageKind=id;inventory();$("tabs").querySelector(".chosen").focus()});
-   btn.classList.toggle("chosen",id===pageKind);tabs.append(btn);
- }
- const action=$("craft"),note=$("craftNote");
- note.innerHTML=bagHintText(message);action.hidden=false;action.disabled=false;
- function cell(a,fn,caption){
-   const tile=document.createElement("div");tile.className="tile q"+(a?.quality||0);
-   const name=a?.name||"徒手",stats=a?.power?"威力 "+a.power+" · "+a.reach+" m":a?.protect&&!a?.desc?"减伤 "+a.protect+"%":"";
-   const label=button(icon(!a?"fist":a.power?weaponGlyph(a):a.kind)+"<b>"+name+"</b><small>"+[stats,a?.desc].filter(Boolean).join(" · ")+"</small><em>"+caption+"</em>",fn);
-   tile.append(label);grid.append(tile);return tile;
- }
- if(pageKind==="manage"){
-   const swap=!!incoming,free=l.used<l.limit,needChoice=!swap||!free;
-   const options=[...l.weapons,...l.equipment];
-   for(const [kind,count,name] of [["med",l.packs,"急救包"],["shield",+l.shield,"能量护盾"],["rope",l.ropes,"牵引绳"],["kit",l.kits,"牵引组件"]])
-     if(count)options.push({kind,name,desc:"持有 "+count+" · 每次一件",stack:true});
-   if(needChoice)for(const item of options){
-     const picked=chosenDrop&&(chosenDrop===item||item.stack&&item.kind===chosenDrop.kind);
-     const worn=[l.gear,l.boots,l.armor].includes(item);
-     const tile=cell(item,()=>{
-       chosenDrop=picked?null:item;inventory();
-       if(chosenDrop)$("craft").focus();
-     },picked?"已选中":worn?"已装备":"选择");
-     tile.classList.toggle("marked",!!picked);
-   }
-   if(!grid.children.length)grid.hidden=true;
-   const a=incoming?.item;
-   const stats=a?.power?"威力 "+a.power+" · "+a.reach+" m":a?.protect?"减伤 "+a.protect+"%":a?.desc||"";
-   const price=incoming?.purchase?" · "+a.price+" 金币":"";
-   note.innerHTML=bagHintText(message||(chosenDrop?"将永久丢弃 1 件「"+chosenDrop.name+"」"+(swap?"，换取「"+a.name+"」"+price:"，不返还金币"):
-     swap?[stats+price,incoming.chest?"返回可将奖励留在箱中":incoming.prize?"暂存于本机，领取后可继续摇奖":"切回采购可取消交易"].filter(Boolean).join("　"):
-     options.length?"选择要丢弃的物品，再确认。丢弃不会获得金币。":"背包为空"));
-   action.textContent=swap?(free?"领取奖励":incoming.purchase?"丢弃并购买":"确认替换"):"确认丢弃";
-   action.disabled=needChoice&&!chosenDrop;
-   action.onclick=()=>{
-     const old=chosenDrop;
-     if(needChoice&&!old)return;
-     const ok=!swap?l.discard(old):incoming.purchase?l.buy(shop,a,old):l.claim(incoming.chest||incoming.prize,old);
-     if(!ok){chosenDrop=null;inventory("物品未变更，请检查库存或余额");return}
-     materials.delete(old);
-     const fromBox=incoming?.chest;
-     if(incoming?.prize){shop.pending=null;pageKind="slots"}
-     if(incoming?.purchase)pageKind="store";
-     incoming=chosenDrop=null;
+ const acts=[];
+ const act=fn=>{acts.push(fn);return acts.length-1};
+ const stats=a=>a?.power?"威力 "+a.power+" · "+a.reach+" m":a?.protect?"减伤 "+a.protect+"%":a?.desc||"";
+ const glyph=a=>!a?"fist":a.power?weaponGlyph(a):a.kind;
+ const btn=(text,fn,kind="",off=false)=>'<button type="button" class="'+kind+'" data-a="'+act(fn)+'"'+(off?" disabled":"")+'>'+text+'</button>';
+ const row=({ico,name,meta="",actions=""})=>'<div class="bRow"><span class="bIco">'+ico+'</span><span class="bMain"><b>'+name+'</b>'+(meta?'<small>'+meta+'</small>':'')+'</span><span class="bActs">'+actions+'</span></div>';
+ const sec=(title,rows,extra="")=>'<section class="bSec"><h3>'+title+extra+'</h3><div class="bRows">'+(rows.length?rows.join(""):'<p class="bEmpty">暂无</p>')+'</div></section>';
+ const bind=()=>{
+   list.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{if(spinning)return;acts[+b.dataset.a]?.()});
+   list.querySelectorAll("input[data-c]").forEach(c=>c.onchange=()=>{const a=l.weapons[+c.dataset.c];if(!a)return;if(c.checked)materials.add(a);else materials.delete(a);inventory()});
+ };
+
+ if(swap){
+   const takeIncoming=replace=>{
+     if(!incoming)return;
+     const a=incoming.item,fromBox=incoming.chest;
+     const ok=incoming.purchase?l.buy(shop,a,replace):l.claim(incoming.chest||incoming.prize,replace);
+     if(!ok){inventory("物品未变更，请检查库存或余额");return}
+     if(incoming.prize){shop.pending=null;pageKind="slots"}
+     if(incoming.purchase)pageKind="store";
+     incoming=null;chosenDrop=null;materials.clear();
      if(fromBox){run.say("已收纳 "+a.name);closeBag();return}
-     inventory(swap?"已收纳 "+a.name:"已丢弃 "+old.name);
+     inventory("已收纳 "+a.name);
    };
+   const need=!free;
+   let html='<div class="bBanner"><span class="bIco">'+icon(glyph(item))+'</span><span class="bMain"><b>'+item.name+'</b><small>'+[stats(item),incoming.purchase?item.price+" 金币":""].filter(Boolean).join(" · ")+'</small></span>'+(incoming.purchase?btn("取消",()=>{incoming=null;chosenDrop=null;inventory()}):"")+'</div>';
+   if(need){
+     const options=[...l.weapons,...l.equipment];
+     for(const [kind,count,name] of [["med",l.packs,"急救包"],["shield",+l.shield,"能量护盾"],["rope",l.ropes,"牵引绳"],["kit",l.kits,"牵引组件"]])
+       if(count)options.push({kind,name,desc:"持有 "+count+" · 每次一件",stack:true});
+     html+=sec("选择一件物品替换",options.map(o=>row({
+       ico:icon(glyph(o)),name:o.name,meta:stats(o),
+       actions:btn(incoming.purchase?"替换购入":"替换",()=>takeIncoming(o),"pri")
+     })));
+   }else html+='<p class="bEmpty">背包有空位，可直接领取。</p>';
+   list.className="swapMode";list.innerHTML=html;bind();
+   packBtn.hidden=true;
+   action.hidden=false;action.disabled=need||(incoming.purchase&&l.money<item.price);
+   action.textContent=incoming.purchase?(need?"请选择替换物品":"确认购买"):"领取奖励";
+   action.onclick=()=>{if(need)return;takeIncoming()};
+   note.innerHTML=bagHintText(message||(need?"选择一件要替换的物品，或关闭并保留原物品":incoming.purchase?"确认后扣除金币并收入背包":"确认后收入背包"));
    return;
  }
- if(casino){
-   reels.className="";
-   reels.innerHTML='<div class="machine">'+[0,1,2].map(()=>'<div class="window"><div>◆</div></div>').join("")+'</div><strong>三连线即中奖</strong>';
-   action.textContent="摇奖　50";action.disabled=l.money<50;
-   note.innerHTML=bagHintText(l.used>=l.limit?"背包已满 · 物品奖可暂存在本机":"中奖 90% · 平均返还 60 金币 · 最高 500 · 无保底");
-   action.onclick=()=>{
-     const result=l.spin(shop);if(!result)return;spinning=true;action.disabled=true;
-     $("closeBag").disabled=true;reels.className="";reels.lastChild.textContent="滚动中";
+
+ if(shopMode){
+   let html="";
+   const stockRows=shop.stock.map(a=>row({
+     ico:icon(glyph(a)),name:a.name,meta:stats(a),
+     actions:btn("购买 · "+a.price,()=>{
+       if(l.money<a.price)return inventory("余额不足");
+       if(l.used>=l.limit){incoming={purchase:true,item:a};chosenDrop=null;inventory();return}
+       inventory(l.buy(shop,a)?"已购入 "+a.name:"未能购买");
+     },"pri",l.money<a.price)
+   }));
+   html+=sec("货架",stockRows,btn("换一批 · "+l.fee(shop),()=>{if(l.restock(shop))inventory("已刷新货架")},"",l.money<l.fee(shop)));
+   const startSpin=()=>{
+     if(spinning)return;
+     const reels=$("reels");if(!reels)return;
+     const result=l.spin(shop);
+     if(!result)return inventory("金币不足或奖品待领取");
+     spinning=true;
+     list.querySelectorAll("button").forEach(b=>b.disabled=true);$("closeBag").disabled=true;
+     reels.className="";reels.lastChild.textContent="滚动中";
      $("balance").innerHTML=icon("credit")+" "+(l.money-(result.coins||0));
      const icons=["◆","♣","★","♛","7","⬡","✚","◎"];
      reels.querySelectorAll(".window div").forEach((el,j)=>{
@@ -146,70 +137,66 @@ function inventory(message=""){
         {duration:1050+440*j,easing:"cubic-bezier(.13,.56,.28,1)",fill:"forwards"});
      });
      setTimeout(()=>{
-       spinning=false;action.disabled=l.money<50;$("closeBag").disabled=false;
+       spinning=false;$("closeBag").disabled=false;
        $("balance").innerHTML=icon("credit")+" "+l.money;
-       reels.lastChild.textContent=result.label;reels.className=result.coins===500?"jackpot":result.symbol>=0?"paid":"";
-       if(shop.pending){
-         note.innerHTML=bagHintText("奖品已暂存，可替换物品或稍后回来领取");
-         action.textContent="领取奖品";action.disabled=false;action.onclick=()=>inventory();
-       }
-       sound.event(result.symbol>=0?"gate":"miss");if(!action.disabled)action.focus();
+       sound.event(result.symbol>=0?"gate":"miss");
+       inventory(shop.pending?"摇中 "+result.label+" · 请领取或替换":result.label);
      },2010);
-   };return;
- }
- if(arms){
-   const equip=a=>{l.gear=a;inventory(a?"已装备 "+a.name:"切换至徒手")};
-   cell(null,()=>equip(null),l.gear?"装备":"已装备");
-   for(const [i,a] of l.weapons.entries()){
-     const t=cell(a,()=>equip(a),a===l.gear?"已装备":"装备");
-     const check=document.createElement("input");check.type="checkbox";check.checked=materials.has(a);check.disabled=!check.checked&&materials.size>=3;
-     check.setAttribute("aria-label","合成材料 "+(i+1));
-     check.onchange=()=>{if(check.checked)materials.add(a);else materials.delete(a);inventory()};t.append(check);
+   };
+   html+='<section class="bSec"><h3>摇奖'+btn("摇奖 · 50",()=>startSpin(),"pri",l.money<50)+'</h3><div class="bRows bReels"><div id="reels"></div></div></section>';
+   const mine=[];
+   for(const a of [...l.weapons,...l.equipment])if(l.sellPrice(a))mine.push(row({
+     ico:icon(glyph(a)),name:a.name,meta:stats(a),
+     actions:btn("出售 · "+l.sellPrice(a),()=>{l.sell(a);materials.clear();inventory("已售出 "+a.name)},"pri")+btn("丢弃",()=>{l.discard(a);materials.clear();inventory("已丢弃 "+a.name)},"danger")
+   }));
+   if(l.packs){
+     const med=catalog("med"),price=l.sellPrice(med);
+     mine.push(row({ico:icon("med"),name:"急救包 × "+l.packs,meta:"每包回收 "+price+" 金币",
+       actions:btn("出售 · "+price,()=>{if(l.sell(med))inventory("已售出 1 包急救包")},"pri")+btn("丢弃 1",()=>{l.discard(med);inventory("已丢弃 1 包急救包")},"danger")}));
    }
-   action.disabled=materials.size!==3;action.textContent="合成绳索　"+materials.size+" / 3";
-   note.innerHTML=bagHintText(message||(materials.has(l.gear)?"已勾选手持武器，合成将消耗它":"勾选三件武器合成一条 120 m 绳索"));
-   action.onclick=()=>{if(l.craft([...materials])){materials.clear();inventory("新绳索已收纳 · G / RT 发射")}};
- }else if(pageKind==="store"){
-   for(const a of shop.stock)cell(a,()=>{
-     if(l.money<a.price)return inventory("余额不足");
-     if(l.used>=l.limit){
-       incoming={purchase:true,item:a};pageKind="manage";chosenDrop=null;inventory();return;
-     }
-     inventory(l.buy(shop,a)?"购入 "+a.name:"未能购买");
-   },"购入　"+a.price);
-   action.textContent="换一批　"+l.fee(shop);action.disabled=l.money<l.fee(shop);
-   action.onclick=()=>{if(l.restock(shop))inventory("已刷新货架")};
-   note.innerHTML=bagHintText(message||"每家商店限购一份修复工具");
- }else{
-   action.hidden=true;
-   if(pageKind==="sell"){
-     for(const a of [...l.weapons,...l.equipment])if(l.sellPrice(a))
-       cell(a,()=>{l.sell(a);inventory("已售出 "+a.name)},"出售　"+l.sellPrice(a));
-     if(l.packs){
-       const med=catalog("med"),price=l.sellPrice(med);
-       med.desc="剩余 "+l.packs+" 包 · 每次出售一包";
-       cell(med,()=>{if(l.sell(med))inventory("已售出 1 包急救包 · +"+price+" 金币")},"出售　"+price);
-     }
-     note.innerHTML=bagHintText(message||"急救包每包 50 金币 · 购入装备按原价 80% 回收");
-   }else{
-     for(const a of l.equipment)if((a.kind==="tool")===(pageKind==="tools")){
-       const worn=l[a.kind]===a;
-       cell(a,()=>{
-         if(a.effect==="repair")inventory(l.useRepair(a)?"通道已修复":"请靠近断裂的梯子或楼梯");
-         else if(a.effect==="long")inventory("关闭背包，按 G 或 RT 优先发射 180 m 牵引器");
-         else{l[a.kind]=worn?null:a;inventory()}
-       },a.kind==="tool"?"使用":worn?"卸下":"装备");
-     }
-     if(pageKind==="tools"){
-       if(l.kits)cell(catalog("kit"),()=>{l.kits--;l.ropes++;inventory("已合成 120 m 绳索")},"合成 × "+l.kits);
-       if(l.ropes)cell({kind:"rope",name:"牵引绳",desc:"120 m · G / "+padActionGlyph("grapple","inline")},()=>inventory("瞄准建筑表面发射"),"已备 × "+l.ropes);
-       if(l.shield)cell(catalog("shield"),()=>inventory("自动抵消下一次激光"),"已激活");
-       if(l.packs)cell(catalog("med"),()=>{l.heal();inventory(run.toast)},"使用 × "+l.packs);
-     }
-   }
+   html+=sec("我的物品",mine);
+   list.className="shopMode";list.innerHTML=html;
+   const reels=$("reels");
+   if(reels){reels.className="";reels.innerHTML='<div class="machine">'+[0,1,2].map(()=>'<div class="window"><div>◆</div></div>').join("")+'</div><strong>三连线即中奖</strong>'}
+   bind();
+   packBtn.hidden=true;action.hidden=true;
+   note.innerHTML=bagHintText(message||"选购或出售物品 · 摇奖 50 金币一次，三连线中奖");
+   return;
  }
- if(!grid.children.length)grid.innerHTML='<p>暂无物品</p>';
- while(grid.children.length<5)grid.append(document.createElement("div"));
+
+ const weapons=[row({ico:icon("fist"),name:"徒手",meta:"赤手空拳",
+   actions:btn(l.gear?"装备":"已装备",()=>{l.gear=null;inventory("切换至徒手")},"pri",!l.gear)})];
+ for(const [i,a] of l.weapons.entries()){
+   const sel=materials.has(a);
+   const check='<label class="bCheck" title="合成绳索材料"><input type="checkbox" data-c="'+i+'"'+(sel?" checked":"")+((!sel&&materials.size>=3)?" disabled":"")+'>材料</label>';
+   weapons.push(row({ico:icon(weaponGlyph(a)),name:a.name,meta:stats(a)+(a===l.gear?" · 手持":""),
+     actions:check+btn(a===l.gear?"已装备":"装备",()=>{if(a===l.gear)return;l.gear=a;inventory("已装备 "+a.name)},"pri",a===l.gear)+btn("丢弃",()=>{l.discard(a);materials.delete(a);inventory("已丢弃 "+a.name)},"danger")}));
+ }
+ const gearRows=l.equipment.map(a=>{
+   const worn=l[a.kind]===a;
+   const ico=a.kind==="armor"?"armor":a.kind==="boots"?"boots":"tool";
+   let text="装备",fn;
+   if(a.kind==="tool"&&a.effect==="repair"){text="使用";fn=()=>inventory(l.useRepair(a)?"通道已修复":"请靠近断裂的梯子或楼梯")}
+   else if(a.kind==="tool"&&a.effect==="long"){text="说明";fn=()=>inventory("关闭背包，按 G 发射 180 m 牵引器")}
+   else{text=worn?"卸下":"装备";fn=()=>{l[a.kind]=worn?null:a;inventory()}}
+   return row({ico:icon(ico),name:a.name,meta:stats(a)+(worn?" · 已装备":""),
+     actions:btn(text,fn,worn?"":"pri")+btn("丢弃",()=>{l.discard(a);inventory("已丢弃 "+a.name)},"danger")});
+ });
+ const items=[];
+ if(l.packs)items.push(row({ico:icon("med"),name:"急救包 × "+l.packs,meta:"恢复 50 HP",
+   actions:btn("使用",()=>{l.heal();inventory(run.toast)},"pri",l.hp>=100)+btn("丢弃 1",()=>{l.discard({kind:"med"});inventory("已丢弃 1 包急救包")},"danger")}));
+ if(l.shield)items.push(row({ico:icon("shield"),name:"能量护盾",meta:"抵挡下一次激光 · 不叠加",
+   actions:btn("已激活",()=>{},"pri",true)+btn("丢弃",()=>{l.discard({kind:"shield"});inventory("已丢弃能量护盾")},"danger")}));
+ if(l.ropes)items.push(row({ico:icon("rope"),name:"牵引绳 × "+l.ropes,meta:"120 m · 按 G 发射",
+   actions:btn("丢弃 1",()=>{l.discard({kind:"rope"});inventory("已丢弃 1 条牵引绳")},"danger")}));
+ if(l.kits)items.push(row({ico:icon("tool"),name:"牵引组件 × "+l.kits,meta:"含三件材料 · 可合成 120 m 绳索",
+   actions:btn("合成",()=>{l.kits--;l.ropes++;inventory("已合成 120 m 绳索")},"pri")+btn("丢弃 1",()=>{l.discard({kind:"kit"});inventory("已丢弃 1 个牵引组件")},"danger")}));
+ list.className="bagMode";list.innerHTML=sec("手持",weapons)+sec("防具与工具",gearRows)+sec("消耗品",items);
+ bind();
+ packBtn.hidden=!l.packs;packBtn.disabled=!l.packs||l.hp>=100;packBtn.innerHTML=icon("med")+" 急救包 × "+l.packs+"　+50";
+ action.hidden=false;action.disabled=materials.size!==3;action.textContent="合成绳索 "+materials.size+" / 3";
+ action.onclick=()=>{if(l.craft([...materials])){materials.clear();inventory("新绳索已收纳 · 按 G 发射")}};
+ note.innerHTML=bagHintText(message||(materials.has(l.gear)?"已勾选手持武器，合成将消耗它":"勾选三件武器合成一条 120 m 牵引绳"));
 }
 function wireBag(){
  $("packUse").onclick=()=>{run.life.heal();inventory(run.toast)};
@@ -286,10 +273,6 @@ function padMenus(pad){
    return;
  }
  if(bag.open&&spinning)return;
- if(bag.open&&(press(4)||press(5))){
-   const list=[...$("tabs").children],i=list.indexOf($("tabs").querySelector(".chosen"));
-   list[(i+(press(4)?-1:1)+list.length)%list.length].click();return;
- }
  if(info.open&&Math.abs(pad.axes[3])>.2)info.scrollTop+=pad.axes[3]*13;
  const controls=()=>[...modal.querySelectorAll("button:enabled,input:enabled,select:enabled")].filter(a=>a.getClientRects().length);
  const list=controls(),i=list.indexOf(document.activeElement),el=list[i];

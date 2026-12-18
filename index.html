@@ -144,25 +144,23 @@
   </div>
 </div>
 <div id="hud" hidden>
-  <div id="status"><div id="location"></div><div id="clock"></div><div id="fps"></div></div>
+  <div id="status"><div id="location"></div></div><div id="clock"></div><div id="fps"></div>
   <div id="destination"><b>◇</b><span></span></div>
   <div id="reticle"></div><div id="aim"></div>
   <div id="prompt"></div><div id="warn"></div>
-  <div id="vitals"><div id="gear"><b id="hpValue"></b><span id="shieldHUD"></span><span>B　背包</span></div><div id="armorLine"></div><div id="health"><i></i></div></div><div id="loadout"></div><div id="brief"></div><div id="alt"></div>
+  <div id="vitals"><div class="vitalRow coinRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7ZM15 9h-6v6h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b class="coinNum" id="coinNum">0</b><div id="gear"><span>B　背包</span></div></div><div class="vitalRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l7.5 2.8v5.9c0 4.9-3.15 9.05-7.5 10.3-4.35-1.25-7.5-5.4-7.5-10.3V5.3L12 2.5z" fill="currentColor"/></svg><div id="armorLine"></div><b class="vitalNum" id="shieldNum">0</b></div><div class="vitalRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="currentColor"/></svg><div id="health"><i></i></div><b class="vitalNum" id="hpNum">100</b></div></div><div id="loadoutCenter"></div><div id="loadout"></div><div id="brief"></div><div id="altimeter"><canvas id="altCanvas"></canvas></div>
   <div id="action"></div>
   <div id="navWrap"><div id="nav"><canvas id="radar" width="320" height="320"></canvas></div><div id="navHint"></div></div>
   <div id="map" hidden><div class="mapFrame"><canvas width="900" height="490"></canvas></div><div class="mapLegend">青色箭头　你的位置　·　橙线　滑索　　白点　断桥　　黄线　跃降　　青线　跳板　　绿线　坡道</div></div>
   <div id="limbs"></div>
 </div>
 <dialog id="bag" aria-labelledby="bagTitle">
-  <div class="bagTop"><div><small>HIGHWATER　/　KIT</small><h2 id="bagTitle">背包</h2></div>
-  <button id="closeBag">返回游戏　B</button></div>
-  <div class="supplies"><strong id="bagHP"></strong><button id="packUse"></button>
-    <span id="shieldState"></span><span id="ropeUse"></span></div>
-  <div class="bagTop"><strong id="bagCount"></strong><strong id="balance"></strong></div>
-  <div id="tabs"></div><div id="reels" hidden></div>
-  <div id="weapons"></div>
-  <div class="bagTop"><span id="craftNote" role="status"></span><button id="craft">合成绳索</button></div>
+  <div class="bHead">
+    <div class="bTitle"><small>HIGHWATER　/　KIT</small><h2 id="bagTitle">背包</h2></div>
+    <div class="bMeta"><strong id="bagCount"></strong><strong id="balance"></strong><button id="closeBag" class="bClose">返回游戏　B</button></div>
+  </div>
+  <div id="bagList"></div>
+  <div class="bFoot"><span id="craftNote" role="status"></span><div class="bOps"><button id="packUse"></button><button id="craft">合成绳索</button></div></div>
 </dialog>
 <dialog id="info"><button id="close" aria-label="关闭">×</button>
 <section id="historyPanel" hidden><h2>更新历史</h2>
