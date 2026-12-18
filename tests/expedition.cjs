@@ -10,6 +10,18 @@ const wide=w.buildings.filter(b=>[[1,0],[-1,0],[0,1],[0,-1]].some(([x,z])=>{
 }));
 assert(wide.length>=102&&wide.length<=123);
 console.log(wide.length,"towers with a wide side street");
+for(const coins of [0,799,800,1599,1600,2399,2400,9999]){
+ reset();r.life.developerKit();r.life.money=coins;
+ const expected=Math.min(3,Math.floor(coins/800));
+ assert.equal(r.rescueTier,expected);
+ Object.assign(r.p,{x:tower.x+12,y:w.target,z:tower.z,ground:true});
+ step(.03);const a=r.rescue;
+ Object.assign(r.p,{x:a.x,y:a.y+.01,z:a.z,ground:false,vy:-3});
+ step(.02);assert(r.extraction);
+ r.life.money=0;assert.equal(r.rescueTier,expected);assert.equal(a.boardingCoins,coins);
+ step(5.3);assert.equal(r.end,"win");
+}
+console.log("Boarding coin thresholds and snapshots passed");
 for(const b of w.ranking.slice(0,3)){
  reset(b);
  Object.assign(r.p,{x:b.x,y:w.target,z:b.z,ground:true,yaw:Math.PI/2});

@@ -40,7 +40,7 @@ function construct(scene,light,w){
      mat.makeRotationFromEuler(new THREE.Euler(rx,ry,rz,"YXZ")).scale(V(a,b,c)).setPosition(x,y,z);
      mesh.setMatrixAt(i,mat);
      mesh.setColorAt(i,rgb.setRGB((col>>16)/255,((col>>8)&255)/255,(col&255)/255));
-     if(pane){pane.mesh=mesh;pane.idx=i;pane.mat=mat.clone()}
+     if(pane){pane.color=col;pane.mesh=mesh;pane.idx=i;pane.mat=mat.clone()}
    }
    mesh.computeBoundingSphere();scene.add(mesh);batch=[];return mesh;
  }

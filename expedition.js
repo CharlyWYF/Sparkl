@@ -31,6 +31,23 @@ class Expedition {
    this.money=390;this.equipment=[];this.armor=this.boots=null;this.kits=0;this.limit=24;
    this.sectors=new Map();this.stores=new Map();this.nextShock=0;
  }
+ developerKit(){
+   if(this.developer)return;
+   this.developer=true;this.limit=96;
+   this.weapons=weaponNames.map((_,k)=>this.normal("weapon",k));
+   for(const key of Object.keys(stockBook)){
+     const a=catalog(key);
+     if(a.kind==="weapon")this.weapons.push(this.paint(a));
+     else if(["tool","boots","armor"].includes(a.kind))this.equipment.push(a);
+   }
+   for(const [quality,name] of ["纤维护甲","复合护甲","钛片护甲","层压护甲"].entries())
+     this.equipment.push({kind:"armor",quality,name,protect:10+4*quality,value:106+24*quality});
+   this.weapons.forEach((a,i)=>{a.gradient=false;a.colors=[enamel[i%enamel.length]];delete a.bonus});
+   this.weapons.push(...this.weapons.map((a,i)=>({...a,gradient:true,colors:auroras[i%auroras.length]})));
+   this.weapons.push(this.eagleWeapon());
+   for(const a of this.weapons)a.rewarded=true;
+   this.shield=true;this.packs=10;this.ropes=5;this.kits=3;
+ }
  get used(){return this.weapons.length+this.equipment.length+this.packs+this.ropes+this.kits+Number(this.shield)}
  get long(){return this.equipment.find(o=>o.effect==="long")}
  pick(array){return array[Math.min(array.length-1,Math.floor(this.random()*array.length))]}
@@ -42,9 +59,12 @@ class Expedition {
    }else a.colors=[this.pick(enamel)];
    return a;
  }
- chestWeapon(k){
-   if(this.random()<.05)return this.paint({kind:"weapon",name:"沙鹰",eagle:true,
+ eagleWeapon(){
+   return this.paint({kind:"weapon",name:"沙鹰",eagle:true,
      quality:3,power:10,reach:10,bonus:500,desc:"无限弹药 · 绑定"});
+ }
+ chestWeapon(k){
+   if(this.random()<.05)return this.eagleWeapon();
    return this.normal("weapon",k);
  }
  normal(kind,k){

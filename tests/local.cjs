@@ -15,9 +15,9 @@ const {pathToFileURL}=require('url');
  const assert=require("node:assert/strict");
  await page.click("#settings");
  await page.fill("#minutes","17");await page.fill("#seconds","23");
- await page.selectOption("#weather","rain");await page.uncheck("#music");
+ await page.evaluate(()=>showSettingsPage("video"));await page.selectOption("#weather","rain");await page.evaluate(()=>showSettingsPage("audio"));await page.uncheck("#music");
  await page.evaluate(()=>{const s=$("sens");s.value="2.35";s.dispatchEvent(new Event("input"))});
- await page.click("#close");await page.click("#audio");
+ await page.click("#sfxToggle");await page.click("#closeSettings");
  await page.reload();await page.waitForFunction(()=>$("loading").hidden,null,{timeout:60000});
  assert.deepEqual(await page.evaluate(()=>[roundSeconds(),$("weather").value,$("music").checked,sound.enabled,$("sens").value]),[1043,"rain",false,false,"2.35"]);
  const result=await page.evaluate(()=>{

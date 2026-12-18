@@ -27,7 +27,7 @@ function buildWings(b,districts3d,part,solid){
    const layer=[];
    for(let f=1;f<floors;f++){
      if(b.buildingSite&&f>=floors-3||ad&&f*4>b.h-38||podium&&f*4<=podium.high)continue;
-     if(side===1&&districts3d.grips.some(g=>Math.abs(g.x-x)<5&&Math.abs(g.z-z-12.58)<1&&g.y>=f*4-.2&&g.y<f*4+8.1))continue;
+     if(side===1&&districts3d.grips.some(g=>Math.abs(g.x-x)<5&&Math.abs(g.z-z-12.58)<1&&g.y>=f*4-1.4&&g.y<f*4+12))continue;
      if(b.portals.has(side+"/"+(f+1))||b.portals.has(side+"/"+f)||b.portals.has(side+"/"+(f-1)))continue;
      if(link?.line&&f>=floors-3)continue;
      if(link&&(link.deck&&Math.abs(f-link.level)<3||link.ramp&&f>=floors-2||link.line&&f*4>=Math.min(link.a.h,link.b.h)-3&&link.a.h!==link.b.h&&f>=floors-2))continue;
@@ -553,9 +553,16 @@ function atriumRoom(b,a,f,part,grips){
  b.plans[f].art=[[(b.index+f+a.route)%6,X,.968,galleryZ,1.08,.37,.81]];
  const z=[6.46,5.87,7.17][variant],dz=[1.46,2.05,-1.91][variant];
  a.z=z;a.exitZ=z+dz;
+ function bookRow(start){
+   const visual=items.slice(start),edge=(axis,s)=>Math.max(...visual.map(v=>s*v[axis]+v[axis+3]/2));
+   const [l,n,d]=[0,1,2].map(i=>-edge(i,-1)),[r,t,e]=[0,1,2].map(i=>edge(i,1));
+   const row=part((l+r)/2,y+(t+n)/2,(d+e)/2,r-l,t-n,e-d,0x38485d,"loose",true);
+   Object.assign(row,{origin:[b.x,y,b.z],visual,frag:"books",shelf:true});
+   for(const v of visual)v.owner=row;
+ }
  const bay=(x,h,Z,w,t,d,col,type="ledge")=>part(x*dir,y+h-t/2,Z,w,t,d,col,type,true);
  if(a.route){
-   galleryRoute(a,b,bay,item,grips,c);
+   galleryRoute(a,b,bay,item,grips,c,bookRow);
    return;
  }
  // Cabinet, gallery return, high service beam and the far reading balcony.
@@ -582,13 +589,15 @@ function atriumRoom(b,a,f,part,grips){
  for(let i=0;i<3;i++){
    const h=2.2+2.1*i;
    bay(-5.9+4.58*i,h,9.96,4.1,.48,1.32,c);
-   for(let j=0;j<9;j++)item(-7.67+i*4.58+j*.43,h-.88,10.33,.28,1.18,.45,j%2?0x405263:c);
+   const first=items.length;
+   for(let j=0;j<18;j++)item(-7.76+i*4.58+j*.219,h-.88,10.33,.18,1.18,.45,j%2?0x405263:c);
+   bookRow(first);
  }
 }
 
 // Walkable solids are measured from the bottom of the three-storey void.
 // These can all be solved without a jump pad. Positive X is mirrored per hall.
-function galleryRoute(a,b,bay,item,grips,finish){
+function galleryRoute(a,b,bay,item,grips,finish,bookRow){
  const chalk=0xe3e8e6,ink=0x273e50,brass=0xbc8949,oak=0xb17649,steel=0x8399a6;
  const start=(x,z,w,d)=>{
    bay(x,2.1,z,w,2.1,d,finish);
@@ -607,7 +616,14 @@ function galleryRoute(a,b,bay,item,grips,finish){
    for(let i=0;i<4;i++){
      const y=.5+i*.86;
      item(x,y,z,w,.095,.45,oak);
-     for(let k=0;k<14;k++)item(x+w*((k+.5)/14-.5),y+.34,z,w/14-.045,.47+.19*Math.sin(i*8+k),.35,[ink,steel,brass,finish][(k+3*i)%4]);
+     for(let group=0;group<4;group++){
+       const start=b.plans[a.f].items.length;
+       for(let k=group*10;k<(group+1)*10;k++){
+         const h=.49+.13*Math.sin(i*8+k);
+         item(x+w*((k+.5)/40-.5),y+.05+h/2,z,w/40-.023,h,.35,[ink,steel,brass,finish][(k+3*i)%4]);
+       }
+       bookRow(start);
+     }
    }
  }
  if(a.route===1){

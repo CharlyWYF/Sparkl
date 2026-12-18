@@ -134,7 +134,7 @@ class Run {
     g.broken=true;this.broken.push(g);this.w.revision++;this.p.hit=.28;
     for(const item of g.payloads||[])this.smash(item);
     this.event(g.type==="glass"?"glass":"impact",g);
-    this.say(g.type==="glass"?"玻璃破裂":"撞碎物件");
+    this.say(g.type==="glass"?"玻璃破裂":g.frag==="books"?"书本散落":"撞碎物件");
   }
   positionCar(c,y){
     c.y=y;
@@ -213,17 +213,17 @@ class Run {
   canClimb(o){
     return !o.open&&!o.broken&&!o.frag&&!o.baseRamp&&!["rail","lift","shutter","door","concrete","glass","slope"].includes(o.type);
   }
-  clearClimb(a,b,ignore){
+  clearClimb(a,b,ignore,H=1.5,R=.305){
     const count=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)/.11));
     const near=this.w.around(a.x,a.z,Math.hypot(a.x-b.x,a.z-b.z)+.35);
     for(let i=1;i<=count;i++){
       const t=i/count,x=mix(a.x,b.x,t),y=mix(a.y,b.y,t),z=mix(a.z,b.z,t);
       for(const o of near){
-        if(o===ignore||o.open||o.broken||x+.305<=o.l||x-.305>=o.r||z+.305<=o.n||z-.305>=o.s)continue;
+        if(o===ignore||o.open||o.broken||x+R<=o.l||x-R>=o.r||z+R<=o.n||z-R>=o.s)continue;
         if(o.type==="slope"){
-          if(o.blocks?.(x,y,z,1.5))return false;
-          const h=slopeY(o,x,z);if(h>y+.15&&h<y+1.5)return false;
-        }else if(o.hi>y+.04&&o.lo<y+1.5)return false;
+          if(o.blocks?.(x,y,z,H))return false;
+          const h=slopeY(o,x,z);if(h>y+(o.surface?.001:.15)&&h<y+H+(o.surface?.28:0))return false;
+        }else if(o.hi>y+.001&&o.lo<y+H-.001)return false;
       }
     }
     return true;
@@ -338,6 +338,15 @@ class Run {
     }
     if(d<.5)m.hold=true;
   }
+  barPoint(a,angle){
+    const d=a.indoor?0:1.04*Math.sin(angle);
+    return {x:a.x+(a.axis?0:d),z:a.z+(a.axis?d:0),y:a.y+(a.indoor?0:1.04*(1-Math.cos(angle)))};
+  }
+  swingClear(p,to,a,angle){
+    const grip=this.barPoint(a,angle);
+    return to.y>=0&&this.clearClimb(p,to,null,1.78,.3199)&&
+      this.clearClimb({...to,y:to.y+1.43},{...grip,y:grip.y-.06},null,.12,.27);
+  }
   special(dt){
     if(this.mode.type==="rope"){this.reel(dt);return}
     const p=this.p,m=this.mode,k=this.input();
@@ -377,7 +386,9 @@ class Run {
     }
     if(m.type==="swing"){
       const a=m.a,L=3.05;
-      const pump=(k.KeyW?1:0)-(k.KeyS?1:0);
+      const oldAngle=m.angle;
+      const facing=(a.axis?-Math.cos(p.yaw):Math.sin(p.yaw))*m.direction;
+      const pump=((k.KeyW||0)-(k.KeyS||0))*facing;
       m.omega+=(-16/L*Math.sin(m.angle)-.29*m.omega+pump*1.95)*dt;
       m.omega=clamp(m.omega,-3.85,3.85);
       m.angle+=m.omega*dt;
@@ -388,14 +399,18 @@ class Run {
       const along=L*sin*m.direction;
       m.attach=Math.min(1,m.attach+dt*6);
       const t=m.attach*m.attach*(3-2*m.attach);
-      p.x=mix(m.start.x,a.x+(a.axis?0:along),t);
-      p.z=mix(m.start.z,a.z+(a.axis?along:0),t);
-      p.y=mix(m.start.y,a.y+1.04-L*cos,t);
+      const next={x:mix(m.start.x,a.x+(a.axis?0:along),t),
+        z:mix(m.start.z,a.z+(a.axis?along:0),t),y:mix(m.start.y,a.y+1.04-L*cos,t)};
+      if(this.swingClear(p,next,a,m.direction*m.angle))Object.assign(p,next);
+      else{
+        m.angle=oldAngle;m.omega=0;
+        if(m.attach<1){this.mode=null;this.catchLock=.35;return}
+      }
       p.vx=p.vy=p.vz=0;p.ground=false;
       this.action=a.kind==="light"?"吊灯摆荡":"横杆摆荡";
       if(this.jump>0||this.use){
         const leap=this.jump>0;
-        const launch=(L*m.omega*cos+(leap?3.1:0))*m.direction;
+        const launch=(L*m.omega*cos+(leap?3.1*(facing<-.1?-1:1):0))*m.direction;
         p.vx=a.axis?0:launch;p.vz=a.axis?launch:0;
         p.vy=L*m.omega*sin+(leap?6.45:0);
         this.mode=null;this.jump=0;this.catchLock=.48;p.coyote=0;
@@ -462,10 +477,17 @@ class Run {
       if(m.type==="drop")this.say("沙坑缓冲");
     }
   }
+  get rescueTier(){
+    const coins=this.rescue?.boardingCoins??this.life.money;
+    return coins>=2400?3:coins>=1600?2:coins>=800?1:0;
+  }
+  get rescueName(){return ["轻型直升机","专业救援机","阿帕奇","阿帕奇护航编队"][this.rescueTier]}
   step(dt){
     if(this.end)return;
     if(this.extraction){
+      const prev=this.extraction;
       this.extraction+=dt;
+      if(this.rescueTier===3&&prev<2.32&&this.extraction>=2.32)this.event("flyby");
       if(this.extraction>=5.2){this.end="win";this.event("win")}
       return;
     }
@@ -536,7 +558,10 @@ class Run {
       if(n.type==="swing"){
         const offset=a.axis?a.z-p.z:a.x-p.x;
         const direction=Math.sign(Math.abs(offset)>.4?offset:a.axis?-Math.cos(p.yaw):Math.sin(p.yaw))||1;
-        this.mode={...n,start:{...p},direction,attach:0,angle:-Math.asin(Math.abs(offset)/3.05),omega:1.86+Math.min(.8,Math.hypot(p.vx,p.vz)*.1)};
+        const angle=-Math.asin(Math.abs(offset)/3.05);
+        if(this.swingClear(p,p,a,angle*direction)){
+          this.mode={...n,start:{...p},direction,attach:0,angle,omega:1.86+Math.min(.8,Math.hypot(p.vx,p.vz)*.1)};
+        }else this.say("横杆受阻");
       }
       if(n.type==="drop")this.mode={type:"drop",t:0,d:Math.sqrt((a.y-a.target.y+3)/10),from:{...p},to:a.target};
       if(n.type==="line")this.mode={...n,t:0,d:n.length/15+.16,from:{...p},to:n.b};
@@ -566,8 +591,8 @@ class Run {
     this.best=Math.max(this.best,p.y);
     this.jump=Math.max(0,this.jump-dt);this.use=this.punch=false;
     const wet=p.y<=this.water||portWater(p.x,p.z)&&p.y<=-.85;
-    if(wet&&!this.wet)this.event("splash");
-    this.wet=wet?this.wet+dt:0;
+    if(wet&&!this.wet&&!this.life.invincible)this.event("splash");
+    this.wet=wet&&!this.life.invincible?this.wet+dt:0;
     if(this.end)return;
     if(this.rule==="free"||this.rule==="flight")return;
     if(this.rule==="relay"){
@@ -585,7 +610,7 @@ class Run {
         const b=this.w.ranking.slice(0,3).find(b=>dist(b,p)<24);
         if(b&&b!==this.rescue?.b){
           this.rescue={b,x:b.x+18.6,z:b.z,y,arrived:this.time};
-          this.say("救援机到位 · 从东侧橙色跳台跃上舱门");
+          this.say(this.rescueName+"到位 · 从东侧橙色跳台跃上舱门");
           this.event("gate");
         }
       }
@@ -596,7 +621,7 @@ class Run {
       }
       if(a&&airborne&&!this.mode&&p.vy<=0&&y0>=y&&p.y<=y&&Math.abs(p.x-a.x)<1.92&&Math.abs(p.z-a.z)<2.34){
         Object.assign(p,{y,vx:0,vy:0,vz:0,ground:true});
-        this.extraction=dt;this.event("gate");
+        a.boardingCoins=this.life.money;this.extraction=dt;this.event("gate");
       }
     }
     if(this.end)this.event(this.end);
@@ -751,20 +776,100 @@ class Run {
   }
 }
 
-// Standard Gamepad layout. Keep device state independent of held keyboard keys.
+// Standard Gamepad layout. Each action owns a button index that the settings
+// overlay can rebind; device state stays independent of held keyboard keys.
+const PAD_ACTIONS=[
+ {id:"forward",label:"前进",key:"KeyW",button:12},
+ {id:"back",label:"后退",key:"KeyS",button:13},
+ {id:"left",label:"左移",key:"KeyA",button:14},
+ {id:"right",label:"右移",key:"KeyD",button:15},
+ {id:"jump",label:"跳跃 / 翻越",key:"Space",button:0},
+ {id:"crouch",label:"下蹲 / 滑铲",key:"KeyC",button:1},
+ {id:"interact",label:"交互 / 抓沿",key:"KeyE",button:2},
+ {id:"inspect",label:"武器检视",key:"KeyR",button:11},
+  {id:"melee",label:"破窗 / 近战",key:"KeyF",button:3},
+ {id:"fly",label:"切换飞行",key:"KeyV",button:4},
+ {id:"heal",label:"使用急救包",key:"KeyH",button:5},
+ {id:"grapple",label:"发射牵引绳",key:"KeyG",button:7},
+ {id:"map",label:"查看城市地图",key:"KeyM",button:8},
+ {id:"sprint",label:"按住疾跑",key:"ShiftLeft",button:10},
+ {id:"bag",label:"背包 / 装备",key:"KeyB",button:6},
+ {id:"pause",label:"暂停",key:"Start",button:9}
+];
+const PAD_BINDINGS_KEY="highwater.padBindings.v1";
+const padBindings=Object.fromEntries(PAD_ACTIONS.map(a=>[a.id,a.button]));
+try{
+ const saved=JSON.parse(typeof localStorage==="undefined"?null:localStorage.getItem(PAD_BINDINGS_KEY));
+ if(saved&&typeof saved==="object")for(const a of PAD_ACTIONS){
+   const v=saved[a.id];
+   if(Number.isInteger(v)&&v>=0&&v<=16)padBindings[a.id]=v;
+ }
+}catch{}
+// Rebinding a button already in use swaps the two actions instead of leaving
+// two actions on one button.
+function setPadBinding(id,button){
+ if(!Object.hasOwn(padBindings,id)||!Number.isInteger(button)||button<0||button>16)return false;
+ for(const a of PAD_ACTIONS)if(a.id!==id&&padBindings[a.id]===button)padBindings[a.id]=padBindings[id];
+ padBindings[id]=button;
+ try{if(typeof localStorage!=="undefined")localStorage.setItem(PAD_BINDINGS_KEY,JSON.stringify(padBindings))}catch{}
+ return true;
+}
+// Keyboard/mouse bindings translate physical input into the stable codes the
+// simulation already uses, so gameplay logic never needs to change.
+const KEY_ACTIONS=[
+ {id:"forward",label:"前进",key:"KeyW",codes:["KeyW"]},
+ {id:"back",label:"后退",key:"KeyS",codes:["KeyS"]},
+ {id:"left",label:"左移",key:"KeyA",codes:["KeyA"]},
+ {id:"right",label:"右移",key:"KeyD",codes:["KeyD"]},
+ {id:"jump",label:"跳跃 / 翻越",key:"Space",codes:["Space"]},
+ {id:"crouch",label:"下蹲 / 滑铲",key:"KeyC",codes:["KeyC","ControlLeft","ControlRight","KeyQ"]},
+ {id:"interact",label:"交互 / 抓沿",key:"KeyE",codes:["KeyE"]},
+ {id:"inspect",label:"武器检视",key:"KeyR",codes:["KeyR"]},
+ {id:"melee",label:"破窗 / 近战",key:"KeyF",codes:["KeyF","Mouse0"]},
+ {id:"fly",label:"切换飞行",key:"KeyV",codes:["KeyV"]},
+ {id:"heal",label:"使用急救包",key:"KeyH",codes:["KeyH"]},
+ {id:"grapple",label:"发射牵引绳",key:"KeyG",codes:["KeyG"]},
+ {id:"map",label:"查看城市地图",key:"KeyM",codes:["KeyM"]},
+ {id:"sprint",label:"按住疾跑",key:"ShiftLeft",codes:["ShiftLeft","ShiftRight"]},
+ {id:"bag",label:"背包 / 装备",key:"KeyB",codes:["KeyB","KeyI"]},
+ {id:"pause",label:"暂停",key:"KeyP",codes:["KeyP","Escape"]}
+];
+const KEY_BINDINGS_KEY="highwater.keyBindings.v1";
+const keyBindings=Object.fromEntries(KEY_ACTIONS.map(a=>[a.id,[...a.codes]]));
+try{
+ const saved=JSON.parse(typeof localStorage==="undefined"?null:localStorage.getItem(KEY_BINDINGS_KEY));
+ if(saved&&typeof saved==="object")for(const a of KEY_ACTIONS){
+   const v=saved[a.id];
+   const norm=c=>c==="Mouse"?"Mouse0":c;
+   if(Array.isArray(v)&&v.length>=1&&v.length<=4&&v.every(s=>typeof s==="string"&&/^\w{1,23}$/.test(s)))keyBindings[a.id]=v.map(norm);
+ }
+}catch{}
+function setKeyBinding(id,code){
+ if(!Object.hasOwn(keyBindings,id)||typeof code!=="string"||!/^\w{1,23}$/.test(code))return false;
+ const old=keyBindings[id][0];
+ for(const a of KEY_ACTIONS)if(a.id!==id)keyBindings[a.id]=keyBindings[a.id].map(c=>c===code?old:c).filter(Boolean);
+ keyBindings[id]=[code];
+ try{if(typeof localStorage!=="undefined")localStorage.setItem(KEY_BINDINGS_KEY,JSON.stringify(keyBindings))}catch{}
+ return true;
+}
+function keyCode(code){
+ for(const a of KEY_ACTIONS)if(keyBindings[a.id].includes(code))return a.key;
+ return null;
+}
+function keyHeld(id,code){return !!keyBindings[id]?.includes(code)}
 class PadInput {
   constructor(){this.previous=new Set()}
   update(device,run,playing,dt,look,toggle){
     run.pad={};
     const down=i=>device?.buttons[i]?.pressed;
     const buttons=new Set();
-    for(const [i,key] of [[0,"Space"],[1,"KeyC"],[2,"KeyE"],[3,"KeyF"],[4,"KeyV"],[5,"KeyH"],[7,"KeyG"],[8,"KeyM"],[9,"Start"],[10,"ShiftLeft"],[11,"KeyR"]]){
-      if(down(i))buttons.add(key);
-    }
+    for(const a of PAD_ACTIONS)if(a.id!=="pause"&&down(padBindings[a.id]))buttons.add(a.key);
+    const pauseDown=!!down(padBindings.pause);
+    if(pauseDown)buttons.add("Start");
     const old=this.previous;
     this.previous=buttons;
     if(!device)return;
-    if(buttons.has("Start")&&!old.has("Start")){toggle();return}
+    if(pauseDown&&!old.has("Start")){toggle();return}
     if(!playing)return;
     const [x=0,y=0,rx=0,ry=0]=device.axes;
     const radius=Math.hypot(x,y);
@@ -879,7 +984,7 @@ class Survival extends Expedition {
    return false;
  }
  laser(d){
-   if(this.climbing)return;
+   if(this.invincible||this.climbing)return;
    if(this.shield){this.shield=false;this.r.say("护盾已吸收激光");this.r.event("vault")}
    else{
      this.damage(Math.round((14+(this.alarm?.tier||0))*(1-(this.armor?.protect||0)/100)),"守卫脉冲");
@@ -887,7 +992,7 @@ class Survival extends Expedition {
    }
  }
  damage(n,reason){
-   if(n<=0||!this.hp)return;
+   if(this.invincible||n<=0||!this.hp)return;
    n=Math.min(n,this.hp);
    this.damageInfo={amount:n,reason,at:this.r.time};
    this.hp-=n;this.hurt=.48;
@@ -1010,7 +1115,7 @@ class Survival extends Expedition {
      const seconds=Math.ceil(this.trial.until-t);
      if(seconds<=10&&seconds>0&&this.trial.tick!==seconds){this.trial.tick=seconds;r.event("tick")}
      if(p.y>=this.trial.y-.04){this.trial=null;this.money+=24;r.say("限时突围完成 · +24 金币")}
-     else if(t>=this.trial.until){this.damage(100,"限时突围失败");return}
+     else if(t>=this.trial.until){if(this.invincible)this.trial=null;else this.damage(100,"限时突围失败");return}
    }
    if(room){
      if(room.trial&&!room.core.off&&!this.trial&&!this.alarm?.locked&&

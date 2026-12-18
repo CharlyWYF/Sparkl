@@ -281,17 +281,22 @@ function makeHands(renderer,cam,worldLight){
    return root;
  }
  const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(.077,.045,1,18),fabric);stage.add(sleeve);
+ const grips=hands.map(()=>{
+   const arm=new THREE.Mesh(new THREE.CylinderGeometry(.049,.074,1,14),fabric);
+   stage.add(arm);return arm;
+ });
  const wrist=V(),elbow=V(),axis=V(0,1,0),line=V();
  let held=null;
  let exertion=0;
  return (run,dt,shake)=>{
-   const p=run.p,mode=run.mode?.type,climb=["ladder","hang","pull"].includes(mode),speed=Math.hypot(p.vx,p.vz);
+   const p=run.p,mode=run.mode?.type,swing=mode==="swing",climb=["ladder","hang","pull","swing"].includes(mode),speed=Math.hypot(p.vx,p.vz);
    const force=climb||mode==="line"?1:mode==="vault"||p.wall?.84:!p.ground?.64:p.slide?.56:clamp((speed-3)/8,0,.67);
    exertion=mix(exertion,force,1-Math.exp(-dt*10));
    const equipped=run.life.gear,show=equipped&&!climb&&mode!=="line"&&mode!=="pull"&&mode!=="hang";
    const weapon=show?model(equipped):null;
    if(held!==weapon){if(held)hands[1].remove(held);if(weapon)hands[1].add(weapon);held=weapon}
-   if(exertion<.035&&!p.hit&&!show)return;
+   for(const arm of grips)arm.visible=swing;
+   if(exertion<.035&&!p.hit&&!show&&!swing)return;
    const t=run.inspect?run.time-run.inspect.start:0;
    const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
    const lift=run.inspect?smooth(t/.42)*smooth((3.15-t)/.48):0;
@@ -305,10 +310,31 @@ function makeHands(renderer,cam,worldLight){
    rim.intensity=1.28+night*.86;
    renderer.getDrawingBufferSize(resolution.value);
    backdrop.value=worldLight.handScene?.value||null;available.value=backdrop.value?1:0;
+   view.fov=swing?cam.fov:70;
    view.aspect=innerWidth/innerHeight;view.updateProjectionMatrix();
    const rhythm=shake?Math.sin(p.bob*(climb?.68:1)):0;
    hands.forEach((palm,i)=>{
      const s=i?1:-1,punch=i?Math.sin(Math.min(1,p.hit/.28)*Math.PI):0;
+     palm.userData.forearm.visible=!swing&&(!i||!show);
+     if(swing){
+       const m=run.mode,a=m.a,angle=m.angle*m.direction;
+       const hand=run.barPoint(a,angle);
+       // The hand camera has the same projection as the city while hanging.
+       // Place knuckles on the rendered rail, even when looking backwards.
+       const side=m.handSide??= ((a.axis?Math.cos(p.yaw):Math.sin(p.yaw))>=0?1:-1);
+       const offset=s*side*.235;
+       palm.position.set(hand.x+(a.axis?offset:0),hand.y-.038,hand.z+(a.axis?0:offset)).applyMatrix4(cam.matrixWorldInverse);
+       palm.rotation.set(1.22,a.axis?(side>0?0:Math.PI):(side>0?-Math.PI/2:Math.PI/2),0,"YXZ");
+       palm.quaternion.premultiply(inverse);
+       wrist.set(.02,-.04,.06).applyQuaternion(palm.quaternion).add(palm.position);
+       elbow.set(s*.23,-.31,-.045);
+       line.subVectors(wrist,elbow);
+       const arm=grips[i];
+       arm.position.copy(elbow).lerp(wrist,.5);
+       arm.scale.set(1,line.length()+.03,1);
+       arm.quaternion.setFromUnitVectors(axis,line.normalize());
+       return;
+     }
      let x=.245+exertion*.017,y=-.36+exertion*(.205+s*rhythm*.112),z=-.369-exertion*s*rhythm*.045;
      if(climb){x=.2;y+=.19*exertion;z=-.405}
      if(mode==="hang"||mode==="pull"){x=.19;z=-.329;y=.045+s*.018*rhythm-(mode==="pull"?run.mode.t*.93:0)}
@@ -335,7 +361,6 @@ function makeHands(renderer,cam,worldLight){
        if(blade){palm.position.x-=.081*punch;palm.position.y-=.058*punch}
      }
    });
-   hands[1].userData.forearm.visible=!show;
    sleeve.visible=!!show;
    if(show){
      const right=hands[1];right.updateMatrixWorld();

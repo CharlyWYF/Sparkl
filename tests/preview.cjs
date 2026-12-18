@@ -21,7 +21,7 @@ const {pathToFileURL}=require('url');
    }
    await page.evaluate(()=>{document.querySelector('#daytime').value="night";document.querySelector('#weather').value="rain";dirty=true});
  }
- await page.click("#guide",{timeout:20000});await snap("guide");await page.click("#close");
+ await page.click("#settings",{timeout:20000});await page.click("#settingsGuide");await snap("guide");await page.click("#close");
  await page.click("#go",{timeout:20000});await page.waitForTimeout(700);await snap("game");
  console.log("GAME",await page.evaluate(()=>[state,run.p,renderer.info.render]));
  await page.evaluate(()=>{run.reset(world.at(0,1));Object.assign(run.p,{x:-6.1,z:32,y:4,yaw:1.95,pitch:-.12});document.querySelector("#daytime").value="day"});

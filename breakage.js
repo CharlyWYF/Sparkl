@@ -72,7 +72,7 @@ class Breakage {
      for(const z of [-.029,.029])for(const [i,j] of [a,b,c])vertices.push(new V((i-x)*.966,(j-y)*.966,z));
      const shape=new CANNON.ConvexPolyhedron({vertices,faces:[[2,1,0],[3,4,5],[0,1,4,3],[1,2,5,4],[2,0,3,5]]});
      const area=Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))*.5;
-     this.add(shape,new V(o.x+(across?x:0),o.y+y,o.z+(across?0:x)),o.frag?0x86c4ce:0x38485d,.2+area*.85,p,true);
+     this.add(shape,new V(o.x+(across?x:0),o.y+y,o.z+(across?0:x)),o.color??(o.frag?0x86c4ce:0x38485d),.2+area*.85,p,true);
      if(!across)this.pieces.at(-1).body.quaternion.setFromEuler(0,-Math.PI/2,0);
    };
    for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
@@ -92,6 +92,15 @@ class Breakage {
        const l=w/n;
        this.add(new CANNON.Box(new V(l*.482,Math.max(.02,h*.48),Math.max(.02,d*.48))),
          new V(X+x-w*.5+(j+.5)*l,Y+y,Z+z),c,Math.min(4,.14+l*h*d*32),p);
+       if(o.frag==="books"){
+         const book=this.pieces.at(-1);
+         book.book=o.shelf?"upright":"flat";
+         // A struck row spills out through the open side, away from the backing.
+         if(o.shelf){
+           const direction=p.z<o.z?-1:1;
+           book.body.velocity.set((Math.random()-.5)*4,.4+Math.random()*1.6,direction*(1.65+Math.random()*2.55));
+         }
+       }
      }
    }
  }
@@ -138,12 +147,15 @@ class Breakage {
      const q=body.quaternion,a=body.position;
      for(let f=0;f<hull.faces.length;f++){
        q.vmult(hull.faceNormals[f],normal);
-       const face=hull.faces[f];
+       const face=hull.faces[f],axis=hull.faceNormals[f];
+       const page=piece.book==="upright"?Math.abs(axis.y)>.9||axis.z>.9:
+         piece.book==="flat"&&(Math.abs(axis.x)>.9||axis.z>.9);
+       const finish=page?0xdcd2b9:col;
        for(let j=1;j<face.length-1;j++)for(const id of [0,j,j+1]){
          q.vmult(hull.vertices[face[id]],v);
          this.pos.setXYZ(n,a.x+v.x,a.y+v.y,a.z+v.z);
          this.norm.setXYZ(n,normal.x,normal.y,normal.z);
-         this.tint.setXYZW(n++,(col>>16)/255,(col>>8&255)/255,(col&255)/255,alpha);
+         this.tint.setXYZW(n++,(finish>>16)/255,(finish>>8&255)/255,(finish&255)/255,alpha);
        }
      }
    }

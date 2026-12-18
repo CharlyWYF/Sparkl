@@ -116,6 +116,8 @@ function cityBlocks({at,buildings,solid,slope,links}){
      if(f&&index%3===0&&!b.buildingSite&&!b.hub)continue;
      if(b.hub&&f>floors-10)continue;
      const y=4*f,sgn=(index+f)%2?1:-1;
+     // Do not bury a scaffold in the shared podium's columns or roof.
+     if(campuses.some(c=>c.axis===1&&c.a===b&&y<c.high))continue;
      const outer=z+12.58;
      if(f)b.portals.add("1/"+f+"/"+(-sgn*2));
      b.portals.add("1/"+(f+2)+"/"+(sgn*2));

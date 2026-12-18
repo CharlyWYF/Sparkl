@@ -33,8 +33,8 @@ const {pathToFileURL}=require('url');
  await page.click("#settings");
  await page.fill("#minutes","0");await page.fill("#seconds","0");await page.keyboard.press("Tab");
  assert.equal(await page.evaluate(()=>roundSeconds()),60);
- await page.fill("#minutes","10");await page.click("#close");
- await page.click('[data-mode="free"]');await page.click("#go");await page.waitForFunction(()=>state==="play");
+ await page.fill("#minutes","10");await page.click("#closeSettings");await page.waitForSelector("#settingsOverlay",{state:"hidden"});
+ await page.click('#modeOpen');await page.click('[data-mode="free"]');await page.click("#go");await page.waitForFunction(()=>state==="play");
  const data=await page.evaluate(()=>{
    const b=world.ranking[0];
    const [lock,trial]=["lock","trial"].map(k=>[...b.security].find(a=>a[1]===k)[0]);

@@ -13,7 +13,7 @@ const {pathToFileURL}=require('url');
  const snap=async name=>page.screenshot({path:"tests/"+name+".jpg",type:"jpeg",quality:91,timeout:60000});
  console.log(await page.evaluate(()=>{const gl=renderer.getContext();return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL)}));
  const assert=require('node:assert/strict');
- await page.click('[data-mode="free"]');await page.click("#go");
+ await page.click('#modeOpen');await page.click('[data-mode="free"]');await page.click("#go");
  await page.waitForFunction(()=>state==="play");
  await page.evaluate(()=>{
    Object.assign(run.p,{x:-270,y:0,z:120,yaw:0,pitch:.03});run.life.random=()=>1;

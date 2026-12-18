@@ -14,18 +14,40 @@ const {pathToFileURL}=require('url');
  console.log(await page.evaluate(()=>{const gl=renderer.getContext();return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL)}));
  const assert=require("node:assert/strict");
  await snap("dispatch");
- await page.click("#history");await page.waitForSelector("#historyPanel");await page.click("#close");
+ await page.click("#bulletin");await page.waitForSelector("#historyPanel");await page.click("#close");
  // Exercise the same edge-triggered inputs as a standard browser gamepad.
  await page.evaluate(()=>{
    window.padTap=i=>{
      const pad={axes:[0,0,0,0],buttons:Array.from({length:16},(_,n)=>({pressed:n===i}))};
      padMenus(pad);pad.buttons[i].pressed=false;padMenus(pad);
    };
-   $("settings").focus();padTap(0);$("weather").focus();padTap(15);
+   $("settings").focus();padTap(0);
  });
+ await page.waitForSelector("#settingsOverlay[open]");
+ await page.evaluate(()=>padTap(5)); // 游戏 → 操作
+ // Keyboard rebinding: A starts capture, the next key is saved.
+ await page.evaluate(()=>document.querySelector('.bindBtn[data-key="jump"]').focus());
+ await page.evaluate(()=>padTap(0));
+ await page.keyboard.press("k");
+ assert.deepEqual(await page.evaluate(()=>[keyBindings.jump,keyCode("KeyK")]),[["KeyK"],"Space"]);
+ await page.evaluate(()=>padTap(0));
+ await page.keyboard.press("Space");
+ assert.equal(await page.evaluate(()=>keyBindings.jump[0]),"Space");
+ // Gamepad rebinding works the same way on its own rows.
+ await page.evaluate(()=>document.querySelector('.bindBtn[data-action="jump"]').focus());
+ await page.evaluate(()=>{padTap(0);padTap(6)});
+ assert.equal(await page.evaluate(()=>padBindings.jump),6);
+ await page.evaluate(()=>{padTap(0);padTap(0)});
+ assert.equal(await page.evaluate(()=>padBindings.jump),0);
+ // RB / LB switch top-level categories; D-pad selects a full-width row.
+ await page.evaluate(()=>padTap(5));
+ assert.equal(await page.evaluate(()=>$("settingsTabs").querySelector(".chosen").dataset.page),"video");
+ await page.evaluate(()=>{padTap(13);padTap(13);padTap(13);padTap(15)});
  assert.equal(await page.evaluate(()=>$("weather").value),"rain");
- await page.evaluate(()=>{padTap(14);padTap(1)});
- await page.waitForSelector("#info",{state:"hidden"});
+ await page.evaluate(()=>{padTap(5);padTap(4)});
+ assert.equal(await page.evaluate(()=>$("settingsTabs").querySelector(".chosen").dataset.page),"video");
+ await page.evaluate(()=>padTap(1));
+ await page.waitForSelector("#settingsOverlay",{state:"hidden"});
  await page.click("#go");await page.waitForFunction(()=>state==="play");
  await page.waitForFunction(()=>$("tideClock").textContent.includes("街道进水倒计时"));
  await snap("street-clock");
@@ -41,20 +63,19 @@ const {pathToFileURL}=require('url');
  await page.waitForFunction(()=>run.near?.type==="store",null,{timeout:6000});
  await page.keyboard.press("e");await page.waitForSelector("#bag[open]");await snap("trader");
  const clock=await page.evaluate(()=>run.time);
- await page.evaluate(()=>{$("weapons").querySelector("button").focus();padTap(0)});
- assert(await page.evaluate(()=>run.life.money<1600));
- await page.click("#craft");
+ assert.match(await page.locator("#craftNote").innerText(),/平均返还 60 金币/);
+ const buy=page.locator("#bagList button").filter({hasText:"购买"}).first();
+ await buy.click();assert(await page.evaluate(()=>run.life.money<1600));
+ await page.locator("#bagList button").filter({hasText:"换一批"}).click();
  const wallet=await page.evaluate(()=>run.life.money);
- await page.evaluate(()=>padTap(5));
- const med=page.locator("#weapons button").filter({hasText:"急救包"});
- assert.match(await med.innerText(),/出售\s*50/);
+ const med=page.locator(".bRow").filter({hasText:"急救包 ×"}).locator("button.pri");
+ assert.match(await med.innerText(),/出售 · 50/);
  await med.click();
  assert.deepEqual(await page.evaluate(()=>[run.life.packs,run.life.money]),[1,wallet+50]);
- await med.focus();await page.evaluate(()=>padTap(0));
+ await med.click();
  assert.deepEqual(await page.evaluate(()=>[run.life.packs,run.life.money]),[0,wallet+100]);
  assert.equal(await med.count(),0);
- await page.evaluate(()=>padTap(5));
- assert.match(await page.locator("#craftNote").innerText(),/平均返还 60 金币/);
+
  await page.click(".lever");await page.waitForTimeout(180);await snap("slots");
  await page.waitForTimeout(2100);await snap("payout");
  assert.equal(clock,await page.evaluate(()=>run.time));
@@ -72,11 +93,10 @@ const {pathToFileURL}=require('url');
  await page.click("#closeBag");await page.waitForFunction(()=>state==="play");
  assert.deepEqual(await page.evaluate(()=>[run.life.packs,!!run.life.room.loot[0].taken]),[count,false]);
  await page.keyboard.press("e");await page.waitForSelector("#bag[open]");
- await page.locator("#weapons button").filter({hasText:"急救包"}).click();await snap("swap");
- await page.evaluate(()=>padTap(0));await page.waitForFunction(()=>state==="play");
+ await snap("swap");await page.locator(".bRow").filter({hasText:"急救包"}).locator("button.pri").click();
+ await page.waitForFunction(()=>state==="play");
  assert.deepEqual(await page.evaluate(()=>[run.life.packs,run.life.used,!!run.life.room.loot[0].taken]),[count-1,24,true]);
- await page.keyboard.press("b");await page.locator("#tabs button").last().click();
- await page.locator("#weapons button").filter({hasText:"急救包"}).click();await page.click("#craft");
+ await page.keyboard.press("b");await page.locator(".bRow").filter({hasText:"急救包"}).locator("button.danger").click();
  assert.equal(await page.evaluate(()=>run.life.used),23);
  await page.keyboard.press("b");
  await page.evaluate(()=>{run.life.packs=0;for(const k of ["frost","arc","drain","pulse"])run.life.take(catalog(k));run.life.gear=run.life.weapons.at(-2);Object.assign(run.p,{x:12,z:0,y:world.target,yaw:Math.PI/2,pitch:.08,ground:true})});

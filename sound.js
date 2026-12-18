@@ -27,7 +27,13 @@ class Sound {
    node.connect(g).connect(this.master);src.start(t);src.stop(t+duration+.01);
  }
  event(k){
-   if(k==="rare"){[392,587,784,1175].forEach((f,i)=>this.tone(f,f,.46,.22,"sine",i*.1))}
+   if(k==="flyby"){
+     for(const delay of [0,.31]){
+       this.tone(520,3200,.93,.3,"noise",delay);
+       this.tone(1940,95,1.55,.67,"noise",delay+.72);
+       this.tone(277,54,1.15,.18,"triangle",delay+.75);
+     }
+   }else if(k==="rare"){[392,587,784,1175].forEach((f,i)=>this.tone(f,f,.46,.22,"sine",i*.1))}
    else if(k==="eagle"){this.tone(115,32,.32,.88,"triangle");this.tone(5600,230,.26,.98,"noise");this.tone(480,80,.42,.32,"noise",.065)}
    else if(k==="royal"){[523,659,784,1046,1318].forEach((f,i)=>this.tone(f,f*.995,.93,.16,"sine",.42+i*.087))}
    else if(k==="inspect"){
