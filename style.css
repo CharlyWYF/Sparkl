@@ -1,6 +1,10 @@
+@font-face{font-family:"Sparkl Sans";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/noto-sans-sc-400.woff2") format("woff2")}
+@font-face{font-family:"Sparkl Sans";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/noto-sans-sc-700.woff2") format("woff2")}
+@font-face{font-family:"Sparkl Sans";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/noto-sans-sc-900.woff2") format("woff2")}
+@font-face{font-family:"Sparkl Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("fonts/jetbrains-mono-latin.woff2") format("woff2")}
 *{box-sizing:border-box}
-:root{--fire:#ff501e;--mono:Consolas,monospace;--pad:5.2vw}
-body{margin:0;overflow:hidden;background:#101e28;color:#fff;font:16px/1.5 "Microsoft YaHei UI","Microsoft YaHei",Arial,sans-serif;user-select:none}
+:root{--fire:#ff501e;--mono:"Sparkl Mono","Sparkl Sans",ui-monospace,monospace;--pad:5.2vw}
+body{margin:0;overflow:hidden;background:#101e28;color:#fff;font:16px/1.5 "Sparkl Sans",Arial,sans-serif;user-select:none}
 button,input,select{font:inherit;cursor:pointer}
 button{display:inline-flex;align-items:center;justify-content:center;background:none;border:none;color:inherit;padding:0;gap:12px;font-weight:600;letter-spacing:.06em;transition:background .18s,transform .18s,color .18s}
 button:hover{color:#ff8860;transform:translateY(-2px)}
@@ -10,7 +14,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
 #menu{background:linear-gradient(90deg,rgba(3,11,18,.93) 0%,rgba(5,16,26,.74) 26%,rgba(6,18,28,.2) 56%,transparent 80%),linear-gradient(0deg,rgba(3,12,20,.74),transparent 30%,transparent 78%,rgba(5,17,28,.42)),radial-gradient(ellipse at 76% 34%,transparent 42%,rgba(2,8,14,.32) 100%)}
 header,footer{display:flex;align-items:center;justify-content:space-between;position:absolute;left:var(--pad);right:var(--pad)}
 header{top:5.6vh}
-.brand{display:flex;align-items:center;gap:12px;font:italic 1000 22px Arial,sans-serif;letter-spacing:.045em}
+.brand{display:flex;align-items:center;gap:12px;font:italic 1000 22px "Sparkl Sans",Arial,sans-serif;letter-spacing:.045em}
 .brand svg{width:48px;height:36px;stroke:none}
 #bulletin{display:inline-flex;align-items:center;gap:10px;height:38px;margin:0;padding:0 13px 0 6px;border:1px solid #ffffff26;border-radius:4px;background:#081824a6;backdrop-filter:blur(12px);font-size:12px;letter-spacing:.08em;color:#c9dae7;font-weight:600;box-shadow:0 8px 24px #020b1230}
 #bulletin b{font:800 11px var(--mono);background:var(--fire);color:#fff;padding:4px 7px;border-radius:2px;letter-spacing:.04em}
@@ -147,7 +151,7 @@ dialog{color:white;background:#0e2331f5;border:1px solid #ffffff30;padding:3.4vw
 dialog::backdrop{background:#031a2970;backdrop-filter:blur(9px)}
 dialog h2{margin:0 0 24px;border-left:4px solid var(--fire);padding-left:15px;font-size:26px;letter-spacing:.09em}
 dialog p{color:#bed1de;font-size:14px;line-height:1.85;margin:18px 0 0}
-#close{font:32px Arial;position:absolute;right:24px;top:20px}
+#close{font:32px "Sparkl Sans",Arial;position:absolute;right:24px;top:20px}
 .keys{display:grid;grid-template-columns:1fr 1fr;gap:16px 10px;margin:28px 0;font-size:14px}
 kbd{display:inline-block;text-align:center;background:#ffffff17;border:1px solid #fff5;padding:3px 9px;border-radius:3px;min-width:46px;margin-right:10px;font:bold 14px var(--mono)}
 label{display:flex;justify-content:space-between;align-items:center;margin-top:22px}
@@ -232,7 +236,7 @@ input[type=range]{width:50%}input[type=checkbox]{width:23px;height:23px}
 #clock{font:bold 33px var(--mono)}
 #location{font-size:13px;letter-spacing:.11em}
 #destination{position:absolute;text-align:center;transform:translate(-50%,-50%)}
-#destination b{display:block;font:900 40px/1 Arial;color:#ff5929;-webkit-text-stroke:1px white;filter:drop-shadow(0 1px 5px #122133)}
+#destination b{display:block;font:900 40px/1 "Sparkl Mono","Sparkl Sans",Arial;color:#ff5929;-webkit-text-stroke:1px white;filter:drop-shadow(0 1px 5px #122133)}
 #destination span{display:block;white-space:nowrap;font-size:13px;background:#1023329c;padding:3px 8px;border-radius:3px}
 #reticle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;width:5px;height:5px;background:white;box-shadow:0 0 4px #121d23}
 #prompt,#warn{position:absolute;left:50%;transform:translateX(-50%);bottom:16%;background:#102332c9;padding:9px 18px;border-radius:3px;letter-spacing:.06em;font-size:15px}
@@ -325,7 +329,7 @@ input[type=range]{width:50%}input[type=checkbox]{width:23px;height:23px}
 .mouseCap svg{width:22px;height:28px;stroke:#fff;stroke-width:1.6;fill:none}
 .mouseCap svg .lit{fill:#ff501e;stroke:none}
 .padGlyph{width:36px;height:36px;color:#e8f4fa;font:700 12px var(--mono)}
-.padGlyph.face{width:34px;height:34px;border-radius:50%;color:#07131d;font:900 16px Arial;box-shadow:inset 0 -3px #0005,0 1px 5px #0007}
+.padGlyph.face{width:34px;height:34px;border-radius:50%;color:#07131d;font:900 16px "Sparkl Sans",Arial;box-shadow:inset 0 -3px #0005,0 1px 5px #0007}
 .padGlyph.a{background:#6ccb3c}.padGlyph.b{background:#e5483a}.padGlyph.x{background:#3a9bff}.padGlyph.y{background:#f4c63a}
 .padGlyph.bumper{width:46px;height:28px;border:2px solid #cfe2ec;border-radius:9px 9px 3px 3px;background:#ffffff0f}
 .padGlyph.trigger{width:46px;height:26px;border:2px solid #cfe2ec;border-radius:3px 12px 12px 3px;background:#ffffff0f}
@@ -466,7 +470,7 @@ input[type=checkbox]:focus,#bag input[type=checkbox]:focus,#settingsOverlay inpu
 #craftNote{max-width:68%}
 .machine{display:flex;gap:6px;justify-content:center;padding:18px 5px}
 .window{height:80px;overflow:hidden;background:linear-gradient(#b8c1c6,#fff 45%,#e6dbc2);width:116px;border-radius:6px;color:#c94625}
-.window span,.window div{display:block;text-align:center;font:900 54px/80px Arial}
+.window span,.window div{display:block;text-align:center;font:900 54px/80px "Sparkl Mono","Sparkl Sans",Arial}
 .window span:nth-child(even){color:#132d48}
 #reels{text-align:center;background:#040f1ca8;padding:12px 0 22px;margin:16px 0;border-bottom:3px solid #e5ac50}
 #reels.paid strong{color:#a2ffc7}#reels.jackpot{animation:gold .35s alternate infinite}

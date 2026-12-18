@@ -746,7 +746,7 @@ const KEY_ACTIONS=[
  {id:"jump",label:"跳跃 / 翻越",key:"Space",codes:["Space"]},
  {id:"crouch",label:"下蹲 / 滑铲",key:"KeyC",codes:["KeyC","ControlLeft","ControlRight","KeyQ"]},
  {id:"interact",label:"交互 / 抓沿",key:"KeyE",codes:["KeyE"]},
- {id:"melee",label:"破窗 / 近战",key:"KeyF",codes:["KeyF","Mouse"]},
+ {id:"melee",label:"破窗 / 近战",key:"KeyF",codes:["KeyF","Mouse0"]},
  {id:"fly",label:"切换飞行",key:"KeyV",codes:["KeyV"]},
  {id:"heal",label:"使用急救包",key:"KeyH",codes:["KeyH"]},
  {id:"grapple",label:"发射牵引绳",key:"KeyG",codes:["KeyG"]},
@@ -761,7 +761,8 @@ try{
  const saved=JSON.parse(typeof localStorage==="undefined"?null:localStorage.getItem(KEY_BINDINGS_KEY));
  if(saved&&typeof saved==="object")for(const a of KEY_ACTIONS){
    const v=saved[a.id];
-   if(Array.isArray(v)&&v.length>=1&&v.length<=4&&v.every(s=>typeof s==="string"&&/^\w{1,23}$/.test(s)))keyBindings[a.id]=v.slice();
+   const norm=c=>c==="Mouse"?"Mouse0":c;
+   if(Array.isArray(v)&&v.length>=1&&v.length<=4&&v.every(s=>typeof s==="string"&&/^\w{1,23}$/.test(s)))keyBindings[a.id]=v.map(norm);
  }
 }catch{}
 function setKeyBinding(id,code){

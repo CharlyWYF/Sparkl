@@ -156,8 +156,16 @@ $("closeSettings").onclick=()=>closeSettings();
 
 const padNames=["A","B","X","Y","LB","RB","LT","RT","View","Start","L3","R3","↑","↓","←","→"];
 const padName=i=>padNames[i]||("按键 "+(i+1));
+const MOUSE_BUTTON_NAMES=["鼠标左键","鼠标中键","鼠标右键","鼠标后退键","鼠标前进键"];
+function mouseCode(button){return "Mouse"+button}
+function mouseButtonOf(code){
+ if(code==="Mouse")return 0;
+ const m=/^Mouse([0-4])$/.exec(code);
+ return m?+m[1]:-1;
+}
 function keyLabel(code){
- if(code==="Mouse")return "鼠标左键";
+ const mb=mouseButtonOf(code);
+ if(mb>=0)return MOUSE_BUTTON_NAMES[mb];
  if(code==="Space")return "空格";
  if(code.startsWith("Key"))return code.slice(3);
  if(code.startsWith("Shift"))return "Shift"+code.slice(5);
@@ -166,7 +174,11 @@ function keyLabel(code){
 }
 const keyShort={Space:"␣",ShiftLeft:"⇧",ShiftRight:"⇧",ControlLeft:"⌃",ControlRight:"⌃",Escape:"Esc",Enter:"↵",ArrowUp:"↑",ArrowDown:"↓",ArrowLeft:"←",ArrowRight:"→"};
 function keyGlyph(code){
- if(code==="Mouse")return '<span class="glyph keyCap mouseCap" title="鼠标左键"><svg viewBox="0 0 20 28"><rect x="2" y="1" width="16" height="26" rx="8"/><path class="lit" d="M2 10h8v17H9a7 7 0 0 1-7-7z"/><path d="M10 1v9"/></svg></span>';
+ const mb=mouseButtonOf(code);
+ if(mb>=0){
+  const lit=['<path class="lit" d="M2 10h8v17H9a7 7 0 0 1-7-7z"/>','<rect class="lit" x="8.35" y="2.4" width="3.3" height="6.4" rx="1.65"/>','<path class="lit" d="M18 10h-8v17h1a7 7 0 0 0 7-7z"/>','<rect class="lit" x="0.2" y="5.8" width="3.1" height="5" rx="1.4"/>','<rect class="lit" x="0.2" y="12" width="3.1" height="5" rx="1.4"/>'][mb];
+  return '<span class="glyph keyCap mouseCap mouse'+mb+'" title="'+MOUSE_BUTTON_NAMES[mb]+'"><svg viewBox="0 0 20 28"><rect x="2" y="1" width="16" height="26" rx="8"/>'+lit+'<path d="M10 1v9"/><path d="M2 10h16"/></svg></span>';
+ }
  const text=code.startsWith("Key")?code.slice(3):(keyShort[code]||code);
  return '<span class="glyph keyCap'+(text.length>2?" wide":"")+'" title="'+keyLabel(code)+'">'+text+'</span>';
 }
@@ -623,10 +635,15 @@ function useKeyboardMode(){
 }
 addEventListener("pointerdown",useKeyboardMode);
 addEventListener("pointerdown",e=>{
- if(!rebindKeyAction||e.button!==0)return;
- if(e.target.closest?.("#settingsOverlay button,#settingsOverlay input,#settingsOverlay select"))return;
- e.preventDefault();finishKeyRebind("Mouse");
+ if(!rebindKeyAction||e.button<0||e.button>4)return;
+ const ctrl=e.target.closest?.("#settingsOverlay button,#settingsOverlay input,#settingsOverlay select");
+ if(e.button===0&&ctrl&&!ctrl.classList.contains("listening"))return;
+ e.preventDefault();e.stopPropagation();finishKeyRebind(mouseCode(e.button));
 },{capture:true});
+function mouseBusy(){return state==="play"||$("settingsOverlay").open||!!rebindKeyAction}
+addEventListener("contextmenu",e=>{if(mouseBusy())e.preventDefault()});
+addEventListener("mousedown",e=>{if(e.button>=1&&e.button<=4&&mouseBusy())e.preventDefault()},true);
+addEventListener("auxclick",e=>{if(e.button>=1&&e.button<=4&&mouseBusy())e.preventDefault()},true);
 addEventListener("keydown",useKeyboardMode);
 const controller=new PadInput();
 function pollController(dt){
@@ -696,6 +713,7 @@ let drag=null,mouseX=0,mouseY=0,previousMove=null,suspectMove=null;
 function clearMouse(){
  drag=previousMove=suspectMove=null;
  mouseX=mouseY=0;
+ try{mouseButtons.clear()}catch{}
 }
 async function lockMouse(){
  if(!canvas.requestPointerLock)return;
@@ -708,12 +726,24 @@ async function lockMouse(){
    }
  }
 }
+const mouseButtons=new Set();
 canvas.onmousedown=e=>{
  if(state!=="play")return;
  if(document.pointerLockElement!==canvas)drag={x:e.clientX,y:e.clientY};
- if(e.button===0){const mapped=keyCode("Mouse");if(mapped)run.press(mapped)}
+ if(e.button<0||e.button>4)return;
+ e.preventDefault();
+ mouseButtons.add(e.button);
+ const mapped=keyCode(mouseCode(e.button));
+ if(mapped)run.press(mapped);
 };
-addEventListener("mouseup",()=>{const mapped=keyCode("Mouse");if(mapped)run.keys[mapped]=false;drag=null});
+addEventListener("mouseup",e=>{
+ if(state==="play"&&e.button>=0&&e.button<=4){
+   mouseButtons.delete(e.button);
+   const mapped=keyCode(mouseCode(e.button));
+   if(mapped&&![...mouseButtons].some(b=>keyCode(mouseCode(b))===mapped))run.keys[mapped]=false;
+ }
+ drag=null;
+});
 function look(x,y){
  const p=run.p;
  p.yaw+=x;p.pitch=clamp(p.pitch-y,-1.48,1.48);
@@ -800,10 +830,10 @@ function radar(full){
  }
  for(const [x,z,w,d,name] of [[0,-100,132,26,"北站"],[0,104,128,47,"商场"],[-104,0,44,114,"博物馆"],[101,0,46,108,"体育场"]]){
    ctx.fillStyle="rgba(24,36,45,.16)";if(name==="体育场"){ctx.beginPath();ctx.roundRect(77,-52,48,104,24);ctx.fill()}else ctx.fillRect(x-w/2,z-d/2,w,d);
-   ctx.fillStyle="#132029";ctx.textAlign="center";ctx.font="bold 9px Arial";ctx.fillText(name,x,z+3);
+   ctx.fillStyle="#132029";ctx.textAlign="center";ctx.font='bold 9px "Sparkl Sans",Arial,sans-serif';ctx.fillText(name,x,z+3);
  }
  if(full){
-   ctx.textAlign="center";ctx.font="bold 10px Arial";ctx.fillStyle="#e5ffd2";
+   ctx.textAlign="center";ctx.font='bold 10px "Sparkl Sans",Arial,sans-serif';ctx.fillStyle="#e5ffd2";
    for(const {x,z,name} of world.streets.parks){
      const wide=ctx.measureText(name).width+8;
      ctx.fillStyle="rgba(255,255,255,.42)";ctx.fillRect(x-wide/2,z-7,wide,14);
@@ -827,7 +857,7 @@ function radar(full){
    }
    ctx.globalAlpha=1;
    if(b.place){ctx.strokeStyle="rgba(18,28,36,.5)";ctx.lineWidth=1;ctx.beginPath();ctx.arc(b.x,b.z,9.3,0,2*Math.PI);ctx.stroke()}
-   ctx.fillStyle="#ffffff";ctx.font=full?"bold 10px Arial":"bold 7px Arial";ctx.textAlign="center";ctx.shadowColor="rgba(0,0,0,.85)";ctx.shadowBlur=full?4:3;ctx.fillText(b.h,b.x,b.z+2.3);ctx.shadowBlur=0;
+   ctx.fillStyle="#ffffff";ctx.font=full?'bold 10px "Sparkl Sans",Arial,sans-serif':'bold 7px "Sparkl Sans",Arial,sans-serif';ctx.textAlign="center";ctx.shadowColor="rgba(0,0,0,.85)";ctx.shadowBlur=full?4:3;ctx.fillText(b.h,b.x,b.z+2.3);ctx.shadowBlur=0;
 
  }
  for(const d of world.districts3d.ducts)if(Math.abs(d.y-p.y)<6&&dist(p,d)<34){
@@ -866,7 +896,7 @@ function radar(full){
  if(full){
    const side=p.x>490?-1:1;
    ctx.fillStyle="#071a29";ctx.fillRect(side>0?23:-119,-15,96,30);
-   ctx.font="bold 16px sans-serif";ctx.textAlign="center";ctx.fillStyle="white";ctx.fillText("你在这里",side*71,6);
+   ctx.font="bold 16px \"Sparkl Sans\",sans-serif";ctx.textAlign="center";ctx.fillStyle="white";ctx.fillText("你在这里",side*71,6);
    ctx.strokeStyle="#82fffd";ctx.lineWidth=3;
    ctx.beginPath();ctx.arc(0,0,21+5*Math.sin(run.time*5),0,Math.PI*2);ctx.stroke();
  }
@@ -909,7 +939,7 @@ function hud(){
    const nav=padMode?padActionGlyph("map","inline")+"　城市地图":"M　城市地图";
    const gear=padMode?padActionGlyph("bag","inline")+"　背包":"B　背包";
    const handName=life.gear?.name||"徒手";
-   const handHint=padMode?padActionGlyph("melee","inline"):keyGlyph("Mouse");
+   const handHint=padMode?padActionGlyph("melee","inline"):keyGlyph(keyBindings.melee[0]);
    $("coinNum").textContent=life.money;
    $("loadoutCenter").innerHTML="<div class=\"cItem\"><div class=\"cSlotWrap\"><div class=\"cSlot\">"+icon("med")+"<b class=\"cNum\">"+life.packs+"</b></div></div><span class=\"cLabel\">药品</span><div class=\"cKey\">"+healHint+"</div></div><div class=\"cItem cBag\"><div class=\"cSlotWrap\"><div class=\"cSlot\">"+icon(life.gear?weaponGlyph(life.gear):"fist")+"</div></div><span class=\"cLabel\">"+handName+"</span><div class=\"cKey\">"+handHint+"</div></div><div class=\"cItem\"><div class=\"cSlotWrap\"><div class=\"cSlot\">"+icon("rope")+"<b class=\"cNum\">"+(life.long?"∞":life.ropes)+"</b></div></div><span class=\"cLabel\">钩索</span><div class=\"cKey\">"+ropeHint+"</div></div>";
    $("navHint").innerHTML=nav;
@@ -1085,14 +1115,14 @@ function altimeter(){
    }
    const tx=barL+barW+7;
    let fs=15;
-   ctx.font='800 '+fs+'px Consolas,ui-monospace,monospace';
+   ctx.font='800 '+fs+'px "Sparkl Mono","Sparkl Sans",monospace';
    let tw=ctx.measureText(val).width;
    const maxW=w-tx-3;
-   if(tw+8>maxW){fs=Math.max(9,fs*maxW/(tw+8));ctx.font='800 '+fs+'px Consolas,ui-monospace,monospace';tw=ctx.measureText(val).width}
+   if(tw+8>maxW){fs=Math.max(9,fs*maxW/(tw+8));ctx.font='800 '+fs+'px "Sparkl Mono","Sparkl Sans",monospace';tw=ctx.measureText(val).width}
    ctx.save();ctx.textAlign="left";ctx.textBaseline="middle";
    ctx.shadowColor="rgba(2,10,18,.62)";ctx.shadowBlur=7;
    ctx.fillStyle=color;ctx.fillText(val,tx,cy+.5);
-   ctx.font='700 '+Math.max(8,fs*.74).toFixed(1)+'px Consolas,ui-monospace,monospace';ctx.fillStyle=unit;
+   ctx.font='700 '+Math.max(8,fs*.74).toFixed(1)+'px "Sparkl Mono","Sparkl Sans",monospace';ctx.fillStyle=unit;
    ctx.fillText("m",tx+tw+2.4,cy+1.6);
    ctx.restore();
  };
@@ -1107,9 +1137,9 @@ function altimeter(){
  // current height pill
  const pill=(cy,val,opt)=>{
    const calc=()=>{
-     ctx.font='900 '+opt.fs+'px Consolas,ui-monospace,monospace';
+     ctx.font='900 '+opt.fs+'px "Sparkl Mono","Sparkl Sans",monospace';
      const tw=ctx.measureText(val).width;
-     ctx.font='700 '+opt.us+'px Consolas,ui-monospace,monospace';
+     ctx.font='700 '+opt.us+'px "Sparkl Mono","Sparkl Sans",monospace';
      const uw=ctx.measureText("m").width;
      const iw=opt.fs*.72,gapI=4.5,gapU=3.5;
      return {tw,uw,iw,gapI,gapU,pw:Math.ceil(8+iw+gapI+tw+gapU+uw+9)};
@@ -1128,9 +1158,9 @@ function altimeter(){
    drawIcon(opt.icon,px+8+m.iw/2,mid,m.iw,opt.ink);
    const base=mid+6.4;
    ctx.textAlign="left";ctx.textBaseline="alphabetic";
-   ctx.font='900 '+opt.fs+'px Consolas,ui-monospace,monospace';ctx.fillStyle=opt.color;
+   ctx.font='900 '+opt.fs+'px "Sparkl Mono","Sparkl Sans",monospace';ctx.fillStyle=opt.color;
    const tx=px+8+m.iw+m.gapI;ctx.fillText(val,tx,base);
-   ctx.font='700 '+opt.us+'px Consolas,ui-monospace,monospace';ctx.fillStyle=opt.unit;
+   ctx.font='700 '+opt.us+'px "Sparkl Mono","Sparkl Sans",monospace';ctx.fillStyle=opt.unit;
    ctx.fillText("m",tx+m.tw+m.gapU,base);
    ctx.restore();
  };
@@ -1159,7 +1189,7 @@ function profile(){
    const yy=Y(h);
    ctx.fillStyle=h===0?"rgba(226,242,255,.34)":"rgba(214,236,252,.11)";
    ctx.fillRect(L,yy,plotW,h===0?1.8:1.2);
-   ctx.save();ctx.font="700 19px Consolas";ctx.shadowColor="rgba(2,10,18,.7)";ctx.shadowBlur=7;
+   ctx.save();ctx.font='700 19px "Sparkl Mono","Sparkl Sans",monospace';ctx.shadowColor="rgba(2,10,18,.7)";ctx.shadowBlur=7;
    ctx.fillStyle=h===0?"rgba(238,248,255,.9)":"rgba(214,234,250,.62)";
    ctx.fillText(h+"m",L-18,yy);ctx.restore();
  }
@@ -1202,7 +1232,7 @@ function profile(){
    ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(mx,my,1.5,0,Math.PI*2);ctx.fill();ctx.restore();
  }
  ctx.restore();
- const pillFont='700 21px Consolas,"Microsoft YaHei",monospace';
+ const pillFont='700 21px "Sparkl Mono","Sparkl Sans",monospace';
  const pillW=text=>{ctx.save();ctx.font=pillFont;const w=Math.ceil(ctx.measureText(text).width)+30;ctx.restore();return w};
  const pill=(left,centerY,text,color,fill,stroke,lead)=>{
    ctx.save();
