@@ -45,17 +45,18 @@ class Expedition {
    return {kind,quality,name:["纤维护甲","复合护甲","钛片护甲","层压护甲"][quality],protect,value:Math.min(200,100+6*(protect-9)+this.roll(0,10))};
  }
  prize(k){
-   if(this.random()<.05)return null;
    const n=this.random();
    if(n<.3)return {kind:"cash",coins:this.random()<.84?this.roll(5,20):this.roll(21,50)};
    if(n<.6)return catalog("med");
    if(n<.75)return catalog("shield");
    return this.normal(n<.9?"weapon":"armor",k);
  }
- take(a){
-   if(!a)return "空箱";
+ take(a,replace=null){
    if(a.coins){this.money+=a.coins;return "+"+a.coins+" 金币"}
-   if(this.used>=this.limit||a.kind==="shield"&&this.shield)return false;
+   if(a.kind==="shield"&&this.shield)return false;
+   // Check all prerequisites before removing anything. A stale choice cannot
+   // discard an item if space was already freed or a transaction is invalid.
+   if(this.used>=this.limit&&(!replace||!this.discard(replace)))return false;
    switch(a.kind){
      case "med":this.packs++;break;
      case "shield":this.shield=true;break;
@@ -67,16 +68,29 @@ class Expedition {
    return a.name;
  }
  sellPrice(a){return a.kind==="med"?50:a.paid?Math.floor(a.paid*.8):a.value||0}
- sell(a){
-   if(a.kind==="med"){
-     if(this.packs<1)return false;
-     this.packs--;this.money+=this.sellPrice(a);return true;
+ discard(a){
+   const counter={med:"packs",rope:"ropes",kit:"kits",shield:"shield"}[a.kind];
+   if(counter){
+     if(!this[counter])return false;
+     if(counter==="shield")this.shield=false;else this[counter]--;
+     return true;
    }
    const list=this.weapons.includes(a)?this.weapons:this.equipment;
-   if(!list.includes(a)||!this.sellPrice(a))return false;
+   if(!list.includes(a))return false;
    list.splice(list.indexOf(a),1);
    for(const k of ["gear","boots","armor"])if(this[k]===a)this[k]=null;
-   this.money+=this.sellPrice(a);return true;
+   return true;
+ }
+ sell(a){
+   const price=this.sellPrice(a);
+   if(!price||!this.discard(a))return false;
+   this.money+=price;return true;
+ }
+ claim(chest,replace=null){
+   if(chest.taken)return false;
+   const result=this.take(chest.reward,replace);
+   if(result)chest.taken=true;
+   return result;
  }
  useRepair(a){
    const p=this.r.p;
@@ -105,24 +119,40 @@ class Expedition {
    s.stock=names.map(catalog);
    return true;
  }
- buy(s,a){
-   if(!s.stock.includes(a)||this.money<a.price||!this.take(a))return false;
+ buy(s,a,replace=null){
+   if(!s.stock.includes(a)||this.money<a.price||!this.take(a,replace))return false;
    this.money-=a.price;a.paid=a.price;s.bought.add(a.effect);s.stock.splice(s.stock.indexOf(a),1);return true;
  }
- spin(){
-   if(this.money<50||this.used>=this.limit)return false;
+ spin(shop=null){
+   if(this.money<50||shop?.pending||(!shop&&this.used>=this.limit))return false;
    this.money-=50;
    if(this.random()>=.90)return {label:"未连线",symbol:-1};
    if(this.random()<.80){
      // Cash is 72% of all spins. 4/108 preserves the original 1/27 jackpot.
-     // 0.72 * (33*50 + 50*41 + 100*8 + 200*5 + 500*4) / 108 = 50.
+     // 0.72 * (33*50 + 50*25 + 100*17 + 200*12 + 500*4) / 108 = 60.
      const ticket=this.roll(1,108);
-     const i=ticket<=50?0:ticket<=91?1:ticket<=99?2:ticket<=104?3:4;
+     const i=ticket<=50?0:ticket<=75?1:ticket<=92?2:ticket<=104?3:4;
      const coins=[33,50,100,200,500][i];this.money+=coins;
      return {symbol:i,label:"+"+coins+" 金币",coins};
    }
    const a=catalog(this.pick(this.shield?["med","kit"]:["shield","med","kit"]));
-   this.take(a);return {symbol:{shield:5,med:6,kit:7}[a.kind],label:a.name};
+   if(!this.take(a))shop.pending={reward:a};
+   return {symbol:{shield:5,med:6,kit:7}[a.kind],label:a.name};
+ }
+ // The same insulating mats drive the render, radar and foot contact.
+ // The main aisle is kept clear by the floor planner. Neighbouring mats
+ // are reachable with an ordinary running jump in either direction.
+ mats(room){
+   if(!room.mats){
+     const {b,f}=room,flip=(b.index+f)%2?1:-1;
+     const pads=[[-7.55,-3.8,1.76,3.1],[-7.55,0],[-4.05,.36*flip],[0,-.28*flip],[3.55,.38*flip],[6.24,0],[6.24,-3.8,1.55,1.9]];
+     if(b.atria.some(a=>a.car&&a.f===f))for(const x of [-5,0,5])pads.push([x,7.2,1.6,1.35]);
+     room.mats=pads.map(([x,z,w=1.49,d=1.43])=>({x:b.x+x,z:b.z+z,w,d}));
+   }
+   return room.mats;
+ }
+ insulated(room,p){
+   return this.mats(room).some(a=>Math.abs(p.x-a.x)<=a.w/2&&Math.abs(p.z-a.z)<=a.d/2);
  }
  floor(b,f){
    if(!b||f<0||f>=b.floors)return null;
@@ -204,8 +234,12 @@ class Expedition {
  operate(n){
    const {a,type}=n,r=this.r;
    if(type==="chest"){
-     a.open=true;const result=this.take(a.reward);a.taken=!!result;
-     r.say(result||a.reward.name+" · 背包满或护盾已激活");r.event("step");
+     if(a.taken)return;
+     a.open=true;const result=this.claim(a);
+     if(!result&&a.reward.kind==="shield"&&this.shield)r.say("护盾已激活 · 奖励留在箱中");
+     else if(!result){r.event("swap",a);return}
+     else r.say(result);
+     r.event("step");
    }else if(type==="node"){
      const core=this.room.core;
      a.off=true;core.off=core.points.every(q=>q.off);

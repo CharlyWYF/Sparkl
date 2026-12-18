@@ -25,10 +25,12 @@ const glyphs={
 function icon(kind){return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(glyphs[kind]||glyphs.weapon)+'"/></svg>'}
 let pageKind="arms",trader=null,spinning=false,padMode=false;
 const materials=new Set();
-function openBag(type="arms"){
+let incoming=null,chosenDrop=null;
+function openBag(type="arms",offer=null){
  if(state!=="play"||run.extraction)return;
  trader=type==="store"||type==="slots"?run.life.room?.shop:null;
  if(type==="slots"&&!trader)return;
+ incoming=offer;chosenDrop=null;
  state="bag";pageKind=type;clearMouse();run.keys={};run.pad={};run.jump=0;run.use=run.punch=false;
  document.exitPointerLock?.();$("map").hidden=true;
  materials.clear();inventory();$("bag").showModal();
@@ -37,6 +39,8 @@ function openBag(type="arms"){
 function closeBag(){
  if(state!=="bag"||spinning)return;
  $("bag").close();clearMouse();state="play";last=sample=performance.now();frames=0;acc=0;
+ if(incoming?.chest)run.say("已保留背包 · 奖励留在箱中");
+ incoming=chosenDrop=null;
  if(!padMode)lockMouse();
 }
 function inventory(message=""){
@@ -44,6 +48,9 @@ function inventory(message=""){
  const button=(text,fn,off=false)=>{
    const el=document.createElement("button");el.innerHTML=text;el.disabled=off;el.onclick=fn;return el;
  };
+ if(pageKind==="slots"&&shop?.pending){
+   incoming={prize:shop.pending,item:shop.pending.reward};pageKind="manage";chosenDrop=null;
+ }
  const arms=pageKind==="arms",casino=pageKind==="slots";
  $("closeBag").textContent="返回游戏　B";
  $("bagTitle").textContent=shop?(shop.large?"50F　高区补给站":"30F　中继补给站"):"行动背包";
@@ -51,13 +58,19 @@ function inventory(message=""){
  $("balance").innerHTML=icon("credit")+" "+l.money;
  $("bagHP").textContent=l.hp+" / 100 HP";
  $("packUse").innerHTML=icon("med")+" 急救包 × "+l.packs+"　+50";
- $("packUse").disabled=!l.packs||l.hp>=100;
+ $("packUse").disabled=!!incoming||!l.packs||l.hp>=100;
+ if(incoming){
+   $("bagTitle").textContent=(l.used>=l.limit?"背包已满":"领取奖励")+" · "+incoming.item.name;
+   $("closeBag").textContent=incoming.chest?"保留原物品　B":"返回游戏　B";
+ }
  $("shieldState").textContent=l.shield?"护盾就绪":"无护盾";
  $("ropeUse").textContent="牵引绳 × "+l.ropes+(l.long?"　180 m 就绪":"");
  tabs.replaceChildren();grid.replaceChildren();grid.hidden=casino;reels.hidden=!casino;
- const names=shop?{store:"采购",sell:"出售",slots:"摇奖"}:{arms:"武器",suit:"防具",tools:"道具"};
+ const names=incoming?.chest?{manage:"选择替换物品"}:shop?{store:"采购",sell:"出售",slots:shop.pending?"领取奖品":"摇奖",manage:"整理"}:{arms:"武器",suit:"防具",tools:"道具",manage:"整理"};
  for(const [id,text] of Object.entries(names)){
-   const btn=button(text,()=>{if(spinning)return;pageKind=id;inventory();$("tabs").querySelector(".chosen").focus()});
+   const btn=button(text,()=>{if(spinning)return;
+     if(!incoming?.chest)incoming=null;
+     chosenDrop=null;pageKind=id;inventory();$("tabs").querySelector(".chosen").focus()});
    btn.classList.toggle("chosen",id===pageKind);tabs.append(btn);
  }
  const action=$("craft"),note=$("craftNote");
@@ -68,13 +81,51 @@ function inventory(message=""){
    const label=button(icon(!a?"fist":a.power?weaponGlyph(a):a.kind)+"<b>"+name+"</b><small>"+[stats,a?.desc].filter(Boolean).join(" · ")+"</small><em>"+caption+"</em>",fn);
    tile.append(label);grid.append(tile);return tile;
  }
+ if(pageKind==="manage"){
+   const swap=!!incoming,free=l.used<l.limit,needChoice=!swap||!free;
+   const options=[...l.weapons,...l.equipment];
+   for(const [kind,count,name] of [["med",l.packs,"急救包"],["shield",+l.shield,"能量护盾"],["rope",l.ropes,"牵引绳"],["kit",l.kits,"牵引组件"]])
+     if(count)options.push({kind,name,desc:"持有 "+count+" · 每次一件",stack:true});
+   if(needChoice)for(const item of options){
+     const picked=chosenDrop&&(chosenDrop===item||item.stack&&item.kind===chosenDrop.kind);
+     const worn=[l.gear,l.boots,l.armor].includes(item);
+     const tile=cell(item,()=>{
+       chosenDrop=picked?null:item;inventory();
+       if(chosenDrop)$("craft").focus();
+     },picked?"已选中":worn?"已装备":"选择");
+     tile.classList.toggle("marked",!!picked);
+   }
+   if(!grid.children.length)grid.hidden=true;
+   const a=incoming?.item;
+   const stats=a?.power?"威力 "+a.power+" · "+a.reach+" m":a?.protect?"减伤 "+a.protect+"%":a?.desc||"";
+   const price=incoming?.purchase?" · "+a.price+" 金币":"";
+   note.textContent=message||(chosenDrop?"将永久丢弃 1 件「"+chosenDrop.name+"」"+(swap?"，换取「"+a.name+"」"+price:"，不返还金币"):
+     swap?[stats+price,incoming.chest?"返回可将奖励留在箱中":incoming.prize?"暂存于本机，领取后可继续摇奖":"切回采购可取消交易"].filter(Boolean).join("　"):
+     options.length?"选择要丢弃的物品，再确认。丢弃不会获得金币。":"背包为空");
+   action.textContent=swap?(free?"领取奖励":incoming.purchase?"丢弃并购买":"确认替换"):"确认丢弃";
+   action.disabled=needChoice&&!chosenDrop;
+   action.onclick=()=>{
+     const old=chosenDrop;
+     if(needChoice&&!old)return;
+     const ok=!swap?l.discard(old):incoming.purchase?l.buy(shop,a,old):l.claim(incoming.chest||incoming.prize,old);
+     if(!ok){chosenDrop=null;inventory("物品未变更，请检查库存或余额");return}
+     materials.delete(old);
+     const fromBox=incoming?.chest;
+     if(incoming?.prize){shop.pending=null;pageKind="slots"}
+     if(incoming?.purchase)pageKind="store";
+     incoming=chosenDrop=null;
+     if(fromBox){run.say("已收纳 "+a.name);closeBag();return}
+     inventory(swap?"已收纳 "+a.name:"已丢弃 "+old.name);
+   };
+   return;
+ }
  if(casino){
    reels.className="";
    reels.innerHTML='<div class="machine">'+[0,1,2].map(()=>'<div class="window"><div>◆</div></div>').join("")+'</div><strong>三连线即中奖</strong>';
-   action.textContent="摇奖　50";action.disabled=l.money<50||l.used>=l.limit;
-   note.textContent=l.used>=l.limit?"请预留一格空间":"中奖 90% · 平均返还 50 金币 · 最高 500 · 无保底";
+   action.textContent="摇奖　50";action.disabled=l.money<50;
+   note.textContent=l.used>=l.limit?"背包已满 · 物品奖可暂存在本机":"中奖 90% · 平均返还 60 金币 · 最高 500 · 无保底";
    action.onclick=()=>{
-     const result=l.spin();if(!result)return;spinning=true;action.disabled=true;
+     const result=l.spin(shop);if(!result)return;spinning=true;action.disabled=true;
      $("closeBag").disabled=true;reels.className="";reels.lastChild.textContent="滚动中";
      $("balance").innerHTML=icon("credit")+" "+(l.money-(result.coins||0));
      const icons=["◆","♣","★","♛","7","⬡","✚","◎"];
@@ -86,9 +137,13 @@ function inventory(message=""){
         {duration:1050+440*j,easing:"cubic-bezier(.13,.56,.28,1)",fill:"forwards"});
      });
      setTimeout(()=>{
-       spinning=false;action.disabled=l.money<50||l.used>=l.limit;$("closeBag").disabled=false;
+       spinning=false;action.disabled=l.money<50;$("closeBag").disabled=false;
        $("balance").innerHTML=icon("credit")+" "+l.money;
        reels.lastChild.textContent=result.label;reels.className=result.coins===500?"jackpot":result.symbol>=0?"paid":"";
+       if(shop.pending){
+         note.textContent="奖品已暂存，可替换物品或稍后回来领取";
+         action.textContent="领取奖品";action.disabled=false;action.onclick=()=>inventory();
+       }
        sound.event(result.symbol>=0?"gate":"miss");if(!action.disabled)action.focus();
      },2010);
    };return;
@@ -106,7 +161,13 @@ function inventory(message=""){
    note.textContent=message||(materials.has(l.gear)?"已勾选手持武器，合成将消耗它":"勾选三件武器合成一条 120 m 绳索");
    action.onclick=()=>{if(l.craft([...materials])){materials.clear();inventory("新绳索已收纳 · G / RT 发射")}};
  }else if(pageKind==="store"){
-   for(const a of shop.stock)cell(a,()=>inventory(l.buy(shop,a)?"购入 "+a.name:l.money<a.price?"余额不足":"背包已满"),"购入　"+a.price);
+   for(const a of shop.stock)cell(a,()=>{
+     if(l.money<a.price)return inventory("余额不足");
+     if(l.used>=l.limit){
+       incoming={purchase:true,item:a};pageKind="manage";chosenDrop=null;inventory();return;
+     }
+     inventory(l.buy(shop,a)?"购入 "+a.name:"未能购买");
+   },"购入　"+a.price);
    action.textContent="换一批　"+l.fee(shop);action.disabled=l.money<l.fee(shop);
    action.onclick=()=>{if(l.restock(shop))inventory("已刷新货架")};
    note.textContent=message||"每家商店限购一份修复工具";
@@ -178,7 +239,7 @@ function padMenus(pad){
    const target=el||(modal===$("menu")?$("go"):list[0]);
    if(target===$("go")||target===$("restart"))start(target===$("restart"),true);
    else if(target?.tagName!=="SELECT")target?.click();
-   if(bag.open&&i>=0)controls()[Math.min(i,controls().length-1)]?.focus();
+   if(bag.open&&i>=0&&document.activeElement!==$("craft"))controls()[Math.min(i,controls().length-1)]?.focus();
  }else if(move){
    if(Math.abs(axis)===2&&el&&(el.matches("select,input[type=number],input[type=range]"))){
      if(el.tagName==="SELECT")el.selectedIndex=clamp(el.selectedIndex+Math.sign(axis),0,el.length-1);

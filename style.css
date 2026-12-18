@@ -178,7 +178,7 @@ button:focus,select:focus,input:focus,#bag :focus{outline:3px solid #89f7e8;outl
 #weapons small{font-size:11px;margin:0}
 #weapons em{font:700 12px var(--mono);color:#82eadb;margin-top:auto}
 #weapons input{position:absolute;right:7px;top:7px}
-#weapons .tile:has(input:checked){border-color:#ff7338;background:#ff662322}
+#weapons .tile.marked,#weapons .tile:has(input:checked){border-color:#ff7338;background:#ff662322}
 #craftNote{max-width:68%}
 .machine{display:flex;gap:6px;justify-content:center;padding:18px 5px}
 .window{height:80px;overflow:hidden;background:linear-gradient(#b8c1c6,#fff 45%,#e6dbc2);width:116px;border-radius:6px;color:#c94625}

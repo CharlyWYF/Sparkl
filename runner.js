@@ -725,6 +725,9 @@ class PadInput {
 
 // Per-run state. Loot belongs to a storey, security to its tenant.
 class Survival extends Expedition {
+ get climbing(){
+   return (!this.r.mode&&!this.r.p.ground&&!!this.r.p.track)||["hang","pull","vault","ladder"].includes(this.r.mode?.type);
+ }
  get runScale(){return this.boots?.effect==="speed"?1.18:1}
  constructor(r){
    super();this.r=r;this.items=new Map();this.alarm=null;this.debris=[];
@@ -745,7 +748,10 @@ class Survival extends Expedition {
  }
  hit(d){
    const r=this.r,g=this.gear;
-   this.attack=.32;r.p.hit=.28;r.punch=false;this.wound(d,g?.power||1);
+   const strike=!g&&(r.p.slide>0||!r.p.ground&&r.p.vy<0||this.dodgeUntil>r.time);
+   this.attack=.32;r.p.hit=.28;r.punch=false;
+   if(strike){d.charge=null;d.frozen=r.time+.6;this.dodgeUntil=0}
+   this.wound(d,g?.power||(strike?3:1));
    if(d.hp)r.say("命中守卫 · "+d.hp);
    if(g?.effect==="drain")this.hp=Math.min(100,this.hp+6);
    if(g?.effect==="frost")d.frozen=r.time+3;
@@ -755,7 +761,32 @@ class Survival extends Expedition {
    }
    r.event("glassHit");
  }
+ // Lock the shot in world space. The telegraph never follows the player
+ // during wind-up, and cover is checked both at aim and on discharge.
+ aimShot(d){
+   const r=this.r,p=r.p,y=p.y+(p.eye<1?.62:1.22);
+   if(!this.visible(d,p,y))return false;
+   d.charge={x:p.x,y,z:p.z,at:r.time+Math.max(.64,.94-d.f*.004)};
+   d.shot=d.charge.at+1.68;return true;
+ }
+ fireShot(d){
+   const r=this.r,p=r.p,t=r.time,q=d.charge;
+   if(!q)return false;
+   if(d.frozen>t){d.charge=null;return false}
+   if(t<q.at)return true;
+   d.charge=null;
+   if(!this.visible(d,q,q.y))return false;
+   d.beam={...q,until:t+.13};
+   const dx=q.x-d.x,dz=q.z-d.z;
+   const a=clamp(((p.x-d.x)*dx+(p.z-d.z)*dz)/(dx*dx+dz*dz||1),0,1);
+   const height=mix(d.y,q.y,a)-p.y;
+   const gap=Math.hypot(p.x-d.x-dx*a,p.z-d.z-dz*a);
+   if(gap<.4&&height>.04&&height<(p.eye<1.06?.94:1.78))this.laser(d);
+   else if(gap<4){this.dodgeUntil=t+1.15;if(!this.gear)r.say("闪避成功 · 徒手反击 ×3")}
+   return false;
+ }
  laser(d){
+   if(this.climbing)return;
    if(this.shield){this.shield=false;this.r.say("护盾已吸收激光");this.r.event("vault")}
    else{
      this.damage(Math.round((14+(this.alarm?.tier||0))*(1-(this.armor?.protect||0)/100)),"守卫脉冲");
@@ -882,7 +913,8 @@ class Survival extends Expedition {
        room.trial=false;this.trial={core:room.core,y:room.y+8,until:t+40};
        r.say("限时突围 · 40 秒内上升 8 米");r.event("alarm");
      }
-     if(room.live&&!room.core.off&&this.boots?.effect!=="insulated"&&p.ground&&p.y-room.y<.38&&t>=this.nextShock){
+     if(room.live&&!room.core.off&&!this.climbing&&this.boots?.effect!=="insulated"&&p.ground&&
+        p.y-room.y<.38&&t>=this.nextShock&&!this.insulated(room,p)&&r.mode?.type!=="lift"){
        this.nextShock=t+1.05;this.damage(4+room.tier,"地面漏电");if(r.end)return;
      }
      if(room.secure&&!room.core.off&&t>this.cooldown&&!this.alarm&&!room.cleared){
@@ -915,23 +947,20 @@ class Survival extends Expedition {
    if(drone){
      if(!drone.hp||drone.b!==b&&dist(drone.b,p)>36)this.hunter=null;
      else if(drone.frozen>t){
+       drone.charge=null;
        if(r.punch&&!this.attack&&Math.hypot(dist(p,drone),drone.y-p.y-1.4)<(this.gear?.reach||1.95))this.hit(drone);
      }else{
        // Track around the facade rather than teleporting between opposite windows.
        const aim=Math.atan2(p.z-drone.b.z,p.x-drone.b.x);
        const delta=aim-drone.angle;
-       drone.angle+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-dt*1.4,dt*1.4);
+       if(!drone.charge)drone.angle+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-dt*1.4,dt*1.4);
        const dx=Math.cos(drone.angle),dz=Math.sin(drone.angle);
        const offset=11.78/Math.max(Math.abs(dx),Math.abs(dz));
        drone.x=drone.b.x+offset*dx;drone.z=drone.b.z+offset*dz;
-       drone.y+=clamp(p.y+1.36-drone.y,-dt*9,dt*9);drone.f=f;
+       if(!drone.charge)drone.y+=clamp(p.y+1.36-drone.y,-dt*9,dt*9);drone.f=f;
        const gap=Math.hypot(dist(drone,p),drone.y-p.y-1.36);
-       if(gap<12&&Math.abs(drone.y-p.y-1.36)<1.2&&t>drone.shot){
-         drone.shot=t+.22;
-         if(this.visible(drone,p,drone.y)){
-           drone.shot=t+2.25;drone.beam={x:p.x,y:p.y+1,z:p.z,until:t+.17};this.laser(drone);if(r.end)return;
-         }
-       }
+       this.fireShot(drone);if(r.end)return;
+       if(gap<12&&Math.abs(drone.y-p.y-1.36)<1.2&&t>drone.shot&&!this.aimShot(drone))drone.shot=t+.22;
        if(r.punch&&!this.attack&&gap<(this.gear?.reach||1.95)&&this.visible(drone,p,drone.y))this.hit(drone);
      }
    }
@@ -943,8 +972,9 @@ class Survival extends Expedition {
    }
    for(const d of alarm.units){
      if(!d.hp)continue;
-     if(d.frozen>t){
-       if(r.punch&&!this.attack&&Math.abs(p.y+1.4-d.y)<1.7&&dist(d,p)<(this.gear?.reach||1.95))this.hit(d);
+     const charging=this.fireShot(d);if(r.end)return;
+     if(d.frozen>t||charging){
+       if(r.punch&&!this.attack&&Math.abs(p.y+1.4-d.y)<1.7&&dist(d,p)<(this.gear?.reach||1.95)&&this.visible(p,d,d.y))this.hit(d);
        continue;
      }
      if(alarm.b!==b||!inside||!room)continue;
@@ -954,8 +984,8 @@ class Survival extends Expedition {
      if(range>1.52)d.x+=clamp(p.x-d.x,-dt*3.8,dt*3.8);
      d.z=b.z+.35+.78*Math.sin(t*2+d.phase);d.y=f*4+1.56+.18*Math.cos(3*t+d.phase);
      if(range<8&&Math.abs(p.z-b.z)<1.65&&t>=d.shot&&t>=(alarm.nextShot||0)){
-       alarm.nextShot=t+Math.max(.48,.78-alarm.tier*.06);
-       d.shot=t+2.35;d.beam={x:p.x,y:p.y+1,z:p.z,until:t+.17};this.laser(d);if(r.end)return;
+       if(this.aimShot(d))alarm.nextShot=t+Math.max(.98,1.4-alarm.tier*.1);
+       else d.shot=t+.2;
      }
      if(r.punch&&!this.attack&&range<(this.gear?.reach||1.95)&&this.visible(p,d,d.y)){
        this.hit(d);

@@ -117,6 +117,7 @@ for(const id of ["sens","padSens"]){
 }
 function gameEvent(type,g){
  if(type==="trade"){openBag(g);return}
+ if(type==="swap"){openBag("manage",{chest:g,item:g.reward});return}
  sound.event(type);
  if(type==="fracture"||type==="repair"){
    for(const ref of g.pieces||[]){
@@ -403,6 +404,13 @@ function radar(full){
      ctx.beginPath();ctx.fillStyle="#ffe242";ctx.arc(x+Math.sign(l.drop.target.x-x)*4,z+Math.sign(l.drop.target.z-z)*4,2.1,0,Math.PI*2);ctx.fill();
    }
  }
+ const floor=run.life.room;
+ if(!full&&floor?.live&&!floor.core.off){
+   ctx.fillStyle="#92ffc7";ctx.strokeStyle="#052a26";ctx.lineWidth=.52;
+   for(const q of run.life.mats(floor)){
+     ctx.fillRect(q.x-1,q.z-1,2,2);ctx.strokeRect(q.x-1,q.z-1,2,2);
+   }
+ }
  ctx.translate(p.x,p.z);
  if(run.rescue){ctx.fillStyle="#ff743a";ctx.beginPath();ctx.arc(run.rescue.x-p.x,run.rescue.z-p.z,4.5,0,Math.PI*2);ctx.fill()}
  const scale=full?1/.69:1/2.15;ctx.scale(scale,scale);
@@ -448,14 +456,20 @@ function hud(){
  if(room?.core.first>=10){
    const core=room.core,points=core.points.filter(q=>!q.off);
    brief=core.off?"安保已停用":("电源 "+(3-points.length)+"/3 · "+points.map(q=>(q.f+1)+"F").join(" "));
-   if(room.live&&!core.off)brief=life.boots?.effect==="insulated"?"绝缘保护 · "+brief:"地面带电 · "+brief;
+   if(room.live&&!core.off){
+      const safe=life.boots?.effect==="insulated"?"绝缘保护":life.insulated(room,p)?"安全落脚点":"漏电 · 跳向绿底白十字";
+      brief=safe+" · "+brief;
+    }
    if(room.shop)brief="补给站 · 青色商店 / 金色摇奖";
  }
  if(life.hunter)brief="外墙追踪 · "+brief;
  if(life.trial)brief="限时突围　"+Math.ceil(life.trial.until-run.time)+" s　升至 "+life.trial.y+" m　"+brief;
+ if(life.climbing)brief="攀爬保护　"+brief;
  $("brief").textContent=brief;
  $("hud").style.boxShadow=life.hurt?"inset 0 0 90px #ff311888":"none";
  if(!run.wet&&life.alarm)$("warn").textContent="警报　"+life.alarm.units.filter(d=>d.hp).length+" 架　"+[...new Set(life.alarm.units.filter(d=>d.hp).map(d=>(d.f+1)+"F"))].join(" / ")+"　"+(life.alarm.locked?"隔离封锁":Math.ceil(life.alarm.until-run.time)+"s");
+ const shot=life.hunter?.charge||life.alarm?.units.find(d=>d.hp&&d.charge)?.charge;
+ if(shot&&!life.climbing&&!run.wet)$("warn").textContent="激光锁定　"+Math.max(0,shot.at-run.time).toFixed(1)+" s　移开或跳跃";
  const tip=run.flying?"空格 ↑　 C ↓　 Shift 加速　 滚轮调速　 V 步行":run.mode?(run.mode.type==="hang"?(run.mode.covered?"上方受阻　 A / D 横移　 S 松手":"A / D 横移　 W 撑起　 S 松手"):run.mode.type==="swing"?"W / S 蓄势　 空格 腾跃　 E 松手":run.mode.type==="ladder"?(run.mode.a.kind==="shaft"?"E　就近楼层出井　 S 下行":"S 下行　 空格 脱离"):""):run.near?(run.near.type==="door"?"E　"+(run.near.a.open?"关门":"开门")+" · "+run.near.a.name:run.near.a.kind==="shaft"?"E　攀爬电梯井":run.near.a.kind==="crane"?"E　攀登塔吊":hints[run.near.type]):run.glass?"左键 / F　破窗":world.districts3d.ducts.some(d=>Math.abs(p.z-d.z)<1.4&&Math.abs(p.x-d.x)<d.len/2+2.4&&Math.abs(p.y-slopeY(d,p.x,p.z))<.6)?"按住 C　钻入通风管":run.time<15&&p.y<.3?"Shift 疾跑　 F 破窗　 E 互动　 M 地图":"";
  const museum=world.districts3d.museum;
  const inHall=!run.flying&&!run.mode&&Math.abs(p.x+104)<18&&Math.abs(p.z)<52&&p.y>=7.98&&p.y<10.5;
@@ -475,7 +489,7 @@ function hud(){
      (id?"E　切换 "+id+" 号　":"")+(c.phase||c.route===9?(c.phase?"复核电路 ":"依次启动 ")+c.order.map(i=>i+1).join(" → ")+"　"+c.code+"/"+c.order.length:
      c.route===10?"联动相邻灯 · 点亮两端　"+lights:"9 秒内点亮三盏灯　"+lights+(c.code?"　"+Math.ceil(c.until-run.time)+"s":""));
  }
- const help=run.near?.custom?hints[run.near.type]:run.mode?.type==="lift"?"空格　脱离升降台":puzzle||tip;
+ const help=run.near?.type==="chest"&&run.near.a.open?"E　领取 "+run.near.a.reward.name:run.near?.custom?hints[run.near.type]:run.mode?.type==="lift"?"空格　脱离升降台":puzzle||tip;
  $("prompt").textContent=padMode?(help||"").replace(/空格/g,"A").replace(/Shift/g,"L3").replace(/滚轮/g,"方向键").replace(/\bE\b/g,"X").replace(/\bC\b/g,"B").replace(/\bF\b/g,"Y"):help||"";
  const peaks=world.ranking.slice(0,3);
  const target=run.rescue||run.gates[run.gate]||peaks.reduce((a,b)=>dist(a,p)<dist(b,p)?a:b);

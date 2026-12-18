@@ -48,6 +48,17 @@ for(const a of core.points){
 for(let f=15;f<=19;f++)assert(l.floor(tower,f).core.off);
 while(l.used<24)assert(l.take(catalog("med")));assert(!l.take(catalog("med")));
 let cash=0,won=0,jackpots=0,coins=0,equip=0;
+// Exhaust all cash tickets independently of the Monte Carlo sample.
+const payouts=[];
+for(let i=0;i<108;i++){
+ const game=new (r.life.constructor)(r);
+ let calls=0;
+ game.random=()=>calls++<2?0:(i+.5)/108;
+ const result=game.spin();payouts.push(result.coins);
+ assert.equal(game.money,390-50+result.coins);
+}
+assert.equal(payouts.filter(c=>c===500).length,4);
+assert.equal(payouts.reduce((a,b)=>a+b)*72,60*108*100);
 const N=1000000;
 for(let i=0;i<N;i++){
  l.money=50;l.shield=false;l.packs=l.kits=0;
@@ -58,7 +69,7 @@ for(let i=0;i<N;i++){
  if(result.symbol>4)equip++;
 }
 console.log({won,cash,jackpots,equip,coinReturn:coins/N});
-assert(Math.abs(coins/N-50)<.4);
+assert(Math.abs(coins/N-60)<.4);
 assert(Math.abs(won/N-.9)<.005&&Math.abs(cash/won-.8)<.01&&Math.abs(jackpots/cash-1/27)<.003);
 const funds=[];
 for(let i=0;i<2000;i++){

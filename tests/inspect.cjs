@@ -17,9 +17,21 @@ for(const block of w.buildings)for(let f=0;f<block.floors;f++){
  tiers[room.tier][0]++;
  if(room.secure)tiers[room.tier][1]++;
  if(room.live)live++;
- for(const a of room.loot)assert(!a.reward?.paid&&(!a.reward?.effect||["med","shield"].includes(a.reward.effect)));
+ for(const {reward} of room.loot){
+   assert(reward&&["cash","med","shield","weapon","armor"].includes(reward.kind));
+   assert(!reward.paid&&(!reward.effect||["med","shield"].includes(reward.effect)));
+   if(reward.kind==="cash")assert(reward.coins>=5&&reward.coins<=50);
+ }
 }
 console.log({rooms,boxes,stores,live,tiers});
+l.random=()=>0;
+assert.equal(l.prize(0).coins,5);
+const chest={type:"chest",a:{reward:catalog("med")}};
+l.packs=l.limit;
+l.operate(chest);assert(!chest.a.taken);
+l.packs=0;
+l.operate(chest);l.operate(chest);
+assert(chest.a.taken&&l.packs===1);
 assert(rooms>520&&rooms<730);assert(stores===w.buildings.reduce((n,b)=>n+(b.floors>=30)+(b.floors>=50),0));
 function setup(extra){
  r.reset(b);r.life.random=()=>1;
@@ -29,7 +41,9 @@ function setup(extra){
  return r.life;
 }
 let e=setup({live:true,lock:true});
-assert(e.hp<100&&e.alarm.locked);const hp=e.hp;e.take(catalog("insulated"));r.time+=2;e.tick(.01);assert.equal(e.hp,hp);
+assert.equal(e.hp,100);assert(e.alarm.locked);
+r.p.z=b.z-1.82;e.tick(.01);assert(e.hp<100);
+const hp=e.hp;e.take(catalog("insulated"));r.time+=2;e.tick(.01);assert.equal(e.hp,hp);
 for(const d of e.alarm.units){assert(Number.isFinite(d.x));e.wound(d,10)}
 e.tick(.01);assert(!e.alarm&&e.room.cleared);
 e=setup({trial:true});assert(e.trial&&e.hunter);r.time+=41;e.tick(.01);assert.equal(r.end,"dead");
@@ -41,4 +55,18 @@ assert(e.buy(s,tool));const shaft=w.ladders.find(a=>a.kind==="shaft"&&a.backups.
 Object.assign(r.p,{x:shaft.x,y:shaft.base,z:shaft.z});e.random=()=>0;
 e.collapse(shaft,shaft.x,shaft.base,shaft.z);assert(shaft.broken);
 assert(e.useRepair(tool)&&!shaft.broken&&!e.equipment.includes(tool));assert(!e.useRepair(tool));
-console.log("Store floors, chest contents, isolation, insulation, exterior pursuit, timed trial and repair passed");
+// A single confirmation must not consume a second item or a second reward.
+r.reset(b);e=r.life;
+const blade=catalog("frost"),armor=catalog("plate"),prize={reward:catalog("speed")};
+e.take(blade);e.take(armor);e.packs=22;
+assert(!e.claim(prize)&&!prize.taken&&e.gear===blade);
+assert(e.claim(prize,blade)&&e.used===24&&!e.gear&&e.boots===prize.reward);
+assert(!e.claim(prize,armor)&&e.armor===armor);
+const store=e.shop(b,49),cost=e.money,goods=store.stock.find(a=>a.effect==="insulated");
+assert(!e.buy(store,goods)&&e.money===cost);
+assert(e.buy(store,goods,armor)&&!e.armor&&e.money===cost-260&&e.used===24);
+const rolls=[.4,.92,.50];e.random=()=>rolls.shift();
+assert(e.spin(store)&&store.pending);assert(!e.spin(store));
+assert(e.claim(store.pending,e.boots)&&!e.boots&&e.packs===23);
+assert(e.discard(catalog("med"))&&e.packs===22);
+console.log("Store floors, chest contents, swaps, isolation, insulation, exterior pursuit, timed trial and repair passed");

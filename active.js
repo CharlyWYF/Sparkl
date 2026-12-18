@@ -100,6 +100,15 @@ function activeProps(scene,w,light){
          }
          for(const off of [-7.48,6.42])for(let j=0;j<=6;j++)block(b.x+off,y+.07,b.z-1.9-j*.5,1.5,.04,.06,cyan);
        }
+       if(room.live&&!room.core.off)for(const a of life.mats(room)){
+         // White rim and paired markers distinguish safe footing by shape as well as tint.
+         block(a.x,y+.103,a.z,a.w,.032,a.d,ivory);
+         block(a.x,y+.13,a.z,a.w-.15,.026,a.d-.15,0x12694e);
+         for(const s of [-1,1]){
+           block(a.x+s*(a.w/2-.16),y+.15,a.z,.078,.024,a.d-.32,0x8bffbb);
+           block(a.x,y+.152,a.z,s>0?.46:.11,.022,s>0?.11:.46,ivory);
+         }
+       }
        if(room.secure&&!room.core.off&&!room.cleared){
          const y=room.y,s=life.sweep(room);
          block(b.x,y+3.51,b.z,.44,.4,.42,iron);
@@ -147,6 +156,11 @@ function activeProps(scene,w,light){
          block(x+k*.42,y+.09,z+s*.31,.36,.12,.26,iron);
          block(x+k*.49,y+.18,z+s*.32,.54,.032,.08,ivory,new THREE.Quaternion().setFromAxisAngle(V(0,1,0),s*t*38));
        }
+     }
+     if(d.charge){
+       const q=d.charge;
+       line(V(x,y,z),V(q.x,q.y,q.z),.026,0xff672c);
+       block(x,y+.29,z,.42,.1,.42,Math.floor(t*14)%2?red:ivory);
      }
      const v=d.beam;if(v&&t<v.until)line(V(x,y,z),V(v.x,v.y,v.z),.06,v.arc?cyan:red);
    }
