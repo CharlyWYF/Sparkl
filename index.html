@@ -13,14 +13,15 @@
   <header>
     <div class="brand"><svg viewBox="0 0 60 40"><path fill="#ff501e" d="M0 36 23 4h11L11 36zm17 0L40 4h11L28 36zm17 0 13-18 11 18z"/></svg>HIGHWATER</div>
     <div class="buttons">
-      <button id="audio" aria-label="开关声音"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-9v14m5-17v20m5-16v12m4-9v6"/></svg><span>音效开启</span></button>
-      <button id="settings" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg></button>
+      <button id="history">更新历史</button><button id="audio" aria-label="开关声音"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-9v14m5-17v20m5-16v12m4-9v6"/></svg><span>音效开启</span></button>
+      <button id="settings" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg>游戏设置</button>
     </div>
   </header>
   <main>
+    <button id="bulletin"><b>v2.0.0</b> 高空撤离　·　补给站与五层安保　↗</button>
     <div class="kicker" id="kicker">第一人称城市跑酷</div>
     <h1 id="title">逆潮</h1>
-    <p id="story">在海潮吞没城市之前，<br>沿任意路线登上 <span id="escapeHeight">228</span> 米。</p>
+    <p id="story">在海潮吞没城市之前，<br>登上 <span id="escapeHeight">228</span> 米，跳上东侧救援机。</p>
     <div id="stats"></div>
     <div id="modes"><button data-mode="escape" class="chosen">潮汐逃生</button><button data-mode="relay">天台接力</button><button data-mode="free">自由探索</button><button data-mode="flight">飞行巡游</button></div>
     <div class="row">
@@ -43,7 +44,7 @@
   <div id="destination"><b>◇</b><span></span></div>
   <div id="reticle"></div><div id="aim"></div>
   <div id="prompt"></div><div id="warn"></div>
-  <div id="vitals"><div id="gear"><b id="hpValue"></b><span id="shieldHUD"></span><span>B　背包</span></div><div id="health"><i></i></div><div id="loadout"></div></div><div id="alt"></div>
+  <div id="vitals"><div id="gear"><b id="hpValue"></b><span id="shieldHUD"></span><span>B　背包</span></div><div id="armorLine"></div><div id="health"><i></i></div></div><div id="loadout"></div><div id="brief"></div><div id="alt"></div>
   <div id="action"></div>
   <div id="nav"><canvas id="radar" width="320" height="320"></canvas><div>↑ 北　M　城市地图</div></div>
   <div id="map" hidden><canvas width="900" height="490"></canvas><div>青色箭头　你的位置　·　橙线　滑索　　白点　断桥　　黄线　跃降　　青线　跳板　　绿线　坡道</div></div>
@@ -54,15 +55,23 @@
   <button id="closeBag">返回游戏　B</button></div>
   <div class="supplies"><strong id="bagHP"></strong><button id="packUse"></button>
     <span id="shieldState"></span><span id="ropeUse"></span></div>
-  <div class="bagTop"><strong id="bagCount"></strong><small>合成材料</small></div>
+  <div class="bagTop"><strong id="bagCount"></strong><strong id="balance"></strong></div>
+  <div id="tabs"></div><div id="reels" hidden></div>
   <div id="weapons"></div>
   <div class="bagTop"><span id="craftNote" role="status"></span><button id="craft">合成绳索</button></div>
 </dialog>
 <dialog id="info"><button id="close" aria-label="关闭">×</button>
+<section id="historyPanel" hidden><h2>更新历史</h2>
+<h3>2.0.0　高空撤离</h3>
+<p>抵达 228 米后，在最高三塔的东侧寻找橙色跳台。跳上直升机舱门平台，随救援机离开城市。</p>
+<p>每局有 390 启动金与 24 格背包。按 E 或手柄 X 打开橙色补给箱。30F 有小型补给站，50F 提供特殊装备。商店可出售武器、防具和急救包。急救包每包回收 50 金币。金色终端可摇奖。背包、设置与交易期间暂停计时。</p>
+<p>11F 起，破坏同一组五层的 3 个红色供电源可关闭该组安保。留意高区的漏电地板、隔离封锁和外墙无人机。限时突围要求 40 秒内上升 8 米。蓝色升降台可从各停靠层呼回。</p>
+<h3>1.x　港湾与装备</h3><p>开放滨海路与六处公园。加入绳索合成、近战、护盾和楼梯断裂。</p>
+<h3>1.0　逆潮</h3><p>海岸城开放探索，收录潮汐逃生、天台接力、自由探索与飞行巡游。</p></section>
 <section id="controls"><h2>操作指南</h2>
-<p>水位从 −8 米开始上涨。默认 10 分钟，约 46 秒后漫过街道。连续触水 10 秒或倒计时结束即失败。橙色菱形指向附近的高楼。达到全城第三高楼的高度即可获救，不限位置。</p>
-<p>手柄 · 左摇杆从慢走到疾跑，右摇杆转向。A 跳跃，B 蹲下或滑铲，X 交互，Y 破窗，LB 飞行，十字键上打开背包，方向键选择，A 确认，B 返回，RT 发射绳索，按住 View 查看地图，Start 暂停或继续。</p>
-<p>自动拾取物资。H / RB 用急救包，F / Y 近战。红色扫描圈可蹲避，地面红线可跳过。15 米内落地无伤，至 50 米按落差线性扣血，按住 C 可缓冲。超过 50 米只有沙坑能救你。本局断梯不会恢复，请找另一条路。</p><div class="keys">
+<p>水位从 −8 米开始上涨。默认 10 分钟，约 46 秒后漫过街道。连续触水 10 秒或倒计时结束即失败。橙色菱形指向附近的高楼。到达目标高度后，前往三座最高楼之一的东侧，助跑跳上救援机。</p>
+<p>手柄 · 左摇杆从慢走到疾跑，右摇杆转向。A 跳跃，B 蹲下或滑铲，X 交互，Y 破窗，LB 飞行，十字键上打开背包，方向键选择，A 确认，B 返回，RT 发射绳索，按住 View 查看地图，Start 暂停或继续。左摇杆或方向键浏览菜单，左右调节设置，左右肩键切换背包分类，右摇杆滚动长文，按下左摇杆加速，飞行时方向键左右调速。</p>
+<p>E / X 开箱、操作终端及切断供电。H / RB 用急救包，F / Y 近战。红色扫描圈可蹲避，地面红线可跳过。15 米内落地无伤，至 50 米按落差线性扣血，按住 C 可缓冲。超过 50 米只有沙坑能救你。断梯需用修复工具恢复，也可另找通道。</p><div class="keys">
 <div><kbd>B / I</kbd>背包、装备、合成</div><div><kbd>G / RT</kbd>发射或松开绳索，空格跃出</div><div><kbd>W A S D</kbd>移动　鼠标转向</div><div><kbd>Shift</kbd>按住疾跑</div>
 <div><kbd>空格</kbd>跳跃，靠近矮墙时翻越</div><div><kbd>C / Ctrl</kbd>下蹲、滑铲、落地翻滚</div>
 <div><kbd>F / 左键</kbd>破窗，也可疾跑撞碎</div><div><kbd>E</kbd>开关门、抓沿、攀爬、滑索</div>
@@ -85,7 +94,7 @@
 </dialog>
 <div id="loading"><div class="brand">HIGHWATER</div><p>正在构建海岸城…</p></div>
 <script src="vendor/three.min.js"></script>
-<script src="blocks.js"></script><script src="identity.js"></script><script src="plans.js"></script><script src="city.js"></script><script src="runner.js"></script>
+<script src="blocks.js"></script><script src="identity.js"></script><script src="plans.js"></script><script src="city.js"></script><script src="expedition.js"></script><script src="runner.js"></script>
 <script src="atmosphere.js"></script><script src="light.js"></script><script src="skyline.js"></script><script src="details.js"></script><script src="crowns.js"></script><script src="exhibits.js"></script><script src="surfaces.js"></script><script src="streets.js"></script><script src="harbor.js"></script><script src="architecture.js"></script>
-<script src="sound.js"></script><script src="hands.js"></script><script src="motion.js"></script><script src="active.js"></script><script src="game.js"></script>
+<script src="sound.js"></script><script src="hands.js"></script><script src="motion.js"></script><script src="active.js"></script><script src="rescue.js"></script><script src="kit.js"></script><script src="game.js"></script>
 </body></html>

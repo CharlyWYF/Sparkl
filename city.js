@@ -24,9 +24,16 @@ function quay(x){
 }
 function ridge(x){return Math.min(-228,-233+coastBend(x)-13*Math.cos(x*.012))}
 function portWater(x,z){return z>quay(x)}
+// Low frequency terraces with locally correlated setbacks. The station and
+// the two sports/museum entrances keep their surveyed coordinates.
+function setbackAt(i){
+ if(Math.abs(i)<4||Math.abs(i)>15)return 0;
+ const noise=Math.sin(i*.78+.51)+.42*Math.sin(i*1.63);
+ return noise<-.57?0:Math.round(9+5*(noise+.57));
+}
 function site(i,j){
   const x=i*STEP+sector(i)*(i>2?55:50)+sector(j)*12;
-  const z=j*STEP+sector(j)*51-sector(i)*13;
+  const z=j*STEP+sector(j)*51-sector(i)*13-((j===-1||j===-2)?setbackAt(i):0);
   return {x:x+(i< -2?-5:0)+(j>3?7:j< -3?-7:0),
           z:z+(Math.abs(i)<=3?0:Math.round(coastBend(Math.trunc(i/2)*64+sector(i)*56)))};
 }
@@ -182,6 +189,7 @@ function city(){
   }
   routePlan(buildings,links,lines,solid);
   const districts3d=cityBlocks({at,buildings,solid,slope,links});
+  districts3d.byCell=at;
   const sites=planRoofs(ranking,solid,slope,districts3d);
   for(const b of buildings){
     const {x,z,h,floors,parts,accent}=b;
@@ -189,15 +197,31 @@ function city(){
       const o=solid(x+px,y,z+pz,w,t,d,type);
       o.col=col;o.inside=inside;o.structure=true;parts.push(o);return o;
     }
+    if(ranking.indexOf(b)<3){
+      b.portals.add("0/"+target/4);
+      part(12.5,target-.16,0,3,.32,4.2,0xff6933,"deck");
+      for(const side of [-1,1])part(12.48,target+.06,side*2,3,.12,.12,0xffedac,"rim");
+    }
     buildWings(b,districts3d,part,solid);
+    // Functional roof lips on close blocks. Recessed streets have no such shortcut.
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const next=at(b.i+dx,b.j+dz);
+      if(!next||b.links.some(l=>l.ramp&&(l.a===next||l.b===next))||Math.abs(next.x-x)+Math.abs(next.z-z)>32.01)continue;
+      part(dx*11.875,h-.19,dz*11.875,dx?1.75:16,.38,dz?1.75:16,0xd5dfe2,"rim");
+    }
     const white=0xe9eef1, graphite=0x364752;
     for(let f=0;f<=floors;f++){
       const y=f*4;
-      const hall=b.atria.find(a=>f>=a.f&&f<=a.f+2);
+      const hall=b.atria.find(a=>f>=a.f&&f<=a.f+(a.rise||2));
       if(f){
         // Leave only two service openings. The central lobby stays level.
         for(const [l,r,n,d] of [[-11,11,-11,-5.6],[-11,11,-2,hall&&f>hall.f?2.28:11],[-11,-6.4,-5.6,-2],[-.6,7.4,-5.6,-2],[10.6,11,-5.6,-2]])
-          part((l+r)/2,y-.14,(n+d)/2,r-l,.28,d-n,white,"slab");
+          part((l+r)/2,y-.14,(n+d)/2,r-l,.28,d-n,white,"storey");
+        if(hall?.rise&&f>hall.f){
+          // Walkable galleries flank the express lift on every intermediate storey.
+          for(const sign of [-1,1])part(sign*6.46,y-.14,6.62,9.08,.28,8.68,white,"slab");
+          part(0,y-.14,8.51,3.84,.28,4.9,white,"slab");
+        }
         if(hall&&f>hall.f){
           part(0,y-.14,10.98,22,.28,.04,white,"slab");
         }
@@ -208,6 +232,7 @@ function city(){
       if(b.stairs[f]){
         b.ramps.push(slope(x-4.4,y,z-4.7,4,2,1.8),slope(x-4.4,y+4,z-2.9,4,-2,1.8));
         b.ramps.at(-2).stair=true;
+        b.ramps.at(-1).returnFlight=true;
         // Separate the flights, leaving the turning landing clear.
         // A low rail follows each incline. Collision stops lateral falls.
         solid(x-4.4,y+2,z-3.8,4,4,.08,"rail");

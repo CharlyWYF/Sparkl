@@ -23,8 +23,9 @@ function streetPlan(w){
      if(i===2&&j>-2&&j<3){path(4,[left,z+j*32-16],[76,z+j*32-16]);continue}
      if(j===3&&i===-3)continue; // The last quay here is only a pedestrian walk.
      const south=j===3,central=Math.abs(i)<=2;
-     row(left,right,z+j*32-16,south&&!central?5.8:4.8);
-     if(j<3&&j>=-1&&(i+j)%3===0)crossings.push([left+4.8,z+j*32-16,4.7]);
+     const center=z+j*32-16-(j<0?setbackAt(i):j===0?setbackAt(i)/2:0);
+     row(left,right,center,south&&!central?5.8:4.8);
+     if(j<3&&j>=-1&&(i+j)%3===0)crossings.push([left+4.8,center,4.7]);
    }
  }
  // North station forecourt and routes around (not through) the four landmarks.
@@ -49,7 +50,10 @@ function streetPlan(w){
      const u=r-7;
      street(4.6,[u,high(u)],[u,z-167],[r,z-159],[r,z-131]);
      path(3.4,[l-3.5,z-163],[r+28.5,z-163]);
-     if(Math.abs(i)>2)street(5.6,[r,z-131],[r,z-119],[r+12,z-94],[r+12,z-80]);
+     if(Math.abs(i)>2){
+       const end=z-80-Math.max(setbackAt(i),setbackAt(i+1));
+       street(5.6,[r,z-131],[r,z-122],[r+12,end-8],[r+12,end]);
+     }
      else spine(r,-123);
    }
  }
@@ -58,7 +62,7 @@ function streetPlan(w){
    const end=w.at(s*15,0),x=602*s;
    const u=end.x+16*s,v=u-12;
    row(Math.min(x,v),Math.max(x,v),end.z-131,6);
-   row(Math.min(x,u),Math.max(x,u),end.z-80,6);
+   row(Math.min(x,u),Math.max(x,u),end.z-80-setbackAt(end.i),6);
    spine(x,high(x));
  }
  row(-147,-92,-134,5);row(68,123,-131,5);
@@ -111,7 +115,7 @@ function streetPlan(w){
  garden("帆影花园",422,158,24,19,[[418,126],[442,quay(442)-4]]);
  // Short paths run between the northern terraces, aligned with real underpasses.
  for(const {i,x,z} of upper)if(Math.abs(i)>2){
-   path(2.6,[x-12,z-131],[x-6,z-106],[x,z-80]);
+   path(2.6,[x-12,z-131],[x-6,z-106],[x,z-80-setbackAt(i)]);
  }
  // Keep plantings clear of terminals, tower entrances, runners and all paths.
  const segments=[];

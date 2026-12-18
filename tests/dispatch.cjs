@@ -1,0 +1,64 @@
+// Optional browser smoke test. Install playwright-core and set CHROME_PATH to a local Chromium executable.
+const {chromium}=require(require("fs").existsSync("tests/mouse-tools/package")? "./mouse-tools/package":"playwright-core");
+const {pathToFileURL}=require('url');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,ignoreDefaultArgs:['--use-angle=swiftshader-webgl'],args:['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist','--no-first-run']});
+ try{
+ const page=await browser.newPage({viewport:{width:1200,height:675}});
+ page.on("console",m=>console.log(m.type(),m.text().slice(0,1800)));
+ page.on("pageerror",e=>{errors++;console.log("ERROR",e.stack)});
+ let errors=0;page.on("console",m=>{if(m.type()==="error")errors++});
+ await page.goto(pathToFileURL((process.env.GAME_DIR||process.cwd())+"/index.html").href);
+ await page.waitForFunction(()=>document.getElementById("loading").hidden,null,{timeout:60000});
+ const snap=async name=>page.screenshot({path:"tests/"+name+".jpg",type:"jpeg",quality:91,timeout:60000});
+ console.log(await page.evaluate(()=>{const gl=renderer.getContext();return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL)}));
+ const assert=require("node:assert/strict");
+ await snap("dispatch");
+ await page.click("#history");await page.waitForSelector("#historyPanel");await page.click("#close");
+ // Exercise the same edge-triggered inputs as a standard browser gamepad.
+ await page.evaluate(()=>{
+   window.padTap=i=>{
+     const pad={axes:[0,0,0,0],buttons:Array.from({length:16},(_,n)=>({pressed:n===i}))};
+     padMenus(pad);pad.buttons[i].pressed=false;padMenus(pad);
+   };
+   $("settings").focus();padTap(0);$("weather").focus();padTap(15);
+ });
+ assert.equal(await page.evaluate(()=>$("weather").value),"rain");
+ await page.evaluate(()=>{padTap(14);padTap(1)});
+ await page.waitForSelector("#info",{state:"hidden"});
+ await page.click("#go");await page.waitForFunction(()=>state==="play");
+ await page.evaluate(()=>{
+   Object.assign(run.p,{x:-3,z:0,y:196,yaw:Math.PI,ground:true});
+   run.life.money=1600;run.life.packs=2;
+ });
+ await page.waitForFunction(()=>run.near?.type==="store",null,{timeout:6000});
+ await page.keyboard.press("e");await page.waitForSelector("#bag[open]");await snap("trader");
+ const clock=await page.evaluate(()=>run.time);
+ await page.evaluate(()=>{$("weapons").querySelector("button").focus();padTap(0)});
+ assert(await page.evaluate(()=>run.life.money<1600));
+ await page.click("#craft");
+ const wallet=await page.evaluate(()=>run.life.money);
+ await page.evaluate(()=>padTap(5));
+ const med=page.locator("#weapons button").filter({hasText:"急救包"});
+ assert.match(await med.innerText(),/出售\s*50/);
+ await med.click();
+ assert.deepEqual(await page.evaluate(()=>[run.life.packs,run.life.money]),[1,wallet+50]);
+ await med.focus();await page.evaluate(()=>padTap(0));
+ assert.deepEqual(await page.evaluate(()=>[run.life.packs,run.life.money]),[0,wallet+100]);
+ assert.equal(await med.count(),0);
+ await page.evaluate(()=>padTap(5));
+ await page.evaluate(()=>{$("craft").focus();padTap(0)});await page.waitForTimeout(700);await snap("slots");
+ await page.waitForTimeout(1600);await snap("payout");
+ assert.equal(clock,await page.evaluate(()=>run.time));
+ await page.keyboard.press("b");
+ await page.evaluate(()=>{for(const k of ["frost","arc","drain","pulse"])run.life.take(catalog(k));run.life.gear=run.life.weapons.at(-2);Object.assign(run.p,{x:12,z:0,y:world.target,yaw:Math.PI/2,pitch:.08,ground:true})});
+ await page.waitForTimeout(900);await snap("eastgate");
+ console.log("HUD fps",await page.evaluate(()=>$("fps").textContent));
+ await page.evaluate(()=>{Object.assign(run.p,{x:12,y:world.target,z:0,ground:true,vx:0,vy:0,vz:0});run.press("KeyW");run.press("ShiftLeft");});
+ await page.waitForFunction(()=>run.p.x>12.5);
+ await page.keyboard.press("Space");await page.waitForFunction(()=>run.extraction>1,null,{timeout:6000});await snap("depart");
+ await page.waitForFunction(()=>state==="win",null,{timeout:16000});await snap("rescued");
+ if(errors)throw Error("WebGL errors: "+errors);
+ console.log("Menu, trading freeze, reels and extraction passed");
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

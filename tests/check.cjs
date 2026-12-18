@@ -1,5 +1,5 @@
 const fs=require("fs"),assert=require("node:assert/strict");
-const {city,Run,TIME,GOAL,seaAt,ornaments,landscape,arena}=new Function("V",["blocks","identity","plans","city","runner","details"].map(n=>fs.readFileSync(n+".js","utf8")).join("\n")+"\nreturn {city,Run,TIME,GOAL,seaAt,ornaments,landscape,arena};")((x,y,z)=>({x,y,z,distanceTo:v=>Math.hypot(v.x-x,v.y-y,v.z-z)}));
+const {city,Run,TIME,GOAL,seaAt,ornaments,landscape,arena}=new Function("V",["blocks","identity","plans","city","expedition","runner","details"].map(n=>fs.readFileSync(n+".js","utf8")).join("\n")+"\nreturn {city,Run,TIME,GOAL,seaAt,ornaments,landscape,arena};")((x,y,z)=>({x,y,z,distanceTo:v=>Math.hypot(v.x-x,v.y-y,v.z-z)}));
 const w=city(),r=new Run(w),noop=()=>{};
 // Isolate route geometry from random incidents. Faults are covered in survival.cjs.
 const reset=r.reset.bind(r);
@@ -94,7 +94,7 @@ for(const b of w.buildings){
 }
 let flood=0;while(seaAt(flood/TIME,w.target)<0)flood+=1/120;r.reset();step(flood+9.97);assert(!r.end);step(.05);assert.equal(r.end,"drowned");
 r.reset();r.time=TIME-.001;step(.025);assert.equal(r.end,"timeout");
-r.reset();Object.assign(r.p,{x:8,z:4,y:GOAL});step(.01);assert.equal(r.end,"win");
+r.reset();Object.assign(r.p,{x:8,z:4,y:GOAL});step(.01);assert(!r.end&&r.rescue);
 r.reset();r.water=0;r.time=60;step(1);assert(r.wet>.9);r.p.y=4;step(.01);assert.equal(r.wet,0);
 const glazed=w.buildings.find(b=>b.curtain);r.reset();Object.assign(r.p,{x:glazed.x+4.3,y:0,z:glazed.z+12});r.press("KeyF");step(.02);assert.equal(r.broken.length,1);
 r.reset();Object.assign(r.p,{x:-7.4,y:8,z:-4.7,yaw:Math.PI/2});r.press("KeyW");step(1.1);assert.equal(r.p.y,10);
@@ -173,8 +173,9 @@ function ascend(b,floor){
        for(const id of (c.route===9?c.order:c.route===10?[0,2]:[0,1,2])){
          Z(6.1);X((id-1)*5*dir);Z(7.5);tap();
        }
+       if(c.phase)for(const id of c.order){Z(6.1);X((id-1)*5*dir);Z(7.5);tap()}
        assert(c.ready,"power "+c.route);
-       Z(5);X(0);Z(4.08);tap();step(2.6);
+       Z(5);X(0);Z(4.08);tap();step(Math.max(2.6,c.rise)+.1);
      }else if(atrium.path){
        let x=atrium.path[0][0],z=.48;
        X(x);
@@ -215,7 +216,7 @@ function ascend(b,floor){
        assert(Math.abs(p.y-b.h)<.01||Math.abs(p.y-f*4-4.52)<.08,"swing landing "+JSON.stringify(p));
        X(5.85);climb(right);X(8);Z(5.42);climb(0);
      }
-     Z(0);assert(Math.abs(p.y-f*4-8)<.05,"atrium exit "+b.index);
+     Z(0);assert(Math.abs(p.y-f*4-4*(atrium.rise||2))<.05,"atrium exit "+b.index);
    }else if(b.shaft[f]){
      walkTo('x',b.x+6.15);walkTo('z',b.z-3.8);walkTo('x',b.x+7.2);
      r.press('KeyE');step(2.1);r.keys.KeyE=false;
@@ -244,7 +245,7 @@ for(const l of w.at(0,0).links){
  Object.assign(r.p,{x:l.a.x+l.dx*8,y:l.level*4,z:l.a.z+l.dz*8,yaw:Math.atan2(l.dx,-l.dz)});
  r.press('ShiftLeft');r.press('KeyW');step(1.61);r.keys={};step(.4);
  if(l.dz){walkTo('x',-4.75);walkTo('z',-6.35);walkTo('x',-8)}
- ascend(l.b,l.b.floors);assert.equal(r.end,'win');
+ ascend(l.b,l.b.floors);assert(r.rescue&&!r.end);
 }
 console.log('full ascent and transfer tests ok. Sealed towers:',w.buildings.filter(a=>a.seal>=0).length);
 
@@ -273,7 +274,10 @@ assert.equal(seaAt(1,w.target),w.target-1.2);
 assert(w.buildings.filter(b=>b.curtain).length<25);
 console.log('CBD mean',mean(cbd),'top',w.ranking.slice(0,5).map(a=>a.h),'glass buildings',w.buildings.filter(b=>b.curtain).length,'podiums',w.districts3d.campuses.length,'grips',w.districts3d.grips.length);
 r.reset();Object.assign(r.p,{x:197,z:186,y:w.target-.1,vy:0});step(.01);assert(!r.end);
-r.p.y=w.target+.01;step(.01);assert.equal(r.end,'win');
+r.p.y=w.target+.01;step(.01);assert(!r.end);
+Object.assign(r.p,{x:12,y:w.target,z:0,yaw:Math.PI/2,ground:true,vy:0});step(.03);assert(r.rescue);
+r.press("KeyW");r.press("ShiftLeft");step(.18);r.press("Space");step(1.1);
+assert(!r.end&&r.extraction);step(5.3);assert.equal(r.end,"win");
 const wonAt=r.time;
 assert(r.continueEscape());r.time=TIME-.1;step(.2);
 assert(!r.end&&r.finishTime===wonAt&&r.water>w.target-1.2);

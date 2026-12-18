@@ -18,7 +18,9 @@ function buildWings(b,districts3d,part,solid){
    if(!axis&&Math.abs(z)<66&&(x===64&&sign===1||x===151&&sign===-1||x===-64&&sign===-1||x===-151&&sign===1))continue;
    if(axis&&Math.abs(x)<80&&((z===64&&sign===1)||(z===-64&&sign===-1)||(z===153&&sign===-1)))continue;
    const out=axis?false:b.i*sign===16;
-   const setback=out?Math.min(18,635-11-(axis?z:x)*sign):4.22;
+   const neighbor=districts3d.byCell?.(b.i+X,b.j+Z);
+   const gap=neighbor?Math.abs(axis?neighbor.z-z:neighbor.x-x)-22:10;
+   const setback=out?Math.min(18,635-11-x*sign):Math.min(12,Math.max(3.5,gap*.43));
    const podium=districts3d.campuses.find(p=>p.axis===axis&&(sign>0?p.a:p.b)===b);
    const link=b.links.find(l=>l.axis===axis&&(sign>0?l.a:l.b)===b);
    const ad=(!b.buildingSite&&(index%3===1||b.owner||b.zone===4))&&side===(b.zone===4&&(b.j>0||index===60)?1:2);
@@ -30,12 +32,13 @@ function buildWings(b,districts3d,part,solid){
      if(link?.line&&f>=floors-3)continue;
      if(link&&(link.deck&&Math.abs(f-link.level)<3||link.ramp&&f>=floors-2||link.line&&f*4>=Math.min(link.a.h,link.b.h)-3&&link.a.h!==link.b.h&&f>=floors-2))continue;
      const phase=Math.floor(f/(3+index%5)),q=(index+phase+side*2)%5;
-     const span=[10.8,10.8,8.95,10.8,7.3][q];
+     const span=[10.8,6.4,8.95,5.35,7.3][q];
      const shift=(10.83-span)*((index+side)%2?1:-1);
-     const depth=out?setback*(1-.1*q):setback-(q===3?1.16:q===4?.67:.22);
+     const depth=out?setback*(1-.1*q):setback*(.66+.32*Math.cos((index*3+side+phase)*1.3)**2);
+     if((index+side+phase*2)%6===0)continue;
      if(depth<2)continue;
-     const style=(index+side)%3;
-     const curve=t=>depth*(style===0?1-.58*t*t:style===1?.63+.37*Math.sqrt(Math.max(0,1-t*t)):.83+.17*t);
+     const style=(index+side)%5;
+     const curve=t=>depth*(style===0?1-.58*t*t:style===1?.63+.37*Math.sqrt(Math.max(0,1-t*t)):style===2?.68+.32*t:style===3?1-.63*Math.max(0,t):.4+.6*Math.abs(t));
      const y=4*f;
      const point=(u,d,h)=>[x+axis*u+X*(11+d),h,z+(1-axis)*u+Z*(11+d)];
      const ratio=[.25,.155,.31,.195,.12][b.use];
@@ -240,7 +243,9 @@ function floorPlan(b,f,part){
        p(X-b.x,Y,Z-b.z,t?a.span*.54:.16,3.72,t?.16:a.span*.54,wall);
      }
    }
-   const D=a.depth*.62;
+   const limits=[-1.76,0,1.76].map(k=>a.curve(clamp((U+k-a.shift)/a.span,-1,1)));
+   const D=Math.min(a.depth*.62,Math.min(...limits)-.48);
+   if(D<.53)continue;
    if(use===0||use===3){
      furnish(U,D,.45,2.86,.49,.73,oak);furnish(U,D,.74,2.83,.13,.75,linen);
      for(const k of [-1,1])furnish(U+k*1.28,D,.26,.14,.5,.61,ink);
@@ -420,6 +425,19 @@ function routePlan(buildings,links,lines,solid){
    b.atria.sort((a,b)=>a.f-b.f);
    // Alternate paths even in towers whose service cores repeat every six floors.
    b.atria.forEach((a,i)=>{a.route=(b.index+2*i)%hallTypes.length});
+   for(let j=0;j<b.atria.length;j++){
+     const a=b.atria[j];
+     if(a.route<9)continue;
+     const last=Math.min(b.floors-(b.buildingSite?4:1),b.seal>=a.f?b.seal:b.floors);
+     const rise=Math.min(last-a.f,5+(b.index+a.f)%3);
+     if(rise<5)continue;
+     a.rise=rise;
+     // A longer open shaft supersedes any short puzzle intersecting it.
+     while(b.atria[j+1]?.f<=a.f+rise){
+       const removed=b.atria.splice(j+1,1)[0];
+       for(const f of [removed.f,removed.f+1])b.stairs[f]=true;
+     }
+   }
  }
 }
 
@@ -470,9 +488,13 @@ function atriumRoom(b,a,f,part,grips){
      lift.inside=false;
      a.car={x:b.x,y:y+.005,z:b.z+4.08,base:y+.005,slab:lift,route:a.route,
        switches:[-5,0,5].map((x,id)=>({x:b.x+x,z:b.z+8.5,y,id})),order:[[1,0,2],[2,0,1],[0,2,1]][a.variant]};
+     const car=a.car;
+     car.rise=a.rise||2;car.top=car.base+4*car.rise;
+     if(a.rise)car.order.push(car.order[1],car.order[0]);
+     const height=car.rise*4+3.68;
      for(const u of [-1,1]){
-       item(u*1.93,5.84,4.08,.14,11.68,.34,slate);
-       item(u*1.93,5.84,3.88,.075,11.68,.05,0xfff9dc);
+       item(u*1.93,height/2,4.08,.14,height,.34,slate);
+       item(u*1.93,height/2,3.88,.075,height,.05,0xfff9dc);
      }
      for(const x of [-5,0,5]){
        part(x,y+.62,8.5,1.12,1.24,.75,slate,"prop",true);

@@ -6,7 +6,7 @@ const {pathToFileURL}=require('url');
  try{
  const page=await browser.newPage({viewport:{width:1200,height:675}});
  page.on("console",m=>console.log(m.type(),m.text().slice(0,1800)));
- page.on("pageerror",e=>console.log("ERROR",e.stack));
+ page.on("pageerror",e=>{errors++;console.log("ERROR",e.stack)});
  let errors=0;page.on("console",m=>{if(m.type()==="error")errors++});
  await page.goto(pathToFileURL((process.env.GAME_DIR||process.cwd())+"/index.html").href);
  await page.waitForFunction(()=>document.getElementById("loading").hidden,null,{timeout:60000});
@@ -29,7 +29,7 @@ const {pathToFileURL}=require('url');
  assert.deepEqual(await page.evaluate(()=>[run.life.weapons.length,run.life.gear.name,run.life.ropes,run.life.hp]),[1,"法槌",1,95]);
  await page.keyboard.press("b");await page.waitForFunction(()=>state==="play");
  await page.keyboard.down("m");await page.waitForSelector("#map");
- assert(await page.evaluate(()=>$("vitals").getBoundingClientRect().bottom<$("map").getBoundingClientRect().top));
+ assert(await page.evaluate(()=>getComputedStyle($("vitals")).visibility==="hidden"));
  await snap("north-map");await page.keyboard.up("m");
  await page.evaluate(()=>{
    Object.assign(run.p,{x:0,y:0,z:16,yaw:0,pitch:.44,vx:0,vy:0,vz:0});

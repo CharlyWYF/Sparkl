@@ -1,5 +1,5 @@
 const fs=require("fs"),assert=require("node:assert/strict");
-const {city,Run,TIME,GOAL,seaAt,ornaments,landscape,arena,cableAt}=new Function("V",["blocks","identity","plans","city","runner","details"].map(n=>fs.readFileSync(n+".js","utf8")).join("\n")+"\nreturn {city,Run,TIME,GOAL,seaAt,ornaments,landscape,arena,cableAt};")((x,y,z)=>({x,y,z,distanceTo:v=>Math.hypot(v.x-x,v.y-y,v.z-z)}));
+const {city,Run,TIME,GOAL,seaAt,ornaments,landscape,arena,cableAt}=new Function("V",["blocks","identity","plans","city","expedition","runner","details"].map(n=>fs.readFileSync(n+".js","utf8")).join("\n")+"\nreturn {city,Run,TIME,GOAL,seaAt,ornaments,landscape,arena,cableAt};")((x,y,z)=>({x,y,z,distanceTo:v=>Math.hypot(v.x-x,v.y-y,v.z-z)}));
 const w=city(),r=new Run(w),noop=()=>{};
 landscape(noop,noop,noop,noop,w);
 for(const b of w.buildings)ornaments(b,noop,noop,w);

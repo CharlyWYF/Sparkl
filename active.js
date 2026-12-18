@@ -1,6 +1,6 @@
 "use strict";
 function activeProps(scene,w,light){
- const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),light.basic,512);
+ const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),light.basic,1500);
  mesh.setColorAt(0,new THREE.Color());mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);
  const T=new THREE.Object3D(),color=new THREE.Color();
  const ivory=0xf3f2ed,iron=0x293644,red=0xff2a15,cyan=0xadfaff,brass=0xb19663;
@@ -56,34 +56,51 @@ function activeProps(scene,w,light){
    count=0;
    const {life,p,time:t}=r,b=life.b;
    ripple(p,dt,t);
-   if(b&&dist(b,p)<19){
+   if(b&&dist(b,p)<29){
      const f=Math.floor((p.y+.06)/4);
      for(let i=f-1;i<=f+1;i++){
        const room=life.floor(b,i);if(!room)continue;
+       const y=room.y;
        for(const a of room.loot){
-         if(a.taken)continue;
-         const {x,z}=a,y=room.y+.38+.04*Math.cos(4*t);
-         block(x,room.y+.07,z,.83,.11,.53,iron);
-         block(x,room.y+.14,z,.84,.03,.54,a.med?cyan:brass);
-         if(a.shield){
-           for(let j=0;j<6;j++){
-             const point=i=>V(x+.32*Math.sin(i*Math.PI/3),y+.16+.32*Math.cos(i*Math.PI/3),z);
-             line(point(j),point(j+1),.055,cyan);
+         const {x,z}=a;
+         block(x,y+.29,z,1.05,.55,.67,a.taken?iron:0xb86632);
+         for(const k of [-1,1]){
+           block(x+k*.39,y+.29,z,.076,.59,.72,iron);
+           block(x,y+.38,z+k*.344,.23,.12,.04,a.taken?iron:cyan);
+         }
+         if(a.open)block(x,y+.83,z+.32,1.06,.62,.115,iron);
+         else block(x,y+.62,z,1.1,.15,.7,brass);
+       }
+       if(room.core.first>=10)for(const q of room.core.points)if(q.f===i){
+         block(q.x,y+.63,q.z,.56,1.26,.42,iron);
+         for(let j=0;j<4;j++)block(q.x,y+.67+j*.148,q.z,.59,.061,.45,q.off?0x495660:0xff6052);
+         block(q.x,y+1.31,q.z,.59,.1,.46,ivory);
+       }
+       if(room.shop)for(const k of [-1,1]){
+         const x=b.x+k*3,z=b.z+.65;
+         block(x,y+1,z,1.45,2,.82,iron);
+         block(x,y+1.31,z,1.37,.78,.86,k>0?brass:0x119398);
+         block(x,y+1.96,z,1.52,.15,.94,k>0?0xff9351:cyan);
+         block(x,y+.86,z,1.5,.09,1.22,ivory);
+         if(k>0){
+           for(let j=-1;j<2;j++){
+             block(x+j*.408,y+1.35,z,.34,.51,.9,ivory);
+             block(x+j*.408,y+1.35,z,.18,.17,.91,red);
            }
-           block(x,y+.16,z,.075,.33,.08,cyan);
-         }else if(a.med){
-           block(x,y,z,.57,.32,.36,ivory);
-           for(const s of [-1,1]){
-             block(x,y,z+s*.19,.23,.065,.025,red);block(x,y,z+s*.19,.072,.23,.024,red);
-           }
+           block(x+.85,y+.91,z,.065,.94,.065,brass);block(x+.85,y+1.4,z,.19,.19,.19,red);
          }else{
-           block(x,y,z,.65,.12,.13,iron);
-           block(x+.19,y,z,.16,.2,.18,brass);
-           block(x-.13,y+.069,z,.36,.042,.12,cyan);
-           if(a.name==="法槌"||a.name==="扳手")block(x-.31,y,z,.13,.38,.18,brass);
+           block(x,y+1.35,z,.54,.12,.9,cyan);block(x,y+1.35,z,.12,.54,.9,cyan);
          }
        }
-       if(room.secure){
+       if(room.live&&!room.core.off){
+         for(let j=-5;j<=5;j++){
+           const c=Math.sin(j*.8+t*6)>0?cyan:0x3688cd;
+           block(b.x+j*1.84,y+.07,b.z,.04,.02,3.54,c);
+           block(b.x,y+.066,b.z+j*.27,20,.014,.025,c);
+         }
+         for(const off of [-7.48,6.42])for(let j=0;j<=6;j++)block(b.x+off,y+.07,b.z-1.9-j*.5,1.5,.04,.06,cyan);
+       }
+       if(room.secure&&!room.core.off&&!room.cleared){
          const y=room.y,s=life.sweep(room);
          block(b.x,y+3.51,b.z,.44,.4,.42,iron);
          block(b.x,y+3.27,b.z,.22,.11,.23,red);
@@ -99,12 +116,16 @@ function activeProps(scene,w,light){
        }
      }
    }
-   for(const c of w.cars)if(dist(p,c)<32&&Math.abs(p.y-c.base)<17){
+   for(const c of w.cars)if(dist(p,c)<32&&p.y>c.base-14&&p.y<c.top+14){
      block(c.x,c.y-.11,c.z,3.6,.22,3.6,iron);
      for(let j=-7;j<=7;j++)block(c.x+j*.22,c.y+.005,c.z,.026,.012,3.48,0x728696);
      for(const s of [-1,1])block(c.x+1.69*s,c.y+.018,c.z,.09,.03,3.57,c.ready?cyan:brass);
+     for(let h=c.base;h<c.top+.1;h+=4){
+       block(c.x+1.52,h+.58,c.z-2.24,.32,1.16,.25,iron);
+       block(c.x+1.52,h+1.2,c.z-2.24,.35,.18,.31,c.ready?cyan:red);
+     }
      for(const a of c.switches){
-       const on=c.route===9?c.order.slice(0,c.code).includes(a.id):c.code&(1<<a.id);
+       const on=c.phase||c.route===9?c.order.slice(0,c.code).includes(a.id):c.code&(1<<a.id);
        block(a.x,a.y+1.33,a.z,.98,.11,.6,on?cyan:0xba6139);
      }
    }
@@ -114,10 +135,11 @@ function activeProps(scene,w,light){
      line(hand,end,.047,brass);
      block(a.x,a.y,a.z,.21,.21,.21,cyan);
    }
-   for(const d of life.alarm?.units||[]){
+   const team=life.alarm?.units||[];
+   for(const d of life.hunter?[...team,life.hunter]:team){
      if(!d.hp)continue;
      const {x,y,z}=d;
-     block(x,y,z,.68,.35,.57,iron);
+     block(x,y,z,.68,.35,.57,d.frozen>t?cyan:d.outside?brass:iron);
      block(x,y+.15,z,.58,.14,.59,ivory);
      for(const s of [-1,1]){
        block(x,y,z+s*.29,.44,.075,.05,red);
@@ -126,7 +148,7 @@ function activeProps(scene,w,light){
          block(x+k*.49,y+.18,z+s*.32,.54,.032,.08,ivory,new THREE.Quaternion().setFromAxisAngle(V(0,1,0),s*t*38));
        }
      }
-     const v=d.beam;if(v&&t<v.until)line(V(x,y,z),V(v.x,v.y,v.z),.06,red);
+     const v=d.beam;if(v&&t<v.until)line(V(x,y,z),V(v.x,v.y,v.z),.06,v.arc?cyan:red);
    }
    for(const d of life.debris)block(d.x,d.y,d.z,.3,.18,.26,0xa5b2bd);
    mesh.count=count;mesh.instanceMatrix.needsUpdate=true;

@@ -7,7 +7,7 @@ class Run {
   reset(spawn,rule="escape"){
     const w=this.w;
     for(const c of w.cars){
-      c.code=0;c.ready=false;c.until=0;this.positionCar(c,c.base);
+      c.code=0;c.ready=false;c.until=0;c.phase=false;c.call=null;this.positionCar(c,c.base);
     }
     w.districts3d.museum.progress=0;w.districts3d.museum.lift.y=8.12;
     if(this.life)for(const o of this.life.failed.keys())this.life.repair(o);
@@ -26,12 +26,16 @@ class Run {
     const b=spawn||starts[Math.floor(Math.random()*starts.length)];
     const p=this.p={x:b.x+1.21,z:b.z+16,y:0,vx:0,vy:0,vz:0,yaw:0,pitch:.045,ground:true,wall:0,
       slide:0,eye:1.61,roll:0,bob:0,land:0,stride:0,coyote:.1,wallTime:0,wallLock:0,hit:0};
-    Object.assign(this,{keys:{},pad:{},broken:[],overtime:false,flying:rule==="flight",flySpeed:15,finishTime:0,time:0,wet:0,water:-8,end:"",mode:null,jump:0,use:false,
+    Object.assign(this,{keys:{},pad:{},rescue:null,extraction:0,broken:[],overtime:false,flying:rule==="flight",flySpeed:15,finishTime:0,time:0,wet:0,water:-8,end:"",mode:null,jump:0,use:false,
       punch:false,near:null,glass:null,best:0,travel:0,action:"",toast:"",toastTime:0,stun:0,seen:new Set(),catchLock:0});
     this.scan();
   }
   continueEscape(){
     if(this.rule!=="escape"||this.end!=="win")return false;
+    if(this.rescue){
+      const {b}=this.rescue;Object.assign(this.p,{x:b.x+12.4,y:this.w.target,z:b.z,vx:0,vy:0,vz:0,ground:true});
+      this.extraction=0;this.rescue=null;
+    }
     this.finishTime=this.time;this.overtime=true;this.end="";this.keys={};
     this.jump=0;this.use=this.punch=false;
     return true;
@@ -102,7 +106,8 @@ class Run {
     if(["KeyC","ControlLeft","ControlRight"].includes(k)){
       const p=this.p,s=Math.hypot(p.vx,p.vz);
       if(p.ground&&s>4&&!p.slide){
-        p.slide=.83;p.vx*=1.32;p.vz*=1.32;this.event("slide");
+        const gain=Math.min(1.32,12.67*this.life.runScale/s);
+        p.slide=.83;p.vx*=gain;p.vz*=gain;this.event("slide");
       }
     }
   }
@@ -117,14 +122,16 @@ class Run {
   }
   terminal(c,id){
     if(c.ready)return;
+    if(c.phase){c.code=c.order[c.code]===id?c.code+1:0;c.ready=c.code===c.order.length;this.say(c.ready?"联锁解除":"复核 "+c.code+" / "+c.order.length);return}
     if(c.route===9){
       c.code=c.order[c.code]===id?c.code+1:+(c.order[0]===id);
-      c.ready=c.code===3;
+      c.ready=c.code===c.order.length;
     }else{
       if(c.route===11&&!c.code)c.until=this.time+9;
       c.code=c.route===10?c.code^[3,7,6][id]:c.code|(1<<id);
       c.ready=c.code===(c.route===10?5:7);
     }
+    if(c.ready&&c.rise>2&&c.route!==9){c.phase=true;c.ready=false;c.code=0}
     this.event(c.ready?"win":"step");
     this.say(c.ready?"升降机已通电":"电路已切换");
   }
@@ -133,20 +140,21 @@ class Run {
     this.near=this.glass=null;
     this.panel=null;
     for(const c of w.cars){
-      if(Math.abs(c.x-p.x)>11||Math.abs(c.z-p.z)>8||p.y<c.base-.15||p.y>c.base+8.15)continue;
-      if(!c.ready&&c.route===11&&c.code&&this.time>c.until)c.code=0;
+      if(Math.abs(c.x-p.x)>11||Math.abs(c.z-p.z)>8||p.y<c.base-.15||p.y>c.top+.15)continue;
+      if(!c.phase&&!c.ready&&c.route===11&&c.code&&this.time>c.until)c.code=0;
       this.panel=c;
       if(Math.abs(p.y-c.base)<.3){
         for(const a of c.switches)if(dist(a,p)<1.7)this.near={type:"terminal",a,c};
         if(dist(p,c)<1.65)this.near={type:"car",a:c};
       }
-      if(Math.abs(p.y-c.base-8)<.3&&dist(p,c)<2.9)this.near={type:"car",a:c};
+      const deck=clamp(Math.round((p.y-c.base)/4),0,c.rise)*4+c.base;
+      if(Math.abs(p.y-deck)<.36&&dist(p,c)<3.25)this.near={type:"car",a:c,deck};
     }
     for(const l of w.lines)for(const s of ["a","b"]){
       const a=l[s],b=l[s==="a"?"b":"a"];
       if(Math.abs(p.y-a.y)<1.8&&dist(p,a)<2.6)this.near={type:"line",a,b,path:s==="a"?l.path:l.path.slice().reverse(),length:l.length};
     }
-    for(const a of w.ladders)if(!a.broken&&dist(p,a)<(a.kind==="shaft"?2.05:1.68)&&p.y<a.y-.1&&p.y>=(a.base||0)-.2)this.near={type:"ladder",a};
+    for(const a of w.ladders)if(!a.broken&&(a.kind!=="shaft"||Math.abs(p.z-a.z)<.72)&&dist(p,a)<(a.kind==="shaft"?2.05:1.68)&&p.y<a.y-.1&&p.y>=(a.base||0)-.2)this.near={type:"ladder",a};
     for(const a of w.pads)if(dist(p,a)<1.9&&Math.abs(p.y-a.y)<.6)this.near={type:"pad",a};
     for(const a of w.drops)if(dist(p,a)<1.9&&Math.abs(p.y-a.y)<.6)this.near={type:"drop",a};
     if(this.catchLock<=0)for(const a of w.districts3d.grips){
@@ -171,6 +179,26 @@ class Run {
       const dx=clamp(p.x,o.l,o.r)-p.x,dz=clamp(p.z,o.n,o.s)-p.z;
       if(Math.hypot(dx,dz)<2.35&&vx*dx+vz*dz>.32*Math.hypot(dx,dz))this.glass=o;
     }
+    this.life.interact();
+  }
+  // Sweep the tucked capsule through the approach, vertical pull and
+  // step-over. Checking the landing alone allowed grabs through ceilings.
+  canClimb(o){
+    return !o.open&&!o.broken&&!o.baseRamp&&!["rail","storey","slab","lift","shutter","door","concrete","glass","slope"].includes(o.type);
+  }
+  clearClimb(a,b,ignore){
+    const count=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)/.11));
+    const near=this.w.around(a.x,a.z,Math.hypot(a.x-b.x,a.z-b.z)+.35);
+    for(let i=1;i<=count;i++){
+      const t=i/count,x=mix(a.x,b.x,t),y=mix(a.y,b.y,t),z=mix(a.z,b.z,t);
+      for(const o of near){
+        if(o===ignore||o.open||o.broken||x+.305<=o.l||x-.305>=o.r||z+.305<=o.n||z-.305>=o.s)continue;
+        if(o.type==="slope"){
+          const h=slopeY(o,x,z);if(h>y+.15&&h<y+1.5)return false;
+        }else if(o.hi>y+.04&&o.lo<y+1.5)return false;
+      }
+    }
+    return true;
   }
   gripPoint(o,nx,nz,x,z){
     const top=o.hi,px=nx?(nx>0?o.r:o.l):clamp(x,o.l+.13,o.r-.13);
@@ -178,17 +206,19 @@ class Run {
     const to={x:px-nx*.44,y:top,z:pz-nz*.44};
     const hand={x:px+nx*.345,y:top-1.59,z:pz+nz*.345};
     const blocked=(p,height)=>this.w.around(p.x,p.z,.29).some(a=>a!==o&&!a.open&&a.type!=="slope"&&a.lo<p.y+height&&a.hi>p.y+.015);
-    const covered=blocked(to,1.8);
+    const crest={...hand,y:top};
+    if(!this.clearClimb(this.p,hand,o))return null;
+    const covered=blocked(to,1.8)||!this.clearClimb(hand,crest,o)||!this.clearClimb(crest,to,o);
     if(covered&&!o.traverse||blocked(hand,1.7))return null;
     return {to,hand,covered};
   }
   grab(){
     const p=this.p,vx=Math.sin(p.yaw),vz=-Math.cos(p.yaw);
-    if(this.catchLock>0||p.slide>0||p.vy< -13)return false;
+    if(p.track||this.catchLock>0||p.slide>0||p.vy< -13)return false;
     let best=Infinity,found=null;
     for(const o of this.w.around(p.x,p.z,1.06)){
       const rise=o.hi-p.y;
-      if(o.open||o.type==="slope"||o.type==="door"||o.type==="glass"||o.baseRamp||rise<1.58||rise>2.55)continue;
+      if(!this.canClimb(o)||rise<1.58||rise>2.55)continue;
       const u=p.x-clamp(p.x,o.l,o.r),v=p.z-clamp(p.z,o.n,o.s);
       const d=Math.hypot(u,v);
       if(d<.25||d>1.04||u*vx+v*vz>-.65*d)continue;
@@ -208,13 +238,14 @@ class Run {
     // Ray / box slab intersection. Walk small hash cells rather than all towers.
     let hit=null;
     const seen=new Set();
-    for(let s=0;s<=120;s+=4){
+    const reach=this.life.long?180:120;
+    for(let s=0;s<=reach;s+=4){
       if(hit&&s>hit.d+4)break;
       for(const o of this.w.around(p.x+s*dir[0],p.z+s*dir[2],2.05)){
         if(o.open||o.type==="slope"||seen.has(o))continue;
         seen.add(o);
         const lo=[o.l,o.lo,o.n],hi=[o.r,o.hi,o.s];
-        let d=0,end=120;
+        let d=0,end=reach;
         for(let i=0;i<3;i++){
           if(Math.abs(dir[i])<1e-8){
             if(origin[i]<lo[i]||origin[i]>hi[i]){end=-1;break}
@@ -231,10 +262,10 @@ class Run {
   launch(){
     if(this.mode?.type==="rope"){this.mode=null;this.say("已松绳");return}
     if(this.mode)return;
-    if(!this.life.ropes)return this.say("绳索不足 · B 打开背包合成");
+    if(!this.life.ropes&&!this.life.long)return this.say("绳索不足 · B 打开背包合成");
     const a=this.anchor();
-    if(!a)return this.say("请瞄准 120 米内的建筑面");
-    this.life.ropes--;
+    if(!a)return this.say("请瞄准 "+(this.life.long?180:120)+" 米内的建筑面");
+    if(this.life.long)this.life.equipment.splice(this.life.equipment.indexOf(this.life.long),1);else this.life.ropes--;
     const p=this.p;
     this.mode={type:"rope",a,eye:p.eye};
     p.slide=p.wall=p.kickTime=p.vx=p.vy=p.vz=0;p.ground=p.glide=false;
@@ -275,7 +306,8 @@ class Run {
     if(this.mode.type==="rope"){this.reel(dt);return}
     const p=this.p,m=this.mode,k=this.input();
     if(m.type==="lift"){
-      m.t=Math.min(1,m.t+dt/2.45);
+      if(m.a.slab&&this.jump>0){this.mode=null;this.jump=0;p.vy=5.8;p.ground=false;return}
+      m.t=Math.min(1,m.t+dt/Math.max(2.45,Math.abs(m.to-m.from)/4.8));
       p.y=m.a.y=mix(m.from,m.to,m.t*m.t*(3-2*m.t));
       if(m.a.slab)this.positionCar(m.a,p.y);
       p.vx=p.vy=p.vz=0;p.ground=true;this.action="展厅货梯";
@@ -343,8 +375,8 @@ class Run {
       p.vy=0;p.vx=p.vz=0;p.ground=false;
       if(this.use||this.jump>0){
         if(m.a.kind==="shaft"&&this.use){
-          const y=clamp(4*Math.round(p.y/4),0,m.a.y);
-          this.mode={type:"vault",from:{...p},to:{x:m.a.x-2.5,y,z:p.z},t:0,d:.43};
+          const y=clamp(4*Math.round(p.y/4),m.a.base,m.a.y);
+          this.mode={type:"vault",shaftExit:true,from:{...p},to:{x:m.a.x-2.5,y,z:p.z},t:0,d:.43};
         }else{
           this.mode=null;
           if(m.a.kind==="shaft")p.vx=-5;else p.vz=4;
@@ -361,7 +393,7 @@ class Run {
       if(vy<0&&p.y===(m.a.base||0))this.mode=null;
       if(p.y>=m.a.y){
         const crane=m.a.kind==="crane";
-        this.mode={type:"vault",from:{...p},to:{x:p.x-(crane?2.4:2.64),y:m.a.y,z:p.z-(crane?1.34:0)},t:0,d:.4};
+        this.mode={type:"vault",shaftExit:true,from:{...p},to:{x:p.x-(crane?2.4:2.64),y:m.a.y,z:p.z-(crane?1.34:0)},t:0,d:.4};
       }
       this.action="攀爬";p.bob+=dt*10;
       return;
@@ -370,6 +402,16 @@ class Run {
     const t=m.t,a=m.from,b=m.to;
     p.x=mix(a.x,b.x,t);p.z=mix(a.z,b.z,t);
     p.y=m.type==="drop"?mix(a.y,b.y,t*t)+3*t*(1-t):mix(a.y,b.y,t)+(m.type==="line"?.24:m.type==="pad"?3.8:.45)*4*t*(1-t);
+    if(m.type==="vault"&&m.shaftExit){
+      // Align inside the shaft before crossing the lintel. A diagonal exit
+      // through the slab would let the runner skip a sealed landing.
+      const u=clamp((t-.36)/.64,0,1);
+      p.y=mix(a.y,b.y,Math.min(1,t/.36));p.x=mix(a.x,b.x,u);p.z=mix(a.z,b.z,u);
+    }
+    if(m.type==="vault"&&!m.shaftExit){
+      const u=clamp((t-.62)/.38,0,1);
+      p.x=mix(a.x,b.x,u);p.z=mix(a.z,b.z,u);p.y=mix(a.y,b.y,Math.min(1,t/.62));
+    }
     if(m.type==="line"){
       const elapsed=t*m.d,u=Math.min(1,elapsed/.16);
       const point=cableAt(m.path,Math.max(0,elapsed-.16)*15);
@@ -386,9 +428,18 @@ class Run {
   }
   step(dt){
     if(this.end)return;
+    if(this.extraction){
+      this.extraction+=dt;
+      if(this.extraction>=5.2){this.end="win";this.event("win")}
+      return;
+    }
     const p=this.p,k=this.input();
-    const x0=p.x,z0=p.z;
+    const x0=p.x,z0=p.z,y0=p.y,airborne=!p.ground;
     this.time+=dt;
+    for(const c of this.w.cars)if(c.call!=null){
+      this.positionCar(c,c.y+clamp(c.call-c.y,-dt*6,dt*6));
+      if(Math.abs(c.y-c.call)<.001)c.call=null;
+    }
     this.life.tick(dt);if(this.end)return;
     const lift=this.w.districts3d.museum.lift;
     if(lift.y>8.12&&this.mode?.type!=="lift"&&dist(p,lift)>4)lift.y=Math.max(8.12,lift.y-dt*3.4);
@@ -408,15 +459,16 @@ class Run {
     if(this.flying)this.fly(dt);
     else if(this.mode)this.special(dt);
     else if((this.use&&(!n||n.type==="swing")||k.Space&&k.KeyW&&!n)&&this.grab()){this.action="抓沿"}
-    else if(n&&(this.use||(!["line","swing","ladder","door","art","lift","terminal","car"].includes(n.type)&&this.jump>0))){
+    else if(n&&(this.use||(!n.custom&&!["line","swing","ladder","door","art","lift","terminal","car"].includes(n.type)&&this.jump>0))){
       const a=n.a;
       const museum=this.w.districts3d.museum;
+      if(n.custom)this.life.operate(n);
       if(n.type==="terminal")this.terminal(n.c,a.id);
       if(n.type==="car"){
         if(!a.ready)this.say("先接通三组控制台");
-        else if(Math.abs(a.y-p.y)>1)this.positionCar(a,p.y>a.base+4?a.base+8:a.base);
-        else if(dist(p,a)>1.64)this.say("请站到轿厢中央");
-        else this.mode={type:"lift",a,t:0,from:a.y,to:a.y>a.base+4?a.base:a.base+8};
+        else if(Math.abs(a.y-p.y)>.4){a.call=n.deck??a.base;this.say("升降台已呼叫")}
+        else if(Math.abs(p.x-a.x)>1.42||Math.abs(p.z-a.z)>1.47)this.say("请站到轿厢中央");
+        else{a.call=null;this.mode={type:"lift",a,t:0,from:a.y,to:k.KeyS||a.y>=a.top-.15?a.base:a.top}}
       }
       if(n.type==="art"&&museum.progress<museum.order.length){
         const match=a.id===museum.order[museum.progress];
@@ -452,6 +504,15 @@ class Run {
       }
       this.move(dt);
     }
+    const guard=this.life.alarm;
+    if(guard?.locked){
+      const b=guard.b,base=guard.f*4;
+      if(p.y>base+1.92||p.y<base-.35||Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))>10.6){
+        this.mode=null;
+        Object.assign(p,{x:x0,y:y0,z:z0,vx:0,vy:0,vz:0});
+        this.say("隔离封锁 · 击毁守卫或切断供电");
+      }
+    }
     if(this.mode||this.flying)this.fallPeak=null;
     this.travel+=Math.hypot(p.x-x0,p.z-z0);
     this.best=Math.max(this.best,p.y);
@@ -470,7 +531,22 @@ class Run {
     }
     else if(this.wet>=10-1e-7)this.end="drowned";
     else if(!this.overtime&&this.time>TIME)this.end="timeout";
-    else if(!this.overtime&&p.y>=this.w.target-1e-6)this.end="win";
+    else if(!this.overtime&&this.rule==="escape"){
+      const y=this.w.target;
+      if(p.y>=y-.01){
+        const b=this.w.ranking.slice(0,3).find(b=>dist(b,p)<24);
+        if(b&&b!==this.rescue?.b){
+          this.rescue={b,x:b.x+18.6,z:b.z,y,arrived:this.time};
+          this.say("救援机到位 · 从东侧橙色跳台跃上舱门");
+          this.event("gate");
+        }
+      }
+      const a=this.rescue;
+      if(a&&airborne&&!this.mode&&p.vy<=0&&y0>=y&&p.y<=y&&Math.abs(p.x-a.x)<1.92&&Math.abs(p.z-a.z)<2.34){
+        Object.assign(p,{y,vx:0,vy:0,vz:0,ground:true});
+        this.extraction=dt;this.event("gate");
+      }
+    }
     if(this.end)this.event(this.end);
   }
   move(dt){
@@ -487,7 +563,7 @@ class Run {
     const H=crouch?.94:1.78;
     p.eye=mix(p.eye,crouch?.74:1.61,1-Math.exp(-15*dt));
     this.stun=Math.max(0,this.stun-dt);
-    const speed=this.stun?1:crouch?3:(run||k.analog)?9.6:5.8;
+    const speed=this.stun?1:crouch?3:(run||k.analog)?9.6*this.life.runScale:5.8;
     const approach=(v,t,inc)=>v+clamp(t-v,-inc,inc);
     const ac=dt*(p.ground?36:f||s?13:3.5);
     if(p.glide){
@@ -518,9 +594,10 @@ class Run {
       if(!d)continue;
       const nx=ax/d,nz=az/d,into=-nx*dx-nz*dz;
       if(o.type==="glass"&&run&&v>6&&into>.55&&d<.65){this.smash(o);continue}
-      if((this.jump>0||k.Space&&!p.ground&&p.vy<2)&&into>.55&&d<1.04&&o.hi-p.y<=2.45&&o.hi-p.y>.42){
+      if(!p.track&&this.canClimb(o)&&(this.jump>0||k.Space&&!p.ground&&p.vy<2)&&into>.55&&d<1.04&&o.hi-p.y<=2.45&&o.hi-p.y>.42){
         const to={x:clamp(p.x-nx*(d+.18),o.l,o.r),z:clamp(p.z-nz*(d+.18),o.n,o.s),y:o.hi};
-        if(!w.around(to.x,to.z).some(a=>a.type!=="slope"&&a.lo<to.y+1.8&&a.hi>to.y+.01&&overlaps(a,to.x,to.z))){
+        const crest={x:p.x,y:to.y,z:p.z};
+        if(this.clearClimb(p,crest,o)&&this.clearClimb(crest,to,o)&&!w.around(to.x,to.z).some(a=>a.type!=="slope"&&a.lo<to.y+1.8&&a.hi>to.y+.01&&overlaps(a,to.x,to.z))){
           this.mode={type:"vault",from:{...p},to,t:0,d:.22+.1*(o.hi-p.y)};
           this.jump=0;this.event("vault");return;
         }
@@ -528,12 +605,15 @@ class Run {
       // Accept oblique entries within 60 degrees of the wall tangent.
       const tangent=sx*nz+cz*nx;
       const score=d+.32*(1-Math.abs(tangent));
-      if(!p.ground&&f>0&&p.wallLock===0&&p.wallTime<1.55&&d<.9&&o.hi>p.y+1&&
+      if(!p.ground&&f>0&&p.wallLock===0&&p.wallTime<1.24&&!p.wallEnded&&Math.abs(nx*nz)<.001&&d<.9&&o.hi>p.y+1&&
          Math.abs(tangent)>=.5&&v>3.1&&p.vy>-10&&into>-.4&&(!wall||score<wall.score))
         wall={nx,nz,score,tangent};
     }
     p.wall=0;
-    if(p.ground){p.wallTime=0;p.kickTime=0}
+    if(p.ground){p.wallTime=0;p.kickTime=0;p.wallEnded=false;p.track=null}
+    if(p.track&&(!wall||wall.nx*p.track.nx+wall.nz*p.track.nz<.999||wall.tangent*p.track.tangent<=0)){
+      p.wallEnded=true;p.track=null;wall=null;
+    }
     // Keep the contact briefly when crossing a window seam.
     if(!wall&&p.kickTime>0){
       if(this.jump>0)wall=p.lastWall;
@@ -541,15 +621,16 @@ class Run {
     }
     if(wall){
       const {nx,nz}=wall;
-      p.wall=nx*cz+nz*sx;p.wallTime+=dt;p.vy=Math.max(p.vy,-.7);
+      p.wall=nx*cz+nz*sx;p.wallTime+=dt;p.vy=clamp(p.vy,-.7,0);
+      p.track=wall;
       p.lastWall=wall;p.kickTime=.15;p.glide=false;
       const stride=Math.sign(wall.tangent)*Math.max(4,Math.abs(p.vx*nz-p.vz*nx));
       p.vx=nz*stride-nx*1.8;p.vz=-nx*stride-nz*1.8;
       if(this.jump>0){
-        p.kickTime=0;p.vx+=nx*9;p.vz+=nz*9;p.vy=8.2;p.wallLock=.32;this.jump=0;this.event("jump");
+        p.track=null;p.wallEnded=true;p.kickTime=0;p.vx+=nx*9;p.vz+=nz*9;p.vy=8.2;p.wallLock=.32;this.jump=0;this.event("jump");
       }
     }else if(this.jump>0&&p.coyote>0&&(!crouch||duck&&!here.some(o=>o.type!=="slope"&&overlaps(o)&&o.lo>=p.y+.93&&o.lo<p.y+1.79))){
-      p.vy=8.5;p.ground=false;p.coyote=0;this.jump=0;this.event("jump");
+      p.vy=this.life.boots?.effect==="spring"?10.45:8.5;p.ground=false;p.coyote=0;this.jump=0;this.event("jump");
     }
     const oldY=p.y,oldGround=p.ground;
     this.fallPeak=Math.max(this.fallPeak??oldY,oldY);
@@ -578,6 +659,9 @@ class Run {
         p[a]=p[vel]>0?(a==="x"?o.l:o.n)-R:(a==="x"?o.r:o.s)+R;
         p[vel]=0;
       }
+    }
+    if(p.track&&Math.abs(p.vx*p.track.nz-p.vz*p.track.nx)<.01){
+      p.track=null;p.wallEnded=true;p.wall=0;p.kickTime=0;wall=null;
     }
     p.vy-=dt*(wall?3:21);p.y+=p.vy*dt;
     let floor=portWater(p.x,p.z)?-1.32:Math.max(0,foothill(p.x,p.z));
@@ -622,7 +706,7 @@ class PadInput {
     run.pad={};
     const down=i=>device?.buttons[i]?.pressed;
     const buttons=new Set();
-    for(const [i,key] of [[0,"Space"],[1,"KeyC"],[2,"KeyE"],[3,"KeyF"],[4,"KeyV"],[5,"KeyH"],[7,"KeyG"],[8,"KeyM"],[9,"Start"]]){
+    for(const [i,key] of [[0,"Space"],[1,"KeyC"],[2,"KeyE"],[3,"KeyF"],[4,"KeyV"],[5,"KeyH"],[7,"KeyG"],[8,"KeyM"],[9,"Start"],[10,"ShiftLeft"]]){
       if(down(i))buttons.add(key);
     }
     const old=this.previous;
@@ -640,30 +724,13 @@ class PadInput {
 }
 
 // Per-run state. Loot belongs to a storey, security to its tenant.
-class Survival {
+class Survival extends Expedition {
+ get runScale(){return this.boots?.effect==="speed"?1.18:1}
  constructor(r){
-   this.r=r;this.items=new Map();this.alarm=null;this.debris=[];
+   super();this.r=r;this.items=new Map();this.alarm=null;this.debris=[];
    this.failed=new Set();this.tried=new Set();this.hp=100;this.packs=0;
    this.weapons=[];this.gear=null;this.shield=false;this.ropes=0;
    this.cooldown=0;this.hurt=0;this.attack=0;this.random=Math.random;
- }
- floor(b,f){
-   if(!b||f<0||f>=b.floors)return null;
-   const key=b.index*128+f;
-   if(!this.items.has(key)){
-     const k=b.leases?.[f]?.k??-1,owner=b.owner?.k;
-     const sec=[.14,.2,.055,.1,.085,.14,.16,.11][k]??.08;
-     const chance=.16*(owner===0?1.2:1);
-     const armed=.06*(owner===7?1.2:1);
-     const room={b,f,k,y:f*4,secure:this.random()<sec,loot:[]};
-     if(this.random()<chance)room.loot.push({x:b.x-3,z:b.z+.28,name:"急救包",med:true});
-     if(this.random()<.10)room.loot.push({x:b.x+5.1,z:b.z+.28,name:"能量护盾",shield:true});
-     if(this.random()<armed)room.loot.push({x:b.x+3,z:b.z+.28,name:
-       ["光刃","指虎","教尺","软鞭","冲击手套","法槌","脉冲刃","扳手"][k]||["拳套","短刃","光鞭"][key%3],
-       reach:k===3||key%3===2?3.8:2.8,power:k===5||k===7?3:2});
-     this.items.set(key,room);
-   }
-   return this.items.get(key);
  }
  craft(parts){
    if(parts.length!==3||new Set(parts).size!==3||parts.some(a=>!this.weapons.includes(a)))return false;
@@ -671,9 +738,29 @@ class Survival {
    if(parts.includes(this.gear))this.gear=this.weapons[0]||null;
    this.ropes++;this.r.event("vault");return true;
  }
- laser(){
+ wound(d,power){
+   if(!d.hp)return;
+   d.hp=Math.max(0,d.hp-power);
+   if(!d.hp){const coins=this.roll(3,8);this.money+=coins;this.r.say("守卫离线 +"+coins+" 金币")}
+ }
+ hit(d){
+   const r=this.r,g=this.gear;
+   this.attack=.32;r.p.hit=.28;r.punch=false;this.wound(d,g?.power||1);
+   if(d.hp)r.say("命中守卫 · "+d.hp);
+   if(g?.effect==="drain")this.hp=Math.min(100,this.hp+6);
+   if(g?.effect==="frost")d.frozen=r.time+3;
+   for(const o of this.alarm?.units||[])if(o!==d&&Math.hypot(dist(d,o),d.y-o.y)<5){
+     if(g?.effect==="arc"){this.wound(o,2);o.beam={x:d.x,y:d.y,z:d.z,until:r.time+.2,arc:true}}
+     if(g?.effect==="pulse")o.frozen=r.time+1.3;
+   }
+   r.event("glassHit");
+ }
+ laser(d){
    if(this.shield){this.shield=false;this.r.say("护盾已吸收激光");this.r.event("vault")}
-   else this.damage(14,"守卫脉冲");
+   else{
+     this.damage(Math.round((14+(this.alarm?.tier||0))*(1-(this.armor?.protect||0)/100)),"守卫脉冲");
+     if(d&&this.armor?.effect==="reflect")this.wound(d,2);
+   }
  }
  damage(n,reason){
    this.hp=Math.max(0,this.hp-n);this.hurt=.4;
@@ -773,52 +860,105 @@ class Survival {
    const r=this.r,p=r.p,t=r.time;
    this.hurt=Math.max(0,this.hurt-dt);this.attack=Math.max(0,this.attack-dt);
    if(this.debris.length)this.rubble(dt);
-   if(r.flying){this.room=null;this.alarm=null;return}
+   if(r.flying){this.room=null;this.alarm=null;this.trial=null;this.hunter=null;return}
    if(!this.b||Math.abs(this.b.x-p.x)>15||Math.abs(this.b.z-p.z)>15){
      if(!this.b||t>=this.nextQuery){this.b=r.w.nearest(p.x,p.z);this.nextQuery=t+.12}
    }
-   const b=this.b,inside=Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<10.85;
-   const f=Math.floor((p.y+.06)/4),room=this.room=inside?this.floor(b,f):null;
+   const b=this.b,f=Math.floor((p.y+.06)/4);
+   const u=p.x-b.x,v=p.z-b.z;
+   const inside=Math.max(Math.abs(u),Math.abs(v))<10.85;
+   const inBay=!inside&&Math.max(Math.abs(u),Math.abs(v))<26&&b.wings.some(a=>{
+     if(a.f!==f)return false;
+     const t=((a.side%2?u:v)-a.shift)/a.span,d=(a.side%2?v:u)*(a.side<2?1:-1);
+     return Math.abs(t)<=1&&d>=10.85&&d<11+a.curve(t);
+   });
+   const room=this.room=inside||inBay?this.floor(b,f):null;
+   if(this.trial){
+     if(p.y>=this.trial.y-.04){this.trial=null;this.money+=24;r.say("限时突围完成 · +24 金币")}
+     else if(t>=this.trial.until){this.damage(100,"限时突围失败");return}
+   }
    if(room){
-     for(const a of room.loot)if(!a.taken&&dist(a,p)<1.17&&p.y-room.y<1.4){
-       if(a.shield&&this.shield)continue;
-       a.taken=true;
-       if(a.med)this.packs++;
-       else if(a.shield)this.shield=true;
-       else {this.weapons.push(a);this.gear??=a}
-       r.say("拾取 "+a.name+(a.med?" · H 使用":a.shield?" · 已激活":" · B 背包"));r.event("step");
+     if(room.trial&&!room.core.off&&!this.trial&&r.rule==="escape"&&p.ground){
+       room.trial=false;this.trial={core:room.core,y:room.y+8,until:t+40};
+       r.say("限时突围 · 40 秒内上升 8 米");r.event("alarm");
      }
-     if(room.secure&&t>this.cooldown&&!this.alarm){
+     if(room.live&&!room.core.off&&this.boots?.effect!=="insulated"&&p.ground&&p.y-room.y<.38&&t>=this.nextShock){
+       this.nextShock=t+1.05;this.damage(4+room.tier,"地面漏电");if(r.end)return;
+     }
+     if(room.secure&&!room.core.off&&t>this.cooldown&&!this.alarm&&!room.cleared){
        const s=this.sweep(room),x=p.x-b.x,z=p.z-b.z;
-       if(p.y-room.y<1.85&&((Math.abs(z-s)<.19&&Math.abs(x)<6.8&&p.y-room.y<.38)||
+       if(p.y-room.y<1.85&&((room.tier>=2&&Math.abs(z+3.8)<2.5)||(Math.abs(z-s)<.19&&Math.abs(x)<6.8&&p.y-room.y<.38)||
           (Math.hypot(x-s,z)<1.28&&p.eye>1))){
          const levels=[f-1,f+1].filter(i=>i>=0&&i<b.floors);
-         this.alarm={b,f,until:t+25,units:Array.from({length:4},(_,j)=>{
+         const tier=room.tier;
+         this.alarm={b,f,room,tier,core:room.core,locked:room.lock&&inside&&p.ground&&p.y-room.y<.32&&!r.mode,until:room.lock?Infinity:t+25+4*tier,units:Array.from({length:4+Math.min(tier,3)},(_,j)=>{
            const level=levels[j%levels.length];
-           return {x:b.x+[-5,5,2.6,-2.6][j],y:level*4+1.55,z:b.z+.48,
-             f:level,hp:3,shot:t+1.6+j*.32,speed:5.7+j*.43,phase:j*1.57};
+           return {x:b.x+[-5,5,2.6,-2.6,-6.6,6.6,.75][j],y:level*4+1.55,z:b.z+.48,
+             f:level,hp:3+tier,shot:t+1.6+j*.32,speed:5.7+j*.43+tier*.32,phase:j*1.57,
+             outside:tier>=2&&!room.lock&&j===4};
          })};
+         const patrol=this.alarm.units.find(d=>d.outside);
+         if(patrol){
+           this.alarm.units=this.alarm.units.filter(d=>!d.outside);
+           if(!this.hunter)this.hunter={...patrol,angle:0,b,core:room.core,x:b.x+14.5,z:b.z};
+         }
+         if(this.alarm.locked){
+           this.alarm.units.forEach((d,j)=>{
+             d.f=f;d.x=b.x+(j%2?1:-1)*(2+Math.floor(j/2)*1.8);d.y=f*4+1.5
+           });
+         }else this.alarm.until=t+25+4*tier;
          r.event("alarm");r.say("警报 · 邻层守卫已启动");
        }
      }
    }
+   const drone=this.hunter;
+   if(drone){
+     if(!drone.hp||drone.b!==b&&dist(drone.b,p)>36)this.hunter=null;
+     else if(drone.frozen>t){
+       if(r.punch&&!this.attack&&Math.hypot(dist(p,drone),drone.y-p.y-1.4)<(this.gear?.reach||1.95))this.hit(drone);
+     }else{
+       // Track around the facade rather than teleporting between opposite windows.
+       const aim=Math.atan2(p.z-drone.b.z,p.x-drone.b.x);
+       const delta=aim-drone.angle;
+       drone.angle+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-dt*1.4,dt*1.4);
+       const dx=Math.cos(drone.angle),dz=Math.sin(drone.angle);
+       const offset=11.78/Math.max(Math.abs(dx),Math.abs(dz));
+       drone.x=drone.b.x+offset*dx;drone.z=drone.b.z+offset*dz;
+       drone.y+=clamp(p.y+1.36-drone.y,-dt*9,dt*9);drone.f=f;
+       const gap=Math.hypot(dist(drone,p),drone.y-p.y-1.36);
+       if(gap<12&&Math.abs(drone.y-p.y-1.36)<1.2&&t>drone.shot){
+         drone.shot=t+.22;
+         if(this.visible(drone,p,drone.y)){
+           drone.shot=t+2.25;drone.beam={x:p.x,y:p.y+1,z:p.z,until:t+.17};this.laser(drone);if(r.end)return;
+         }
+       }
+       if(r.punch&&!this.attack&&gap<(this.gear?.reach||1.95)&&this.visible(drone,p,drone.y))this.hit(drone);
+     }
+   }
    const alarm=this.alarm;
    if(!alarm)return;
-   if(t>alarm.until||!alarm.units.some(d=>d.hp)){this.alarm=null;this.cooldown=t+9;return}
+   if(t>alarm.until||!alarm.units.some(d=>d.hp)){
+     if(!alarm.units.some(d=>d.hp))alarm.room.cleared=true;
+     this.alarm=null;this.cooldown=t+9;return
+   }
    for(const d of alarm.units){
-     if(!d.hp||alarm.b!==b||!inside||!room)continue;
+     if(!d.hp)continue;
+     if(d.frozen>t){
+       if(r.punch&&!this.attack&&Math.abs(p.y+1.4-d.y)<1.7&&dist(d,p)<(this.gear?.reach||1.95))this.hit(d);
+       continue;
+     }
+     if(alarm.b!==b||!inside||!room)continue;
      if(this.pursue(d,b,f,dt))continue;
      const range=dist(d,p)||.01;
      // The sentries patrol the unobstructed cross-corridor.
      if(range>1.52)d.x+=clamp(p.x-d.x,-dt*3.8,dt*3.8);
      d.z=b.z+.35+.78*Math.sin(t*2+d.phase);d.y=f*4+1.56+.18*Math.cos(3*t+d.phase);
      if(range<8&&Math.abs(p.z-b.z)<1.65&&t>=d.shot&&t>=(alarm.nextShot||0)){
-       alarm.nextShot=t+.68;
-       d.shot=t+2.35;d.beam={x:p.x,y:p.y+1,z:p.z,until:t+.17};this.laser();if(r.end)return;
+       alarm.nextShot=t+Math.max(.48,.78-alarm.tier*.06);
+       d.shot=t+2.35;d.beam={x:p.x,y:p.y+1,z:p.z,until:t+.17};this.laser(d);if(r.end)return;
      }
-     if(r.punch&&!this.attack&&range<(this.gear?.reach||1.95)){
-       this.attack=.32;p.hit=.28;r.punch=false;
-       d.hp=Math.max(0,d.hp-(this.gear?.power||1));r.say(d.hp?"命中守卫":"守卫离线");r.event("glassHit");
+     if(r.punch&&!this.attack&&range<(this.gear?.reach||1.95)&&this.visible(p,d,d.y)){
+       this.hit(d);
      }
    }
  }

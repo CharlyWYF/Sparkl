@@ -5,6 +5,7 @@ let state="menu",view=0,last=performance.now(),acc=0,quality=1,dirty=true,scale=
 const canvas=$("world"),renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(62,1,.19,1650);
 const light=lighting(renderer,scene,cam),updateScene=construct(scene,light,world);
+const rescueView=rescueFlight(scene);
 const props=activeProps(scene,world,light);
 const drawHands=makeHands(renderer),advanceCity=animatedCity(scene,world,light);
 $("escapeHeight").textContent=world.target;
@@ -20,7 +21,7 @@ beacon.add(new THREE.Mesh(new THREE.CylinderGeometry(3.35,3.35,5.8,36,1,true),ne
 beacon.visible=false;scene.add(beacon);
 const relayCount=(()=>{let n=1,b=world.at(-14,2);while(b.index!==60){b=b.next;n++}return n})();
 const descriptions={
- escape:["在海潮吞没城市之前，<br>沿任意路线登上 "+world.target+" 米。","开始逃生"],
+ escape:["在海潮吞没城市之前，<br>登上 "+world.target+" 米，跳上东侧救援机。","开始逃生"],
  relay:["依次踏入 "+relayCount+" 个天台光环，冲向中央塔。<br>按序打卡，挑战你的个人最佳用时。","开始接力"],
  flight:["沿视线自由飞行，穿过建筑查看内部。<br>空格上升，C 下降，V 切换步行。","开始飞行"],
  free:["用右下角箭头选择探索起点。<br>无涨潮，无时限。","进入城市"]
@@ -97,8 +98,9 @@ $("audio").onclick=()=>{
  $("audio").querySelector("span").textContent=sound.enabled?"音效开启":"已静音";
 };
 function dialog(k){
- $("controls").hidden=k!=="controls";$("prefs").hidden=k!=="prefs";$("info").showModal();
+ $("historyPanel").hidden=k!=="history";$("controls").hidden=k!=="controls";$("prefs").hidden=k!=="prefs";$("info").showModal();
 }
+$("history").onclick=$("bulletin").onclick=()=>dialog("history");
 $("guide").onclick=()=>dialog("controls");$("settings").onclick=()=>dialog("prefs");
 $("close").onclick=()=>$("info").close();
 $("quality").onchange=resize;
@@ -114,6 +116,7 @@ for(const id of ["sens","padSens"]){
  el.oninput=()=>v.textContent=(+el.value).toFixed(2);el.oninput();
 }
 function gameEvent(type,g){
+ if(type==="trade"){openBag(g);return}
  sound.event(type);
  if(type==="fracture"||type==="repair"){
    for(const ref of g.pieces||[]){
@@ -161,6 +164,7 @@ function start(fresh=false,fromPad=false){
    }
  }
  sound.start();state="play";last=performance.now();sample=last;frames=0;acc=0;
+ if((!carry&&fresh)||run.time===0){props(run,0);rescueView(run,cam)}
  $("menu").hidden=true;$("hud").hidden=false;run.keys={};
  clearMouse();
  if(!fromPad)lockMouse();
@@ -171,7 +175,7 @@ function stop(k){
  $("fx").style.background="none";
  const pause=k==="pause",won=k==="win";
  $("title").className="long";$("title").textContent=pause?"暂停":won?"逃生成功":k==="timeout"?"时间耗尽":"被潮水吞没";
- $("kicker").textContent=pause?"逃生任务进行中":won?"已越过安全高度":"逃生失败";
+ $("kicker").textContent=pause?"逃生任务进行中":won?"已完成登机":"逃生失败";
  $("story").textContent=pause?"目标高度 "+world.target+" 米，留意脚下的水位。":won?"你已赶在潮水之前抵达安全高度。":k==="timeout"?"倒计时结束，救援窗口关闭。":"连续触水达 10 秒。注意寻找不同高度的落脚点。";
  $("profile").hidden=false;profile();
  $("stats").textContent="用时 "+formatTime(run.time)+"　最高 "+run.best.toFixed(1)+" m　路程 "+Math.round(run.travel)+" m";
@@ -209,75 +213,10 @@ document.addEventListener("pointerlockchange",()=>{
  if(document.pointerLockElement===canvas&&state!=="play")document.exitPointerLock();
  if(!document.pointerLockElement&&state==="play")stop("pause");
 });
-// Pause the simulation while managing items. Keep selections by item identity,
-// since two pickups of the same model can be used independently.
-const bag=$("bag"),materials=new Set();
-function inventory(){
- const life=run.life;
- $("bagCount").textContent=life.weapons.length+" 件装备";
- $("packUse").textContent="急救包 × "+life.packs+"　回复 50 HP";
- $("packUse").disabled=!life.packs||life.hp===100;
- $("shieldState").textContent=life.shield?"护盾已激活 · 自动抵挡下次激光":"护盾空缺 · 拾取后自动激活";
- $("ropeUse").textContent="绳索 × "+life.ropes+"　瞄准后按 G";
- $("bagHP").textContent=life.hp+" / 100 HP";
- const list=$("weapons");list.replaceChildren();
- function row(a,i){
-   const li=document.createElement("div"),btn=document.createElement("button");
-   btn.textContent=(life.gear===a?"● 已装备　":"○ 装备　")+(a?a.name:"徒手");
-   btn.classList.toggle("equipped",life.gear===a);
-   btn.onclick=()=>{life.gear=a;inventory()};
-   li.append(btn);
-   if(a){
-     const stats=document.createElement("small"),check=document.createElement("input");
-     stats.textContent="威力 "+a.power+"　范围 "+a.reach+" m";
-     check.type="checkbox";check.checked=materials.has(a);
-     check.setAttribute("aria-label","选作材料 "+(i+1)+" "+a.name);
-     check.disabled=!check.checked&&materials.size===3;
-     check.onchange=()=>{if(check.checked)materials.add(a);else materials.delete(a);inventory()};
-     li.append(stats,check);
-   }
-   list.append(li);
- }
- row(null);life.weapons.forEach(row);
- $("craft").disabled=materials.size!==3;
- $("craft").textContent="合成绳索　"+materials.size+" / 3";
- $("craftNote").textContent=materials.has(life.gear)?"已选中当前装备，合成会消耗它。":"勾选任意三件装备，可合成一条 120 米绳索。";
-}
-function openBag(){
- state="bag";clearMouse();run.keys={};run.pad={};run.jump=0;run.use=run.punch=false;
- document.exitPointerLock?.();$("map").hidden=true;
- materials.clear();inventory();bag.showModal();
- sound.update(0,0,false,false);
-}
-function closeBag(){
- if(state!=="bag")return;
- bag.close();clearMouse();state="play";last=performance.now();sample=last;frames=0;acc=0;
- lockMouse();
-}
-$("craft").onclick=()=>{
- if(run.life.craft([...materials])){materials.clear();inventory();$("craftNote").textContent="已收纳 1 条绳索。瞄准建筑按 G。"}
-};
-$("packUse").onclick=()=>{run.life.heal();inventory()};
-$("closeBag").onclick=closeBag;
-bag.oncancel=e=>{e.preventDefault();closeBag()};
+wireBag();
+addEventListener("pointerdown",()=>padMode=false);
+addEventListener("keydown",()=>padMode=false);
 const controller=new PadInput();
-let bagButtons=[];
-function padInventory(pad){
- const previous=bagButtons,now=pad?.buttons.map(b=>b.pressed)||[],pressed=i=>now[i]&&!previous[i];
- bagButtons=now;
- if(!document.hasFocus())return;
- if(state==="play"&&pressed(12)){openBag();return}
- if(state!=="bag")return;
- if(pressed(1)||pressed(9)){closeBag();return}
- const controls=()=>[...bag.querySelectorAll("button:enabled,input:enabled")];
- const list=controls(),i=list.indexOf(document.activeElement);
- if(pressed(0)){
-   list[i]?.click();
-   const next=controls();
-   next[Math.min(i,next.length-1)]?.focus();
- }else if(pressed(12)||pressed(14))list[(i+list.length-1)%list.length].focus();
- else if(pressed(13)||pressed(15))list[(i+1)%list.length].focus();
-}
 function pollController(dt){
  let pad=null;
  try{
@@ -287,10 +226,11 @@ function pollController(dt){
  const label=pad?"手柄已连接 · Start 开始 / 暂停":"手柄未连接 · 按任意手柄键连接";
  if(status.textContent!==label)status.textContent=label;
  const bagWasOpen=state==="bag";
- padInventory(pad);
+ const wasInfo=$("info").open,wasPlay=state==="play";
+ padMenus(pad);
  const padGain=+$("padSens").value;
- controller.update(pad,run,state==="play"&&!bagWasOpen,dt,(x,y)=>look(x*padGain,y*padGain),()=>{
-   if(!document.hasFocus()||$("info").open||state==="bag"||bagWasOpen)return;
+ controller.update(pad,run,state==="play"&&wasPlay&&!bagWasOpen,dt,(x,y)=>look(x*padGain,y*padGain),()=>{
+   if(!document.hasFocus()||wasInfo||$("info").open||state==="bag"||bagWasOpen)return;
    if(state==="play")stop("pause");
    else start(false,true);
  });
@@ -464,6 +404,7 @@ function radar(full){
    }
  }
  ctx.translate(p.x,p.z);
+ if(run.rescue){ctx.fillStyle="#ff743a";ctx.beginPath();ctx.arc(run.rescue.x-p.x,run.rescue.z-p.z,4.5,0,Math.PI*2);ctx.fill()}
  const scale=full?1/.69:1/2.15;ctx.scale(scale,scale);
  if(full){
    const side=p.x>490?-1:1;
@@ -477,7 +418,7 @@ function radar(full){
  ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.stroke();ctx.fillStyle="#00e4ef";ctx.fill();
  ctx.restore();
 }
-const hints={swing:"E　抓住悬杆",ladder:"E　攀爬",line:"E　搭乘滑索",pad:"空格　跳板起跳",drop:"空格　跃入沙坑"};
+const hints={chest:"E　打开补给箱",store:"E　进入补给站",slots:"E　三连摇奖",node:"E　破坏供电源",swing:"E　抓住悬杆",ladder:"E　攀爬",line:"E　搭乘滑索",pad:"空格　跳板起跳",drop:"空格　跃入沙坑"};
 function hud(){
  const p=run.p,b=world.nearest(p.x,p.z);
  const venue=portWater(p.x,p.z)?"岬湾港":Math.abs(p.z+100)<15&&Math.abs(p.x)<66?"北站":Math.abs(p.z-104)<24&&Math.abs(p.x)<64?"南岸商场":Math.abs(p.x+104)<22&&Math.abs(p.z)<57?"西岸博物馆":arena.coords(p.x,p.z)[1]<24?"东岸体育场":dist(p,b)>21?"滨海公园":b.buildingSite?"施工楼":b.owner?b.owner.zh:uses[b.use];
@@ -490,13 +431,31 @@ function hud(){
  const life=run.life,hp=$("health").firstChild;
  hp.style.width=life.hp+"%";hp.style.background=life.hp<=30?"#ff603d":"#87f2d6";
  $("hpValue").textContent=life.hp+" / 100 HP";
- $("shieldHUD").textContent=life.shield?"◆ 护盾就绪":"◇ 无护盾";
- if(!life.ropes||run.mode||run.flying)life.aim=null;
+ if(!life.ropes&&!life.long||run.mode||run.flying)life.aim=null;
  else if(run.time>=(life.nextAim||0)){life.aim=run.anchor();life.nextAim=run.time+.09}
- $("aim").textContent=life.aim?"G　"+life.aim.d.toFixed(1)+" m":"";
- $("loadout").textContent=(life.gear?.name||"徒手")+"　急救包 "+life.packs+" [H]　绳索 "+life.ropes+" [G]";
+ $("aim").textContent=life.aim?(padMode?"RT　":"G　")+life.aim.d.toFixed(1)+" m":"";
+ $("armorLine").classList.toggle("active",life.shield);
+ $("shieldHUD").textContent=(life.shield?"护盾就绪":"护盾空缺")+"　"+(life.armor?"甲 "+life.armor.protect+"%":"");
+ const label=(life.gear?.name||"徒手")+"|"+life.packs+"|"+life.ropes+"|"+life.money+"|"+!!life.long+"|"+padMode;
+ if($("loadout").dataset.last!==label){
+   $("loadout").dataset.last=label;
+   $("loadout").innerHTML="<div>"+icon("credit")+life.money+"</div><div>"+icon("med")+life.packs+" <kbd>"+(padMode?"RB":"H")+"</kbd></div><div>"+icon("rope")+(life.long?"180 m":life.ropes)+" <kbd>"+(padMode?"RT":"G")+"</kbd></div><div>"+icon(life.gear?weaponGlyph(life.gear):"fist")+(life.gear?.name||"徒手")+"</div>";
+   $("nav").lastElementChild.textContent=padMode?"↑ 北　View 城市地图":"↑ 北　M 城市地图";
+   $("gear").lastElementChild.textContent=padMode?"↑ 背包":"B 背包";
+ }
+ const room=life.room;
+ let brief="";
+ if(room?.core.first>=10){
+   const core=room.core,points=core.points.filter(q=>!q.off);
+   brief=core.off?"安保已停用":("电源 "+(3-points.length)+"/3 · "+points.map(q=>(q.f+1)+"F").join(" "));
+   if(room.live&&!core.off)brief=life.boots?.effect==="insulated"?"绝缘保护 · "+brief:"地面带电 · "+brief;
+   if(room.shop)brief="补给站 · 青色商店 / 金色摇奖";
+ }
+ if(life.hunter)brief="外墙追踪 · "+brief;
+ if(life.trial)brief="限时突围　"+Math.ceil(life.trial.until-run.time)+" s　升至 "+life.trial.y+" m　"+brief;
+ $("brief").textContent=brief;
  $("hud").style.boxShadow=life.hurt?"inset 0 0 90px #ff311888":"none";
- if(!run.wet&&life.alarm)$("warn").textContent="警报　"+life.alarm.units.filter(d=>d.hp).length+" 架　"+[...new Set(life.alarm.units.filter(d=>d.hp).map(d=>(d.f+1)+"F"))].join(" / ")+"　"+Math.ceil(life.alarm.until-run.time)+"s";
+ if(!run.wet&&life.alarm)$("warn").textContent="警报　"+life.alarm.units.filter(d=>d.hp).length+" 架　"+[...new Set(life.alarm.units.filter(d=>d.hp).map(d=>(d.f+1)+"F"))].join(" / ")+"　"+(life.alarm.locked?"隔离封锁":Math.ceil(life.alarm.until-run.time)+"s");
  const tip=run.flying?"空格 ↑　 C ↓　 Shift 加速　 滚轮调速　 V 步行":run.mode?(run.mode.type==="hang"?(run.mode.covered?"上方受阻　 A / D 横移　 S 松手":"A / D 横移　 W 撑起　 S 松手"):run.mode.type==="swing"?"W / S 蓄势　 空格 腾跃　 E 松手":run.mode.type==="ladder"?(run.mode.a.kind==="shaft"?"E　就近楼层出井　 S 下行":"S 下行　 空格 脱离"):""):run.near?(run.near.type==="door"?"E　"+(run.near.a.open?"关门":"开门")+" · "+run.near.a.name:run.near.a.kind==="shaft"?"E　攀爬电梯井":run.near.a.kind==="crane"?"E　攀登塔吊":hints[run.near.type]):run.glass?"左键 / F　破窗":world.districts3d.ducts.some(d=>Math.abs(p.z-d.z)<1.4&&Math.abs(p.x-d.x)<d.len/2+2.4&&Math.abs(p.y-slopeY(d,p.x,p.z))<.6)?"按住 C　钻入通风管":run.time<15&&p.y<.3?"Shift 疾跑　 F 破窗　 E 互动　 M 地图":"";
  const museum=world.districts3d.museum;
  const inHall=!run.flying&&!run.mode&&Math.abs(p.x+104)<18&&Math.abs(p.z)<52&&p.y>=7.98&&p.y<10.5;
@@ -512,13 +471,14 @@ function hud(){
  if(c&&!run.flying&&!run.mode){
    const id=run.near?.type==="terminal"?run.near.a.id+1:0;
    const lights=[0,1,2].map(i=>c.code&(1<<i)?"●":"○").join(" ");
-   puzzle=c.ready?(run.near?.type==="car"?"E　呼叫 / 乘坐升降机":"供电恢复 · 返回升降台"):
-     (id?"E　切换 "+id+" 号　":"")+(c.route===9?"依次启动 "+c.order.map(i=>i+1).join(" → ")+"　"+c.code+"/3":
+   puzzle=c.ready?(run.near?.type==="car"?"E　呼叫 / 乘坐 · S + E 下行":"供电恢复 · 返回升降台"):
+     (id?"E　切换 "+id+" 号　":"")+(c.phase||c.route===9?(c.phase?"复核电路 ":"依次启动 ")+c.order.map(i=>i+1).join(" → ")+"　"+c.code+"/"+c.order.length:
      c.route===10?"联动相邻灯 · 点亮两端　"+lights:"9 秒内点亮三盏灯　"+lights+(c.code?"　"+Math.ceil(c.until-run.time)+"s":""));
  }
- $("prompt").textContent=puzzle||tip;
+ const help=run.near?.custom?hints[run.near.type]:run.mode?.type==="lift"?"空格　脱离升降台":puzzle||tip;
+ $("prompt").textContent=padMode?(help||"").replace(/空格/g,"A").replace(/Shift/g,"L3").replace(/滚轮/g,"方向键").replace(/\bE\b/g,"X").replace(/\bC\b/g,"B").replace(/\bF\b/g,"Y"):help||"";
  const peaks=world.ranking.slice(0,3);
- const target=run.gates[run.gate]||peaks.reduce((a,b)=>dist(a,p)<dist(b,p)?a:b);
+ const target=run.rescue||run.gates[run.gate]||peaks.reduce((a,b)=>dist(a,p)<dist(b,p)?a:b);
  beacon.visible=run.rule==="relay";beacon.position.set(target.x,target.h,target.z);
  const to=V(target.x,run.rule==="escape"?world.target:target.h+2,target.z).sub(cam.position),d=to.length(),mark=$("destination");
  const rel=to.applyQuaternion(cam.quaternion.clone().invert());
@@ -528,7 +488,7 @@ function hud(){
  const fit=Math.max(1,Math.abs(u)/.81,Math.abs(v)/.78);
  mark.style.left=(50+u/fit*50)+"%";mark.style.top=Math.max(Math.abs(u/fit)<.48?innerHeight*.03+124:68,(.5+.5*v/fit)*innerHeight)+"px";
  mark.hidden=run.overtime||run.flying||run.rule==="flight";
- mark.lastChild.textContent=(run.rule==="relay"?"接力 "+(run.gate+1)+"/"+run.gates.length:target.index===60?"中央塔":target.i<0?"西湾塔":"东岸塔")+" "+Math.ceil(d)+" m";
+ mark.lastChild.textContent=(run.rule==="relay"?"接力 "+(run.gate+1)+"/"+run.gates.length:run.rescue?"跃上救援机":target.index===60?"中央塔":target.i<0?"西湾塔":"东岸塔")+" "+Math.ceil(d)+" m";
  const submerged=run.water>cam.position.y;
  $("fx").style.background=submerged?"#006e9299":run.wet?"radial-gradient(ellipse,transparent 37%,#008cafb0)":"radial-gradient(ellipse,transparent 58%,#07213042)";
  const fullMap=!!run.input().KeyM;
@@ -553,8 +513,10 @@ function loop(now){
    applyMouse();
    look(((k.ArrowRight?1:0)-(k.ArrowLeft?1:0))*dt*2.35,((k.ArrowDown?1:0)-(k.ArrowUp?1:0))*dt*1.75);
    acc+=dt;
-   while(acc>=1/120){run.step(1/120);acc-=1/120}
-   particles(dt);camera(dt);hud();props(run,dt);
+   while(acc>=1/120&&state==="play"){run.step(1/120);acc-=1/120}
+   if(state!=="play"){requestAnimationFrame(loop);return}
+   particles(dt);camera(dt);hud();props(run,dt);rescueView(run,cam);
+   $("hud").classList.toggle("cinema",!!run.extraction);
    sound.update(Math.hypot(run.p.vx,run.p.vz),run.time,$("music").checked,true);
    if(run.end)stop(run.end);
  }
@@ -563,7 +525,7 @@ function loop(now){
    if(state==="menu")tour();
    light.setTime($("daytime").value,$("weather").value==="rain",run.time/TIME);
    advanceCity(now/1000,run,light.basic.uniforms.night.value);updateScene(cam.position,quality);light.draw(state==="menu"?-4:run.water,now/1000,quality);
-   if(playing&&!run.flying)drawHands(run,dt,$("motion").checked);
+   if(playing&&!run.flying&&!run.extraction)drawHands(run,dt,$("motion").checked);
    $("loading").hidden=true;dirty=false;
  }
  requestAnimationFrame(loop);

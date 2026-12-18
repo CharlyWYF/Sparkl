@@ -1,5 +1,5 @@
 const fs=require("fs"),assert=require("node:assert/strict");
-const {city,Run,PadInput,TIME,GOAL,seaAt,ornaments,landscape,arena}=new Function("V",["blocks","identity","plans","city","runner","details"].map(n=>fs.readFileSync(n+".js","utf8")).join("\n")+"\nreturn {city,Run,PadInput,TIME,GOAL,seaAt,ornaments,landscape,arena};")((x,y,z)=>({x,y,z,distanceTo:v=>Math.hypot(v.x-x,v.y-y,v.z-z)}));
+const {city,Run,PadInput,TIME,GOAL,seaAt,ornaments,landscape,arena}=new Function("V",["blocks","identity","plans","city","expedition","runner","details"].map(n=>fs.readFileSync(n+".js","utf8")).join("\n")+"\nreturn {city,Run,PadInput,TIME,GOAL,seaAt,ornaments,landscape,arena};")((x,y,z)=>({x,y,z,distanceTo:v=>Math.hypot(v.x-x,v.y-y,v.z-z)}));
 const w=city(),r=new Run(w),noop=()=>{};
 
 const step=(seconds)=>{for(let i=0;i<seconds*120;i++)r.step(1/120)};
@@ -18,13 +18,15 @@ r.press("Space");step(.1);assert(r.p.y>.5&&!r.p.slide);
 const tower=w.at(0,0);
 free(0,8,0);
 const room=r.life.floor(tower,2);
-room.secure=true;room.loot.push({name:"急救包",med:true,x:0,z:0},{name:"护盾",shield:true,x:0,z:0},{name:"备用",shield:true,x:0,z:0});
-r.time=(Math.PI-2)/1.55;step(.02);assert.equal(r.life.packs,1);
+room.secure=true;room.loot=["med","shield","shield"].map((kind,i)=>({x:0,z:0,y:8,reward:{kind,name:kind}}));
+r.time=(Math.PI-2)/1.55;step(.02);assert.equal(r.life.packs,0);
+function interact(){r.press("KeyE");step(.02);r.keys.KeyE=false}
+interact();interact();interact();assert.equal(r.life.packs,1);
 assert.equal(r.life.alarm.units.length,4);assert(r.life.shield&&!room.loot.at(-1).taken);
 r.life.laser();assert(!r.life.shield);assert.equal(r.life.hp,100);
 r.life.laser();assert.equal(r.life.hp,86);
 r.press("KeyH");assert.equal(r.life.hp,100);
-step(.03);assert(r.life.shield);
+interact();assert(r.life.shield);
 const team=r.life.alarm.units;
 step(6);
 assert(team.some(d=>d.f===2),"pursuit via service core");
