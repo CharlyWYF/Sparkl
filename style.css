@@ -233,31 +233,27 @@ input[type=range]{width:50%}input[type=checkbox]{width:23px;height:23px}
 #map{top:54%;max-width:95vw;white-space:normal;font-size:clamp(10px,1.1vw,14px)}
 #limbs{position:absolute;inset:0;z-index:-1}
 #fps{font:12px var(--mono);color:#cce1ed}
-#profile{position:absolute;right:4vw;top:50%;width:min(46vw,860px);padding:clamp(18px,1.5vw,26px) clamp(18px,1.7vw,28px) clamp(14px,1.2vw,20px);transform:translateY(-50%);background:linear-gradient(155deg,rgba(19,42,60,.9),rgba(7,19,29,.94) 62%,rgba(6,15,24,.96));border:1px solid #ffffff26;border-radius:14px;backdrop-filter:blur(18px) saturate(1.08);box-shadow:0 5px 0 -1px #05101a,0 6px 0 0 #ffffff1c,0 28px 60px #00000073,inset 0 1px 0 #ffffff30}
-#profile::before{content:"";position:absolute;left:clamp(18px,1.7vw,28px);right:clamp(18px,1.7vw,28px);top:0;height:2px;border-radius:0 0 2px 2px;background:linear-gradient(90deg,var(--fire),#ff8a57 24%,transparent 72%);opacity:.92;pointer-events:none}
-.profileHead{display:flex;align-items:center;justify-content:space-between;gap:14px}
-.profileHead .kicker{font-size:clamp(11px,.92vw,14px)}
-.profileHead em{font:600 10px var(--mono);font-style:normal;letter-spacing:.26em;color:#ffffff59;white-space:nowrap}
-.profileStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:clamp(12px,1.3vw,18px) 0 clamp(10px,1vw,14px);border-top:1px solid #ffffff14;border-bottom:1px solid #ffffff14}
-.pStat{padding:clamp(10px,1vw,15px) clamp(12px,1.2vw,20px);min-width:0}
-.pStat+.pStat{border-left:1px solid #ffffff14}
+#profile{position:absolute;right:4vw;top:50%;width:min(46vw,860px);padding:clamp(14px,1.25vw,22px) clamp(16px,1.5vw,26px) clamp(12px,1vw,18px);transform:translateY(-50%);background:linear-gradient(155deg,rgba(18,40,58,.52),rgba(7,19,29,.56) 58%,rgba(5,14,23,.64));border:1px solid #ffffff24;border-radius:14px;backdrop-filter:blur(14px) saturate(1.08);box-shadow:0 5px 0 -1px #05101a7a,0 6px 0 0 #ffffff1a,0 24px 54px #00000059,inset 0 1px 0 #ffffff2b}
+#profile::before{content:"";position:absolute;left:clamp(16px,1.5vw,26px);right:clamp(16px,1.5vw,26px);top:0;height:2px;border-radius:0 0 2px 2px;background:linear-gradient(90deg,var(--fire),#ff8a57 24%,transparent 72%);opacity:.92;pointer-events:none}
+.profileStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 clamp(10px,.9vw,14px);border-bottom:1px solid #ffffff17}
+.pStat{padding:clamp(4px,.5vw,8px) clamp(12px,1.2vw,20px) clamp(10px,.9vw,14px);min-width:0}
+.pStat+.pStat{border-left:1px solid #ffffff17}
 .pStat:first-child{padding-left:2px}
-.pStat span{display:flex;align-items:center;gap:7px;font:700 clamp(11px,.86vw,13px) var(--mono);letter-spacing:.18em;color:#93adbe;white-space:nowrap}
-.pStat span::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
+.pStat span{display:flex;align-items:center;gap:8px;font:800 clamp(14px,1.12vw,17px) var(--mono);letter-spacing:.1em;color:#c9dce8;white-space:nowrap;text-shadow:0 1px 8px #00000059}
+.pStat span::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 12px currentColor}
 .pStat.now span::before{color:#f2fbff}
 .pStat.tide span::before{color:#63e0ff}
 .pStat.goal span::before{color:#ff7a45}
-.pStat div{display:flex;align-items:baseline;gap:4px;margin-top:6px;min-width:0}
-.pStat b{font:900 clamp(23px,2.25vw,38px)/1 var(--mono);letter-spacing:-.02em;white-space:nowrap}
-.pStat i{font:700 clamp(11px,.82vw,13px) var(--mono);font-style:normal;letter-spacing:.06em;opacity:.55}
-.pStat.now b{color:#f6fcff;text-shadow:0 0 22px #9fdfff4d}
-.pStat.tide b{color:#7fe6ff;text-shadow:0 0 22px #4fd5ff3d}
-.pStat.goal b{color:#ff8652;text-shadow:0 0 22px #ff501e4d}
-.profileChart{padding:clamp(6px,.55vw,9px) clamp(4px,.4vw,7px);border:1px solid #ffffff12;border-radius:10px;background:linear-gradient(180deg,#06111b9c,#07141f38)}
+.pStat div{display:flex;align-items:baseline;gap:5px;margin-top:clamp(5px,.5vw,8px);min-width:0}
+.pStat b{font:900 clamp(27px,2.55vw,43px)/1 var(--mono);letter-spacing:-.02em;white-space:nowrap}
+.pStat i{font:700 clamp(12px,.92vw,15px) var(--mono);font-style:normal;letter-spacing:.06em;opacity:.6}
+.pStat.now b{color:#f6fcff;text-shadow:0 0 24px #9fdfff4d}
+.pStat.tide b{color:#7fe6ff;text-shadow:0 0 24px #4fd5ff3d}
+.pStat.goal b{color:#ff8652;text-shadow:0 0 24px #ff501e4d}
+.profileChart{padding:clamp(5px,.45vw,8px) clamp(3px,.3vw,6px);border:1px solid #ffffff14;border-radius:10px;background:linear-gradient(180deg,#06111b66,#07141f24)}
 #section{width:100%;height:auto;display:block}
-#floorInfo{margin-top:clamp(9px,.9vw,13px);font:600 clamp(11px,.82vw,13px)/1.5 var(--mono);letter-spacing:.06em;color:#93adbe}
-@media(max-width:920px){#profile{width:42vw;right:2vw}main{width:min(560px,58vw)}#go{padding:0 18px 0 22px}#settings{padding:0 16px}}
-@media(max-width:760px),(max-height:550px){#profile{padding:14px 15px 12px;border-radius:12px}.profileHead em{display:none}.pStat{padding:8px 10px}.pStat:first-child{padding-left:0}.pStat span{font-size:10px;letter-spacing:.12em}.pStat b{font-size:21px}#floorInfo{margin-top:8px;font-size:10px}}
+@media(max-width:920px){#profile{width:46vw;right:2vw}main{width:min(560px,58vw)}#go{padding:0 18px 0 22px}#settings{padding:0 16px}}
+@media(max-width:760px),(max-height:550px){#profile{padding:12px 14px 10px;border-radius:12px}.pStat{padding:4px 10px 9px}.pStat:first-child{padding-left:0}.pStat span{font-size:12px;letter-spacing:.06em}.pStat b{font-size:23px}}
 @media(max-width:760px),(max-height:550px){.keys{grid-template-columns:1fr}.brand{font-size:15px}.brand svg{width:32px}footer{justify-content:flex-end}#tour button{width:35px;height:35px;min-width:35px}#district{font-size:13px}#story{font-size:13px}main{top:auto;bottom:5vh;transform:none;width:min(470px,74vw)}.menuActions{margin-top:12px;gap:9px}#modeOpen{height:142px;border-radius:11px}.modePreviewBody{left:18px;right:16px;bottom:13px;gap:5px}.modePreviewTitle strong{font-size:21px}.modePreviewTitle em{font-size:8px}#modeOpen .modeNo{left:18px;top:12px;font-size:10px}#modeOpen .modeSwitch{right:16px;bottom:14px;font-size:11px;gap:4px}#modeOpen .modeSwitch>svg{width:12px;height:12px}#modeOpen .modeSwitch .padGlyph.icon.inline{height:16px}#modeOpen .modeStats{font-size:14px;gap:9px}#modeOpen .modeStats svg{width:16px;height:16px;flex-basis:16px}#modeOpen .modeStats i{height:12px}.row{gap:8px}#go{height:52px;gap:12px;padding:0 13px 0 17px;font-size:16px;border-radius:10px}.goEnd{gap:7px}.goKey{width:34px;height:34px;flex-basis:34px}.goKey .padGlyph.icon.inline{height:23px}#go .goArrow{width:19px;height:19px}#settings{height:52px;padding:0 13px;font-size:13px;border-radius:10px}#settings svg{width:19px;height:19px}#restart{height:52px;padding:0 12px;font-size:13px;border-radius:10px}#restart svg{width:18px;height:18px}#bulletin{height:32px;padding:0 10px 0 5px}#nav{bottom:2%}}
 
 

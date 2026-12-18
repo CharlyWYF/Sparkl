@@ -952,8 +952,7 @@ function profile(){
  $("profWater").textContent=run.water.toFixed(1);
  $("profTarget").textContent=goal==null?"任意":goal;
  $("profTargetUnit").hidden=goal==null;
- $("floorInfo").textContent="当前位置所在街区 · 东西向剖面"+(!run.overtime&&run.rule==="escape"?"　·　剩余 "+formatTime(Math.ceil(TIME-run.time)):"");
- const W=1040,H=520,L=88,R=1002,T=32,B=480,plotW=R-L,plotH=B-T;
+ const W=1040,H=450,L=84,R=1018,T=24,B=418,plotW=R-L,plotH=B-T;
  const cur=route.indexOf(b),n=route.length,step=plotW/Math.max(1,n);
  const topH=route.reduce((m,a)=>Math.max(m,a.h),0);
  const maxY=Math.max(40,Math.ceil(Math.max(GOAL,topH,run.water+12,goal||0)/40)*40);
@@ -1012,17 +1011,5 @@ function profile(){
    ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(mx,my,1.7,0,Math.PI*2);ctx.fill();ctx.restore();
  }
  ctx.restore();
- const pill=(right,y,text,color,fill,stroke)=>{
-   ctx.save();
-   ctx.font='700 19px Consolas,"Microsoft YaHei",monospace';
-   const w=Math.ceil(ctx.measureText(text).width)+26,h=32;
-   const x=right-w,yy=clamp(y-h/2,T+2,B-h-2);
-   ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=1;
-   ctx.beginPath();ctx.roundRect(x,yy,w,h,9);ctx.fill();ctx.stroke();
-   ctx.fillStyle=color;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,x+w/2,yy+h/2+1);
-   ctx.restore();
- };
- if(goal!=null&&goal<=maxY)pill(R-8,Y(goal),"目标 "+goal+" m","#ffb08f","rgba(36,15,8,.9)","rgba(255,128,76,.55)");
- pill(R-8,wy,"潮位 "+run.water.toFixed(1)+" m","#a8efff","rgba(5,27,40,.9)","rgba(104,226,255,.45)");
 }
 requestAnimationFrame(loop);
