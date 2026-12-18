@@ -14,18 +14,40 @@ const {pathToFileURL}=require('url');
  console.log(await page.evaluate(()=>{const gl=renderer.getContext();return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL)}));
  const assert=require("node:assert/strict");
  await snap("dispatch");
- await page.click("#history");await page.waitForSelector("#historyPanel");await page.click("#close");
+ await page.click("#bulletin");await page.waitForSelector("#historyPanel");await page.click("#close");
  // Exercise the same edge-triggered inputs as a standard browser gamepad.
  await page.evaluate(()=>{
    window.padTap=i=>{
      const pad={axes:[0,0,0,0],buttons:Array.from({length:16},(_,n)=>({pressed:n===i}))};
      padMenus(pad);pad.buttons[i].pressed=false;padMenus(pad);
    };
-   $("settings").focus();padTap(0);$("weather").focus();padTap(15);
+   $("settings").focus();padTap(0);
  });
+ await page.waitForSelector("#settingsOverlay[open]");
+ await page.evaluate(()=>padTap(5)); // 游戏 → 操作
+ // Keyboard rebinding: A starts capture, the next key is saved.
+ await page.evaluate(()=>document.querySelector('.bindBtn[data-key="jump"]').focus());
+ await page.evaluate(()=>padTap(0));
+ await page.keyboard.press("k");
+ assert.deepEqual(await page.evaluate(()=>[keyBindings.jump,keyCode("KeyK")]),[["KeyK"],"Space"]);
+ await page.evaluate(()=>padTap(0));
+ await page.keyboard.press("Space");
+ assert.equal(await page.evaluate(()=>keyBindings.jump[0]),"Space");
+ // Gamepad rebinding works the same way on its own rows.
+ await page.evaluate(()=>document.querySelector('.bindBtn[data-action="jump"]').focus());
+ await page.evaluate(()=>{padTap(0);padTap(6)});
+ assert.equal(await page.evaluate(()=>padBindings.jump),6);
+ await page.evaluate(()=>{padTap(0);padTap(0)});
+ assert.equal(await page.evaluate(()=>padBindings.jump),0);
+ // RB / LB switch top-level categories; D-pad selects a full-width row.
+ await page.evaluate(()=>padTap(5));
+ assert.equal(await page.evaluate(()=>$("settingsTabs").querySelector(".chosen").dataset.page),"video");
+ await page.evaluate(()=>{padTap(13);padTap(13);padTap(13);padTap(15)});
  assert.equal(await page.evaluate(()=>$("weather").value),"rain");
- await page.evaluate(()=>{padTap(14);padTap(1)});
- await page.waitForSelector("#info",{state:"hidden"});
+ await page.evaluate(()=>{padTap(5);padTap(4)});
+ assert.equal(await page.evaluate(()=>$("settingsTabs").querySelector(".chosen").dataset.page),"video");
+ await page.evaluate(()=>padTap(1));
+ await page.waitForSelector("#settingsOverlay",{state:"hidden"});
  await page.click("#go");await page.waitForFunction(()=>state==="play");
  await page.evaluate(()=>{
    Object.assign(run.p,{x:-3,z:0,y:196,yaw:Math.PI,ground:true});
@@ -75,8 +97,7 @@ const {pathToFileURL}=require('url');
  await page.evaluate(()=>{run.life.packs=0;for(const k of ["frost","arc","drain","pulse"])run.life.take(catalog(k));run.life.gear=run.life.weapons.at(-2);Object.assign(run.p,{x:12,z:0,y:world.target,yaw:Math.PI/2,pitch:.08,ground:true})});
  await page.waitForTimeout(900);await snap("eastgate");
  console.log("HUD fps",await page.evaluate(()=>$("fps").textContent));
- await page.evaluate(()=>{Object.assign(run.p,{x:12,y:world.target,z:0,ground:true,vx:0,vy:0,vz:0});run.press("KeyW");run.press("ShiftLeft");});
- await page.waitForFunction(()=>run.p.x>12.5);
+ await page.evaluate(()=>{const a=run.rescue;Object.assign(run.p,{x:a.x,y:world.target,z:a.z,ground:true,vx:0,vy:0,vz:0});run.keys.KeyW=false;run.keys.ShiftLeft=false});
  await page.keyboard.press("Space");await page.waitForFunction(()=>run.extraction>1,null,{timeout:6000});await snap("depart");
  await page.waitForFunction(()=>state==="win",null,{timeout:16000});await snap("rescued");
  if(errors)throw Error("WebGL errors: "+errors);

@@ -36,6 +36,16 @@ function openBag(type="arms",offer=null){
  materials.clear();inventory();$("bag").showModal();
  $("tabs").querySelector(".chosen").focus();sound.update(0,0,false,false);
 }
+function updateBagClose(){
+ const label=incoming?.chest?"保留原物品":"返回游戏";
+ $("closeBag").innerHTML=label+"　"+(padMode?padGlyph(1,"inline"):"B");
+}
+function bagHintText(text){
+ const safe=String(text).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+ return safe
+  .replace(/G\s*\/\s*RT/g,"G / "+padActionGlyph("grapple","inline"))
+  .replace(/G\s*或\s*RT/g,"G 或 "+padActionGlyph("grapple","inline"));
+}
 function closeBag(){
  if(state!=="bag"||spinning)return;
  $("bag").close();clearMouse();state="play";last=sample=performance.now();frames=0;acc=0;
@@ -52,7 +62,6 @@ function inventory(message=""){
    incoming={prize:shop.pending,item:shop.pending.reward};pageKind="manage";chosenDrop=null;
  }
  const arms=pageKind==="arms",casino=pageKind==="slots";
- $("closeBag").textContent="返回游戏　B";
  $("bagTitle").textContent=shop?(shop.large?"50F　高区补给站":"30F　中继补给站"):"行动背包";
  $("bagCount").textContent=l.used+" / "+l.limit+"　已用格数";
  $("balance").innerHTML=icon("credit")+" "+l.money;
@@ -61,8 +70,8 @@ function inventory(message=""){
  $("packUse").disabled=!!incoming||!l.packs||l.hp>=100;
  if(incoming){
    $("bagTitle").textContent=(l.used>=l.limit?"背包已满":"领取奖励")+" · "+incoming.item.name;
-   $("closeBag").textContent=incoming.chest?"保留原物品　B":"返回游戏　B";
  }
+ updateBagClose();
  $("shieldState").textContent=l.shield?"护盾就绪":"无护盾";
  $("ropeUse").textContent="牵引绳 × "+l.ropes+(l.long?"　180 m 就绪":"");
  tabs.replaceChildren();grid.replaceChildren();grid.hidden=casino;reels.hidden=!casino;
@@ -74,7 +83,7 @@ function inventory(message=""){
    btn.classList.toggle("chosen",id===pageKind);tabs.append(btn);
  }
  const action=$("craft"),note=$("craftNote");
- note.textContent=message;action.hidden=false;action.disabled=false;
+ note.innerHTML=bagHintText(message);action.hidden=false;action.disabled=false;
  function cell(a,fn,caption){
    const tile=document.createElement("div");tile.className="tile q"+(a?.quality||0);
    const name=a?.name||"徒手",stats=a?.power?"威力 "+a.power+" · "+a.reach+" m":a?.protect&&!a?.desc?"减伤 "+a.protect+"%":"";
@@ -99,9 +108,9 @@ function inventory(message=""){
    const a=incoming?.item;
    const stats=a?.power?"威力 "+a.power+" · "+a.reach+" m":a?.protect?"减伤 "+a.protect+"%":a?.desc||"";
    const price=incoming?.purchase?" · "+a.price+" 金币":"";
-   note.textContent=message||(chosenDrop?"将永久丢弃 1 件「"+chosenDrop.name+"」"+(swap?"，换取「"+a.name+"」"+price:"，不返还金币"):
+   note.innerHTML=bagHintText(message||(chosenDrop?"将永久丢弃 1 件「"+chosenDrop.name+"」"+(swap?"，换取「"+a.name+"」"+price:"，不返还金币"):
      swap?[stats+price,incoming.chest?"返回可将奖励留在箱中":incoming.prize?"暂存于本机，领取后可继续摇奖":"切回采购可取消交易"].filter(Boolean).join("　"):
-     options.length?"选择要丢弃的物品，再确认。丢弃不会获得金币。":"背包为空");
+     options.length?"选择要丢弃的物品，再确认。丢弃不会获得金币。":"背包为空"));
    action.textContent=swap?(free?"领取奖励":incoming.purchase?"丢弃并购买":"确认替换"):"确认丢弃";
    action.disabled=needChoice&&!chosenDrop;
    action.onclick=()=>{
@@ -123,7 +132,7 @@ function inventory(message=""){
    reels.className="";
    reels.innerHTML='<div class="machine">'+[0,1,2].map(()=>'<div class="window"><div>◆</div></div>').join("")+'</div><strong>三连线即中奖</strong>';
    action.textContent="摇奖　50";action.disabled=l.money<50;
-   note.textContent=l.used>=l.limit?"背包已满 · 物品奖可暂存在本机":"中奖 90% · 平均返还 60 金币 · 最高 500 · 无保底";
+   note.innerHTML=bagHintText(l.used>=l.limit?"背包已满 · 物品奖可暂存在本机":"中奖 90% · 平均返还 60 金币 · 最高 500 · 无保底");
    action.onclick=()=>{
      const result=l.spin(shop);if(!result)return;spinning=true;action.disabled=true;
      $("closeBag").disabled=true;reels.className="";reels.lastChild.textContent="滚动中";
@@ -141,7 +150,7 @@ function inventory(message=""){
        $("balance").innerHTML=icon("credit")+" "+l.money;
        reels.lastChild.textContent=result.label;reels.className=result.coins===500?"jackpot":result.symbol>=0?"paid":"";
        if(shop.pending){
-         note.textContent="奖品已暂存，可替换物品或稍后回来领取";
+         note.innerHTML=bagHintText("奖品已暂存，可替换物品或稍后回来领取");
          action.textContent="领取奖品";action.disabled=false;action.onclick=()=>inventory();
        }
        sound.event(result.symbol>=0?"gate":"miss");if(!action.disabled)action.focus();
@@ -158,7 +167,7 @@ function inventory(message=""){
      check.onchange=()=>{if(check.checked)materials.add(a);else materials.delete(a);inventory()};t.append(check);
    }
    action.disabled=materials.size!==3;action.textContent="合成绳索　"+materials.size+" / 3";
-   note.textContent=message||(materials.has(l.gear)?"已勾选手持武器，合成将消耗它":"勾选三件武器合成一条 120 m 绳索");
+   note.innerHTML=bagHintText(message||(materials.has(l.gear)?"已勾选手持武器，合成将消耗它":"勾选三件武器合成一条 120 m 绳索"));
    action.onclick=()=>{if(l.craft([...materials])){materials.clear();inventory("新绳索已收纳 · G / RT 发射")}};
  }else if(pageKind==="store"){
    for(const a of shop.stock)cell(a,()=>{
@@ -170,7 +179,7 @@ function inventory(message=""){
    },"购入　"+a.price);
    action.textContent="换一批　"+l.fee(shop);action.disabled=l.money<l.fee(shop);
    action.onclick=()=>{if(l.restock(shop))inventory("已刷新货架")};
-   note.textContent=message||"每家商店限购一份修复工具";
+   note.innerHTML=bagHintText(message||"每家商店限购一份修复工具");
  }else{
    action.hidden=true;
    if(pageKind==="sell"){
@@ -181,7 +190,7 @@ function inventory(message=""){
        med.desc="剩余 "+l.packs+" 包 · 每次出售一包";
        cell(med,()=>{if(l.sell(med))inventory("已售出 1 包急救包 · +"+price+" 金币")},"出售　"+price);
      }
-     note.textContent=message||"急救包每包 50 金币 · 购入装备按原价 80% 回收";
+     note.innerHTML=bagHintText(message||"急救包每包 50 金币 · 购入装备按原价 80% 回收");
    }else{
      for(const a of l.equipment)if((a.kind==="tool")===(pageKind==="tools")){
        const worn=l[a.kind]===a;
@@ -193,7 +202,7 @@ function inventory(message=""){
      }
      if(pageKind==="tools"){
        if(l.kits)cell(catalog("kit"),()=>{l.kits--;l.ropes++;inventory("已合成 120 m 绳索")},"合成 × "+l.kits);
-       if(l.ropes)cell({kind:"rope",name:"牵引绳",desc:"120 m · G / RT"},()=>inventory("瞄准建筑表面发射"),"已备 × "+l.ropes);
+       if(l.ropes)cell({kind:"rope",name:"牵引绳",desc:"120 m · G / "+padActionGlyph("grapple","inline")},()=>inventory("瞄准建筑表面发射"),"已备 × "+l.ropes);
        if(l.shield)cell(catalog("shield"),()=>inventory("自动抵消下一次激光"),"已激活");
        if(l.packs)cell(catalog("med"),()=>{l.heal();inventory(run.toast)},"使用 × "+l.packs);
      }
@@ -212,13 +221,65 @@ function padMenus(pad){
  const last=buttonHistory,now=pad?.buttons.map(b=>b?.pressed)||[],press=i=>now[i]&&!last[i];
  buttonHistory=now;
  if(!pad||!document.hasFocus())return;
- if(now.some(Boolean)||pad.axes.some(x=>Math.abs(x)>.25))padMode=true;
+ if(now.some(Boolean)||pad.axes.some(x=>Math.abs(x)>.25)){
+   if(!padMode){padMode=true;if($("bag").open)updateBagClose()}
+ }
+ if($("settingsOverlay").open){
+   // The settings overlay uses fixed UI controls so a rebound game button
+   // can never lock the player out of navigating it.
+   if(isKeyRebinding()){
+     if(press(1)||press(9))clearKeyRebind();
+     return;
+   }
+   if(isRebinding()){
+     const i=now.findIndex((v,k)=>v&&!last[k]);
+     if(i>=0)gamepadRebind(i);
+     return;
+   }
+   if(press(5)||press(4)){settingsPageStep(press(4)?-1:1);return}
+   if(press(1)){$("settingsOverlay").close();return}
+   if(Math.abs(pad.axes[3])>.2)$("settingsBody").scrollTop+=pad.axes[3]*13;
+   const axis=now[12]||pad.axes[1]<-.55?-1:now[13]||pad.axes[1]>.55?1:now[14]||pad.axes[0]<-.55?-2:now[15]||pad.axes[0]>.55?2:0;
+   const move=axis!==0&&(axis!==padAxis||performance.now()>repeatAt);
+   if(move)repeatAt=performance.now()+(axis===padAxis?137:360);
+   padAxis=axis;
+   if(press(0))settingsActivate();
+   else if(move){
+     if(Math.abs(axis)===2)settingsAdjust(Math.sign(axis));
+     else settingsMove(Math.sign(axis));
+   }
+   return;
+ }
+ if(modesOpen()){
+   // Mode cards: D-pad / left stick to move, A to choose, B to go back.
+   if(press(1)||press(2)){closeModes();return}
+   const cards=[...modePicker.querySelectorAll(".modeCard")];
+   let mi=cards.indexOf(document.activeElement);
+   if(mi<0)mi=Math.max(0,cards.findIndex(c=>c.classList.contains("chosen")));
+   const maxis=now[12]||pad.axes[1]<-.55?-1:now[13]||pad.axes[1]>.55?1:now[14]||pad.axes[0]<-.55?-2:now[15]||pad.axes[0]>.55?2:0;
+   const mmove=maxis!==0&&(maxis!==padAxis||performance.now()>repeatAt);
+   if(mmove)repeatAt=performance.now()+(maxis===padAxis?137:360);
+   padAxis=maxis;
+   if(press(0)){
+     const card=cards[mi];
+     if(card)card.click();
+     return;
+   }
+   if(mmove&&cards.length){
+     cards[(mi+Math.sign(maxis)+cards.length)%cards.length].focus();
+   }
+   return;
+ }
  if(state==="play"){
-   if(press(12))openBag();
+   if(press(padBindings.bag))openBag();
    if(run.flying&&(press(14)||press(15)))run.flySpeed=clamp(run.flySpeed*(press(14)?.8:1.25),2,45);
    return;
  }
  const info=$("info"),bag=$("bag"),modal=info.open?info:bag.open?bag:$("menu");
+ // X switches mode from the main / pause menu.
+ if(press(2)&&!info.open&&!bag.open){openModes();return}
+ // Y starts / retries from any non-play menu state.
+ if(press(3)&&!info.open&&!bag.open){start(false,true);return}
  if(press(1)||press(9)){
    if(info.open)info.close();else if(bag.open)closeBag();else if(press(1)&&state==="pause")start(false,true);
    return;
@@ -236,7 +297,7 @@ function padMenus(pad){
  if(move)repeatAt=performance.now()+(axis===padAxis?137:360);
  padAxis=axis;
  if(press(0)){
-   const target=el||(modal===$("menu")?$("go"):list[0]);
+   const target=el||(modal===$("menu")?(state==="menu"?$("modeOpen"):$("go")):list[0]);
    if(target===$("go")||target===$("restart"))start(target===$("restart"),true);
    else if(target?.tagName!=="SELECT")target?.click();
    if(bag.open&&i>=0&&document.activeElement!==$("craft"))controls()[Math.min(i,controls().length-1)]?.focus();

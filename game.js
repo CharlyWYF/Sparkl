@@ -1,9 +1,14 @@
 "use strict";
 const $=id=>document.getElementById(id);
+const modePicker=$("modePicker");
+const pauseVeil=$("pauseVeil");
 const world=city(),sound=new Sound(),run=new Run(world,gameEvent);
-let state="menu",view=0,last=performance.now(),acc=0,quality=1,dirty=true,scale=1,frames=0,sample=0;
+let state="menu",view=0,last=performance.now(),acc=0,quality=1,dirty=true,scale=1,frames=0,sample=0,promptKey="",aimKey="";
+let pauseMix=0,pauseTween=null,pauseExitTimer=0,hudHideTimer=0;
+const PAUSE_FOV=13;
 const canvas=$("world"),renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(62,1,.19,1650);
+let camFov=62;
 const light=lighting(renderer,scene,cam),updateScene=construct(scene,light,world);
 const rescueView=rescueFlight(scene);
 const props=activeProps(scene,world,light);
@@ -26,19 +31,64 @@ const descriptions={
  flight:["沿视线自由飞行，穿过建筑查看内部。<br>空格上升，C 下降，V 切换步行。","开始飞行"],
  free:["用右下角箭头选择探索起点。<br>无涨潮，无时限。","进入城市"]
 };
+const MODE_META={
+ escape:{name:"潮汐逃生",en:"TIDAL ESCAPE",no:"01"},
+ relay:{name:"天台接力",en:"ROOFTOP RELAY",no:"02"},
+ free:{name:"自由探索",en:"FREE ROAM",no:"03"},
+ flight:{name:"飞行巡游",en:"FLIGHT TOUR",no:"04"}
+};
+function setGoLabel(text){$("goLabel").textContent=text}
 function stopwatch(t){return formatTime(t)+"."+String(Math.floor(t*100)%100).padStart(2,"0")}
+function modeStats(mode){
+ const time=mode==="escape"?formatTime(roundSeconds()):mode==="relay"&&record?stopwatch(record):"∞";
+ const height=mode==="escape"?world.target+" M":mode==="relay"?GOAL+" M":mode==="flight"?"480 M":"任意";
+ return {time,height};
+}
+function previewArt(mode){
+ const src=document.querySelector('.modeCard[data-mode="'+mode+'"] .modeArt');
+ return src?src.outerHTML.replace(/m([A-D]\d)/g,"pv$1"):"";
+}
+function modesOpen(){return modePicker.classList.contains("open")}
 function choose(mode){
  selected=mode;
- for(const el of document.querySelectorAll("[data-mode]"))el.classList.toggle("chosen",el.dataset.mode===mode);
- $("missionHeight").textContent=mode==="escape"?world.target+" M":mode==="flight"?"480 M":mode==="free"?"CITY":GOAL+" M";
- $("duration").textContent=(mode==="free"||mode==="flight")?"∞":mode==="relay"?(record?"PB "+stopwatch(record):relayCount+" 站"):formatTime(roundSeconds());
+ for(const el of document.querySelectorAll("[data-mode]")){
+   const on=el.dataset.mode===mode;
+   el.classList.toggle("chosen",on);el.setAttribute("aria-pressed",String(on));
+ }
+ const meta=MODE_META[mode];
+ $("modeName").textContent=meta.name;$("modeNameEn").textContent=meta.en;$("modeNo").textContent=meta.no;
+ $("modePreviewArt").innerHTML=previewArt(mode);
+ for(const m of Object.keys(MODE_META)){
+   const card=document.querySelector('.modeCard[data-mode="'+m+'"]');if(!card)continue;
+   const st=modeStats(m);
+   card.querySelector("[data-stat-time]").textContent=st.time;
+   card.querySelector("[data-stat-height]").textContent=st.height;
+ }
+ const st=modeStats(mode);
+ $("modeTime").textContent=st.time;$("modeHeight").textContent=st.height;
  if(state==="menu"){
-   $("story").innerHTML=descriptions[mode][0];$("go").firstChild.nodeValue=descriptions[mode][1];
+   $("story").innerHTML=descriptions[mode][0];setGoLabel(descriptions[mode][1]);
  }else{
-   $("go").firstChild.nodeValue=state==="win"&&mode===run.rule&&mode==="escape"?"继续探索":state==="pause"&&mode===run.rule?"继续游戏":descriptions[mode][1];
+   setGoLabel(state==="win"&&mode===run.rule&&mode==="escape"?"继续探索":state==="pause"&&mode===run.rule?"继续":descriptions[mode][1]);
  }
 }
-for(const el of document.querySelectorAll("[data-mode]"))el.onclick=()=>choose(el.dataset.mode);
+function openModes(){
+ if(state==="play"||modesOpen())return;
+ modePicker.inert=false;
+ modePicker.classList.add("open");modePicker.setAttribute("aria-hidden","false");
+ $("menu").inert=true;$("modeOpen").setAttribute("aria-expanded","true");
+ const active=modePicker.querySelector(".modeCard.chosen")||modePicker.querySelector(".modeCard");
+ active?.focus();
+}
+function closeModes(){
+ if(!modesOpen())return;
+ modePicker.classList.remove("open");modePicker.setAttribute("aria-hidden","true");modePicker.inert=true;
+ $("menu").inert=false;$("modeOpen").setAttribute("aria-expanded","false");
+ if(document.activeElement===document.body||modePicker.contains(document.activeElement))$("modeOpen").focus();
+}
+for(const el of document.querySelectorAll("[data-mode]"))el.onclick=()=>{choose(el.dataset.mode);closeModes()};
+$("modeOpen").onclick=openModes;
+modePicker.addEventListener("click",e=>{if(!e.target.closest?.(".modeCard"))closeModes()});
 const views=[
  [-353,115,385,11,62,99,4,"岬湾港","PORT AZUR"],
  [-108.7,16.81,-18,-103,15.5,-2,0,"西岸博物馆","WEST MUSEUM"],
@@ -89,32 +139,253 @@ addEventListener("resize",resize);resize();
 function tour(){
  const [x,y,z,tx,ty,tz,i,title,en]=views[view];
  $("district").textContent=title||(selected==="free"?"随机街道":districts[i].name);$("districtEN").textContent=en||districts[i].en;
- cam.position.set(x,y,z);cam.fov=60;cam.updateProjectionMatrix();cam.lookAt(tx,ty,tz);
+ cam.position.set(x,y,z);cam.fov=60;camFov=60;cam.updateProjectionMatrix();cam.lookAt(tx,ty,tz);
 }
 function changeView(d){view=(view+d+views.length)%views.length;dirty=true}
 $("prev").onclick=()=>changeView(-1);$("next").onclick=()=>changeView(1);
-$("audio").onclick=()=>{
- sound.toggle();$("audio").classList.toggle("off",!sound.enabled);
- $("audio").querySelector("span").textContent=sound.enabled?"音效开启":"已静音";
-};
+function syncSfxToggle(){$("sfxToggle").textContent=sound.enabled?"开启":"静音"}
 function dialog(k){
- $("historyPanel").hidden=k!=="history";$("controls").hidden=k!=="controls";$("prefs").hidden=k!=="prefs";$("info").showModal();
+ $("historyPanel").hidden=k!=="history";$("controls").hidden=k!=="controls";$("info").showModal();
 }
-$("history").onclick=$("bulletin").onclick=()=>dialog("history");
-$("guide").onclick=()=>dialog("controls");$("settings").onclick=()=>dialog("prefs");
+$("bulletin").onclick=()=>dialog("history");
+$("settings").onclick=openSettings;
 $("close").onclick=()=>$("info").close();
+$("sfxToggle").onclick=()=>{sound.toggle();syncSfxToggle()};
+$("settingsGuide").onclick=()=>{if(isRebinding())clearRebind();if(isKeyRebinding())clearKeyRebind();$("settingsOverlay").close();dialog("controls")};
+$("closeSettings").onclick=()=>{if(isRebinding())clearRebind();if(isKeyRebinding())clearKeyRebind();$("settingsOverlay").close()};
+
+const padNames=["A","B","X","Y","LB","RB","LT","RT","View","Start","L3","R3","↑","↓","←","→"];
+const padName=i=>padNames[i]||("按键 "+(i+1));
+function keyLabel(code){
+ if(code==="Mouse")return "鼠标左键";
+ if(code==="Space")return "空格";
+ if(code.startsWith("Key"))return code.slice(3);
+ if(code.startsWith("Shift"))return "Shift"+code.slice(5);
+ if(code.startsWith("Control"))return "Ctrl"+code.slice(7);
+ return code;
+}
+const keyShort={Space:"␣",ShiftLeft:"⇧",ShiftRight:"⇧",ControlLeft:"⌃",ControlRight:"⌃",Escape:"Esc",Enter:"↵",ArrowUp:"↑",ArrowDown:"↓",ArrowLeft:"←",ArrowRight:"→"};
+function keyGlyph(code){
+ if(code==="Mouse")return '<span class="glyph keyCap mouseCap" title="鼠标左键"><svg viewBox="0 0 20 28"><rect x="2" y="1" width="16" height="26" rx="8"/><path class="lit" d="M2 10h8v17H9a7 7 0 0 1-7-7z"/><path d="M10 1v9"/></svg></span>';
+ const text=code.startsWith("Key")?code.slice(3):(keyShort[code]||code);
+ return '<span class="glyph keyCap'+(text.length>2?" wide":"")+'" title="'+keyLabel(code)+'">'+text+'</span>';
+}
+function padSvgImg(svg){
+ const vb=svg.match(/viewBox="([^"]+)"/);
+ let w=100,h=100;
+ if(vb){
+  const p=vb[1].trim().split(/[\s,]+/).map(Number);
+  if(p[2]>0&&p[3]>0)h=+(w*p[3]/p[2]).toFixed(2);
+ }
+ const sized=svg.replace(/^<svg\b/,'<svg width="'+w+'" height="'+h+'"');
+ return '<img class="padSvgImg" alt="" draggable="false" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(sized)+'">';
+}
+function padGlyph(i,extra=""){
+ const more=extra?" "+extra:"";
+ const svg=window.PAD_SVG&&window.PAD_SVG[i];
+ if(svg)return '<span class="glyph padGlyph icon'+more+'" title="'+padName(i)+'">'+padSvgImg(svg)+'</span>';
+ const faces=["A","B","X","Y"],tones=["a","b","x","y"];
+ if(i<4)return '<span class="glyph padGlyph face '+tones[i]+more+'" title="'+faces[i]+'">'+faces[i]+'</span>';
+ if(i===4||i===5)return '<span class="glyph padGlyph bumper'+more+'" title="'+(i===4?"LB":"RB")+'">'+(i===4?"L":"R")+'</span>';
+ if(i===6||i===7)return '<span class="glyph padGlyph trigger'+more+'" title="'+(i===6?"LT":"RT")+'">'+(i===6?"L":"R")+'</span>';
+ if(i===8)return '<span class="glyph padGlyph center'+more+'" title="View">≡</span>';
+ if(i===9)return '<span class="glyph padGlyph center'+more+'" title="Start">▮▮</span>';
+ if(i===10||i===11)return '<span class="glyph padGlyph stick'+more+'" title="'+(i===10?"L3":"R3")+'">'+(i===10?"L":"R")+'</span>';
+ if(i>=12&&i<=15)return '<span class="glyph padGlyph dpad'+more+'" title="方向键">'+["↑","↓","←","→"][i-12]+'</span>';
+ return '<span class="glyph padGlyph center'+more+'" title="'+padName(i)+'">'+i+'</span>';
+}
+function padButton(id){
+ const fallback=PAD_ACTIONS.find(a=>a.id===id)?.button;
+ const button=Object.hasOwn(padBindings,id)?padBindings[id]:fallback;
+ return Number.isInteger(button)?button:0;
+}
+function padActionGlyph(id,extra=""){return padGlyph(padButton(id),extra)}
+function padExtraGlyph(name,extra=""){
+ const more=extra?" "+extra:"";
+ const svg=window.PAD_EXTRA&&window.PAD_EXTRA[name];
+ if(svg)return '<span class="glyph padGlyph icon'+more+'" title="'+(name==="dpad"?"方向键":name)+'">'+padSvgImg(svg)+'</span>';
+ return padGlyph(12,extra);
+}
+function padPrompt(text){
+ const slots=[],put=html=>"\u0001"+(slots.push(html)-1)+"\u0002";
+ let s=String(text||"");
+ s=s.replace(/左键\s*\/\s*F/g,()=>put(padActionGlyph("melee","inline")));
+ s=s.replace(/A\s*\/\s*D/g,()=>put(padActionGlyph("left","inline")+" / "+padActionGlyph("right","inline")));
+ s=s.replace(/W\s*\/\s*S/g,()=>put(padActionGlyph("forward","inline")+" / "+padActionGlyph("back","inline")));
+ const words=[["空格","jump"],["Shift","sprint"],["滚轮","dpad"],["方向键","dpad"],["左键","melee"]];
+ for(const [word,id] of words)s=s.split(word).join(put(id==="dpad"?padExtraGlyph("dpad","inline"):padActionGlyph(id,"inline")));
+ const keys={E:"interact",C:"crouch",F:"melee",M:"map",G:"grapple",H:"heal",V:"fly",W:"forward",S:"back",A:"left",D:"right"};
+ s=s.replace(/\b([ECFMGHVWSAD])\b/g,m=>put(padActionGlyph(keys[m],"inline")));
+ return s.replace(/\u0001(\d+)\u0002/g,(_,i)=>slots[+i]);
+}
+function hydratePadHints(root=document){
+ for(const el of root.querySelectorAll("[data-pad-index]"))el.innerHTML=padGlyph(+el.dataset.padIndex,"inline");
+ for(const el of root.querySelectorAll("[data-pad-action]"))el.innerHTML=padActionGlyph(el.dataset.padAction,"inline");
+ for(const el of root.querySelectorAll("[data-pad-extra]"))el.innerHTML=padExtraGlyph(el.dataset.padExtra,"inline");
+}
+hydratePadHints();
+const TAB_ICONS={
+ game:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12a4 4 0 0 1 4 4v3a3 3 0 0 1-5.2 2L15 15H9l-1.8 2A3 3 0 0 1 2 15v-3a4 4 0 0 1 4-4Z"/><path d="M7 11v4M5 13h4M16.5 12h.01M18.5 14h.01"/></svg>',
+ controls:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>',
+ video:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+ audio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></svg>'
+};
+const settingsPages=[["game","游戏"],["controls","操作"],["video","画面"],["audio","音频"]];
+const settingsTabs=$("settingsTabs"),settingsBody=$("settingsBody");
+let settingsPage=0,settingsCol=0,rebindAction=null,rebindKeyAction=null;
+for(const [id,label] of settingsPages){
+ const b=document.createElement("button");b.type="button";b.dataset.page=id;
+ b.innerHTML=TAB_ICONS[id]+"<b>"+label+"</b>";
+ b.onclick=()=>{if(isRebinding())clearRebind();if(isKeyRebinding())clearKeyRebind();showSettingsPage(id)};settingsTabs.append(b);
+}
+function settingsRows(){
+ const page=settingsBody.querySelector(".settingsPage:not([hidden])");
+ return page?[...page.querySelectorAll(".setting-row")]:[];
+}
+// Every row exposes a list of focusable cells. Bind rows have two columns
+// (keyboard, gamepad); ordinary rows have a single value control. settingsCol
+// tracks which column the pad cursor is on so ↑/↓ keep it while changing rows.
+function settingCells(row){
+ if(row.classList.contains("bind-row"))return [...row.querySelectorAll(".bindBtn:not(:disabled)")];
+ return [...row.querySelectorAll(".settingControl > *")];
+}
+function focusSettingRow(i){
+ const rows=settingsRows();if(!rows.length)return;
+ const row=rows[(i+rows.length)%rows.length];
+ for(const r of rows)r.classList.toggle("active",r===row);
+ const cells=settingCells(row);
+ const cell=cells[Math.min(settingsCol,cells.length-1)];
+ cell?.focus({preventScroll:true});
+ row.scrollIntoView({block:"nearest"});
+}
+function showSettingsPage(id){
+ const i=Math.max(0,settingsPages.findIndex(p=>p[0]===id));
+ settingsPage=(i+settingsPages.length)%settingsPages.length;
+ [...settingsTabs.children].forEach((b,k)=>b.classList.toggle("chosen",k===settingsPage));
+ document.querySelectorAll(".settingsPage").forEach((p,k)=>{p.hidden=k!==settingsPage});
+ settingsBody.scrollTop=0;settingsCol=0;focusSettingRow(0);
+}
+function settingsPageStep(d){showSettingsPage(settingsPages[(settingsPage+d+settingsPages.length)%settingsPages.length][0])}
+function settingsMove(d){
+ const rows=settingsRows(),i=rows.indexOf(document.activeElement?.closest(".setting-row"));
+ focusSettingRow(i<0?0:i+d);
+}
+function settingsAdjust(d){
+ const row=document.activeElement?.closest(".setting-row");
+ if(!row)return;
+ // Bind rows: left/right switch between the keyboard and gamepad columns.
+ if(row.classList.contains("bind-row")){
+  const cells=settingCells(row);
+  if(cells.length<2)return;
+  const cur=Math.min(settingsCol,cells.length-1);
+  const next=clamp(cur+d,0,cells.length-1);
+  if(next===cur)return;
+  settingsCol=next;
+  cells[next].focus({preventScroll:true});
+  row.scrollIntoView({block:"nearest"});
+  return;
+ }
+ const el=document.activeElement?.matches(".settingControl input,.settingControl select")?document.activeElement:row?.querySelector(".settingControl input,.settingControl select");
+ if(!el||el.tagName==="BUTTON")return;
+ if(el.type==="checkbox")el.click();
+ else if(el.tagName==="SELECT"){
+   const next=clamp(el.selectedIndex+d,0,el.length-1);
+   if(next!==el.selectedIndex){el.selectedIndex=next;el.dispatchEvent(new Event("change"))}
+ }else if(el.type==="range"||el.type==="number"){
+   if(d>0)el.stepUp();else el.stepDown();
+   el.dispatchEvent(new Event("input"));el.dispatchEvent(new Event("change"));
+ }
+}
+function settingsActivate(){
+ const el=document.activeElement;if(!el)return;
+ if(el.dataset?.key)beginKeyRebind(el.dataset.key);
+ else if(el.classList?.contains("bindBtn"))beginRebind(el.dataset.action);
+ else if(el.tagName==="BUTTON"||el.type==="checkbox")el.click();
+}
+const FIXED_MOVE_KEYS=new Set(["forward","back","left","right"]);
+function renderBindings(){
+ const box=$("bindRows");box.textContent="";
+ for(const a of KEY_ACTIONS){
+  if(FIXED_MOVE_KEYS.has(a.id))continue;
+  const row=document.createElement("div");row.className="setting-row bind-row";
+  const text=document.createElement("div");text.className="settingText";text.innerHTML="<b>"+a.label+"</b>";
+  const key=document.createElement("button");key.className="bindBtn";key.type="button";key.dataset.key=a.id;
+  key.innerHTML=keyGlyph(keyBindings[a.id][0]);key.title=keyLabel(keyBindings[a.id][0]);key.onclick=()=>beginKeyRebind(a.id);
+  const padAction=PAD_ACTIONS.find(p=>p.id===a.id);
+  const pad=document.createElement("button");pad.className="bindBtn";pad.type="button";
+  if(padAction){
+   pad.dataset.action=a.id;pad.innerHTML=padGlyph(padBindings[a.id]);pad.title=padName(padBindings[a.id]);pad.onclick=()=>beginRebind(a.id);
+  }else{
+   pad.disabled=true;pad.classList.add("empty");pad.innerHTML='<span class="glyph">—</span>';pad.title="不适用";
+  }
+  row.append(text,key,pad);box.append(row);
+ }
+}
+function focusAction(id,key){
+ settingsCol=key?0:1;
+ const i=settingsRows().findIndex(r=>[...r.querySelectorAll(".bindBtn")].some(b=>key?b.dataset.key===id:b.dataset.action===id));
+ focusSettingRow(i<0?0:i);
+}
+function beginRebind(id){
+ if(isKeyRebinding())clearKeyRebind();
+ if(rebindAction&&rebindAction!==id)clearRebind();
+ settingsCol=1;
+ rebindAction=id;
+ const btn=settingsBody.querySelector('.bindBtn[data-action="'+id+'"]');
+ if(btn){btn.classList.add("listening");btn.textContent="按键…"}
+}
+function clearRebind(){
+ const id=rebindAction;rebindAction=null;renderBindings();
+ if(id)focusAction(id);
+}
+function gamepadRebind(index){
+ if(!rebindAction)return;
+ if(index!==9)setPadBinding(rebindAction,index);
+ clearRebind();
+}
+function isRebinding(){return !!rebindAction}
+function beginKeyRebind(id){
+ if(isRebinding())clearRebind();
+ if(rebindKeyAction&&rebindKeyAction!==id)clearKeyRebind();
+ settingsCol=0;
+ rebindKeyAction=id;
+ const btn=settingsBody.querySelector('.bindBtn[data-key="'+id+'"]');
+ if(btn){btn.classList.add("listening");btn.textContent="按键…"}
+}
+function clearKeyRebind(){
+ const id=rebindKeyAction;rebindKeyAction=null;renderBindings();
+ if(id)focusAction(id,true);
+}
+function finishKeyRebind(code){
+ if(!rebindKeyAction)return;
+ if(code!=="Escape")setKeyBinding(rebindKeyAction,code);
+ clearKeyRebind();
+}
+function isKeyRebinding(){return !!rebindKeyAction}
+function openSettings(){
+ if(state==="play")return;
+ syncSfxToggle();
+ $("settingsOverlay").showModal();renderBindings();showSettingsPage(settingsPages[0][0]);
+}
 $("quality").onchange=resize;
 for(const id of ["daytime","weather"])$(id).onchange=()=>{dirty=true};
 function roundSeconds(){
- return Math.max(1,clamp(Math.trunc(+$("minutes").value),0,999)*60+clamp(Math.trunc(+$("seconds").value),0,59));
+ return Math.max(1,Math.round(clamp(+$("escapeTime").value,0.5,60)*60));
 }
-for(const id of ["minutes","seconds"])$(id).onchange=()=>{
- const t=roundSeconds();$("minutes").value=Math.floor(t/60);$("seconds").value=t%60;choose(selected);
-};
-for(const id of ["sens","padSens"]){
- const el=$(id),v=document.createElement("output");el.after(v);
- el.oninput=()=>v.textContent=(+el.value).toFixed(2);el.oninput();
+for(const [id,digits] of [["sens",2],["padSens",2],["fov",0],["escapeTime",1]]){
+ const el=$(id),v=document.createElement("input");
+ v.type="number";v.className="rangeNum";v.min=el.min;v.max=el.max;v.step=el.step;
+ el.after(v);
+ el.oninput=()=>v.value=(+el.value).toFixed(digits);
+ v.oninput=()=>{if(v.value===""||v.value==="-")return;const n=+v.value;if(Number.isFinite(n))el.value=clamp(n,+el.min,+el.max)};
+ v.onchange=()=>v.value=(+el.value).toFixed(digits);
+ el.oninput();
+ if(id==="escapeTime"){
+  el.addEventListener("input",()=>choose(selected));
+  v.addEventListener("input",()=>choose(selected));
+ }
 }
+choose(selected);
 function gameEvent(type,g){
  if(type==="trade"){openBag(g);return}
  if(type==="swap"){openBag("manage",{chest:g,item:g.reward});return}
@@ -148,8 +419,67 @@ function particles(dt){
    if(m.life<0){scene.remove(m);shards.splice(i,1)}
  }
 }
+const warp=$("warp");let warpTimer=0;
+function startFlash(){
+ const r=$("go").getBoundingClientRect(),w=innerWidth,h=innerHeight;
+ const cx=r.width?r.left+r.width/2:w/2,cy=r.height?r.top+r.height/2:h/2;
+ const rad=Math.max(Math.hypot(cx,cy),Math.hypot(w-cx,cy),Math.hypot(cx,h-cy),Math.hypot(w-cx,h-cy))*1.03;
+ const ws=Math.max(.05,Math.min(.32,(r.width||220)*.3/(.68*rad)));
+ warp.style.setProperty("--wx",cx.toFixed(1)+"px");
+ warp.style.setProperty("--wy",cy.toFixed(1)+"px");
+ warp.style.setProperty("--wd",(rad*2).toFixed(1)+"px");
+ warp.style.setProperty("--ws",ws.toFixed(4));
+ warp.classList.remove("run");void warp.offsetWidth;warp.classList.add("run");
+ clearTimeout(warpTimer);warpTimer=setTimeout(()=>warp.classList.remove("run"),840);
+}
+function easeOutCubic(t){return 1-Math.pow(1-t,3)}
+function easeInOutCubic(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2}
+function tweenPause(to){
+ if(pauseMix===to&&!pauseTween)return;
+ pauseTween={from:pauseMix,to,start:performance.now(),dur:to?900:520};
+}
+function stepPauseTween(now){
+ if(!pauseTween)return false;
+ const t=clamp((now-pauseTween.start)/pauseTween.dur,0,1);
+ pauseMix=mix(pauseTween.from,pauseTween.to,(pauseTween.to?easeOutCubic:easeInOutCubic)(t));
+ if(t>=1){pauseMix=pauseTween.to;pauseTween=null;}
+ return true;
+}
+function showPauseMenu(){
+ clearTimeout(pauseExitTimer);
+ const m=$("menu");
+ m.hidden=false;
+ m.classList.remove("paused","pause-leave");
+ void m.offsetWidth;
+ m.classList.add("paused");
+ pauseVeil.classList.add("show");
+ tweenPause(1);
+}
+function hidePauseMenu(){
+ clearTimeout(pauseExitTimer);
+ const m=$("menu");
+ pauseVeil.classList.remove("show");
+ tweenPause(0);
+ if(!m.classList.contains("paused")){m.hidden=true;return}
+ m.classList.add("pause-leave");
+ pauseExitTimer=setTimeout(()=>{
+   m.hidden=true;
+   m.classList.remove("paused","pause-leave");
+ },460);
+}
+function clearPauseState(){
+ clearTimeout(pauseExitTimer);
+ pauseVeil.classList.remove("show");
+ $("menu").classList.remove("paused","pause-leave");
+ if(pauseMix||pauseTween){
+   pauseTween=null;pauseMix=0;
+   cam.fov=camFov;cam.updateProjectionMatrix();
+ }
+}
 function start(fresh=false,fromPad=false){
- if($("info").open)return;
+ if($("info").open||$("settingsOverlay").open||modesOpen())return;
+ const wasPaused=state==="pause";
+ if(state==="menu")startFlash();
  const carry=!fresh&&state==="win"&&selected===run.rule&&run.continueEscape();
  if(!carry&&(state!=="pause"||fresh||selected!==run.rule)){
    for(const g of run.broken){g.mesh.setMatrixAt(g.idx,g.mat);g.mesh.instanceMatrix.needsUpdate=true}
@@ -166,28 +496,46 @@ function start(fresh=false,fromPad=false){
  }
  sound.start();state="play";last=performance.now();sample=last;frames=0;acc=0;
  if((!carry&&fresh)||run.time===0){props(run,0);rescueView(run,cam)}
- $("menu").hidden=true;$("hud").hidden=false;run.keys={};
+ clearTimeout(hudHideTimer);
+ const hud=$("hud");hud.classList.remove("pause-fade");hud.hidden=false;run.keys={};
+ if(wasPaused)hidePauseMenu();
+ else{
+   clearPauseState();
+   $("menu").hidden=true;
+ }
  clearMouse();
  if(!fromPad)lockMouse();
 }
 function stop(k){
  state=k;clearMouse();document.exitPointerLock?.();run.keys={};dirty=true;
- $("hud").hidden=true;$("menu").hidden=false;$("tour").hidden=true;$("mission").hidden=true;
+ $("tour").hidden=true;
  $("fx").style.background="none";
  const pause=k==="pause",won=k==="win";
+ if(pause){
+   const hud=$("hud");clearTimeout(hudHideTimer);
+   hud.classList.remove("pause-fade");void hud.offsetWidth;hud.classList.add("pause-fade");
+   hudHideTimer=setTimeout(()=>{if(state==="pause"){hud.hidden=true;hud.classList.remove("pause-fade")}},230);
+   $("profile").hidden=false;profile();
+   showPauseMenu();
+ }else{
+   clearTimeout(hudHideTimer);
+   $("hud").classList.remove("pause-fade");$("hud").hidden=true;
+   clearPauseState();
+   $("menu").hidden=false;
+   $("profile").hidden=false;profile();
+ }
  $("title").className="long";$("title").textContent=pause?"暂停":won?"逃生成功":k==="timeout"?"时间耗尽":"被潮水吞没";
  $("kicker").textContent=pause?"逃生任务进行中":won?"已完成登机":"逃生失败";
  $("story").textContent=pause?"目标高度 "+world.target+" 米，留意脚下的水位。":won?"你已赶在潮水之前抵达安全高度。":k==="timeout"?"倒计时结束，救援窗口关闭。":"连续触水达 10 秒。注意寻找不同高度的落脚点。";
- $("profile").hidden=false;profile();
  $("stats").textContent="用时 "+formatTime(run.time)+"　最高 "+run.best.toFixed(1)+" m　路程 "+Math.round(run.travel)+" m";
- $("go").firstChild.nodeValue=pause?"继续逃生":"再次挑战";$("restart").hidden=!pause;
+ setGoLabel(pause?"继续":"再次挑战");$("restart").hidden=!pause;
  if(won&&run.rule==="escape"){
    $("story").textContent="已成功逃离。继续探索可保留当前位置和水位，海水仍会上涨，连续触水 10 秒会结束探索。";
-   $("go").firstChild.nodeValue="继续探索";$("restart").hidden=false;
+   setGoLabel(pause?"继续":"继续探索");$("restart").hidden=!pause;
  }else if(run.overtime){
    $("title").textContent=pause?"暂停":"探索结束";$("kicker").textContent="已逃生 · 涨潮探索";
    $("story").textContent="逃生用时 "+formatTime(run.finishTime)+"　潮位 "+run.water.toFixed(1)+" 米";
-   $("go").firstChild.nodeValue=pause?"继续探索":"再次挑战";
+   setGoLabel(pause?"继续":"再次挑战");
  }
  if(run.rule==="relay"){
    const better=won&&(!record||run.time<record);
@@ -195,16 +543,16 @@ function stop(k){
    $("kicker").textContent="天台接力　"+run.gate+" / "+run.gates.length;
    $("title").textContent=pause?"暂停":better?"新纪录":"接力完成";
    $("story").textContent="本次 "+stopwatch(run.time)+(record?"　个人最佳 "+stopwatch(record):"");
-   $("go").firstChild.nodeValue=pause?"继续接力":"再跑一次";
+   setGoLabel(pause?"继续":"再跑一次");
  }else if(run.rule==="flight"){
-   $("kicker").textContent="飞行巡游";$("story").textContent="V 切换步行 · 滚轮调速 · Shift 加速";$("go").firstChild.nodeValue="继续巡游";
+   $("kicker").textContent="飞行巡游";$("story").textContent="V 切换步行 · 滚轮调速 · Shift 加速";setGoLabel(pause?"继续":"继续巡游");
  }else if(run.rule==="free"){
-   $("kicker").textContent="自由探索";$("story").textContent="无涨潮 · 无时限";$("go").firstChild.nodeValue="继续探索";
+   $("kicker").textContent="自由探索";$("story").textContent="无涨潮 · 无时限";setGoLabel(pause?"继续":"继续探索");
  }
  if(k==="dead"){
    $("title").textContent="生命耗尽";$("kicker").textContent="行动终止";
    $("story").textContent=run.life.reason+" · 最高 "+run.best.toFixed(1)+" 米";
-   $("go").firstChild.nodeValue="再试一次";
+   setGoLabel("再试一次");
  }
  sound.update(0,0,false,false);
 }
@@ -215,52 +563,78 @@ document.addEventListener("pointerlockchange",()=>{
  if(!document.pointerLockElement&&state==="play")stop("pause");
 });
 wireBag();
-addEventListener("pointerdown",()=>padMode=false);
-addEventListener("keydown",()=>padMode=false);
+function useKeyboardMode(){
+ if(!padMode)return;
+ padMode=false;
+ if($("bag").open)updateBagClose();
+}
+addEventListener("pointerdown",useKeyboardMode);
+addEventListener("pointerdown",e=>{
+ if(!rebindKeyAction||e.button!==0)return;
+ if(e.target.closest?.("#settingsOverlay button,#settingsOverlay input,#settingsOverlay select"))return;
+ e.preventDefault();finishKeyRebind("Mouse");
+},{capture:true});
+addEventListener("keydown",useKeyboardMode);
 const controller=new PadInput();
 function pollController(dt){
  let pad=null;
  try{
    pad=Array.from(navigator.getGamepads?.()||[]).find(g=>g?.connected&&g.mapping==="standard");
  }catch{} // Some embedded pages disallow the Gamepad API.
- const status=$("padStatus");
- const label=pad?"手柄已连接 · Start 开始 / 暂停":"手柄未连接 · 按任意手柄键连接";
- if(status.textContent!==label)status.textContent=label;
  const bagWasOpen=state==="bag";
  const wasInfo=$("info").open,wasPlay=state==="play";
  padMenus(pad);
  const padGain=+$("padSens").value;
  controller.update(pad,run,state==="play"&&wasPlay&&!bagWasOpen,dt,(x,y)=>look(x*padGain,y*padGain),()=>{
-   if(!document.hasFocus()||wasInfo||$("info").open||state==="bag"||bagWasOpen)return;
+   if(!document.hasFocus()||wasInfo||$("info").open||$("settingsOverlay").open||modesOpen()||state==="bag"||bagWasOpen)return;
    if(state==="play")stop("pause");
    else start(false,true);
  });
 }
 addEventListener("blur",()=>{run.pad={};if(state==="play")stop("pause")});
 addEventListener("keydown",e=>{
- if($("info").open||e.repeat)return;
- if(state==="bag"){
-   if(["KeyB","KeyI","Escape"].includes(e.code)){e.preventDefault();closeBag()}
+ if($("settingsOverlay").open){
+   if(rebindKeyAction){e.preventDefault();finishKeyRebind(e.code);return}
+   if(rebindAction&&e.code==="Escape")clearRebind();
    return;
  }
- if(state==="play"&&(e.code==="KeyB"||e.code==="KeyI")){e.preventDefault();openBag();return}
+ if($("info").open||e.repeat)return;
+ if(modesOpen()){
+   if(e.code==="Escape"){e.preventDefault();closeModes();}
+   else if(e.code==="Enter"||e.code==="Space"){
+     e.preventDefault();
+     const card=document.activeElement?.closest?.(".modeCard");
+     if(card)card.click();
+   }else if(e.code.startsWith("Arrow")){
+     e.preventDefault();
+     const cards=[...modePicker.querySelectorAll(".modeCard")],i=cards.indexOf(document.activeElement);
+     const step=e.code==="ArrowRight"||e.code==="ArrowDown"?1:-1;
+     cards[(i+step+cards.length)%cards.length]?.focus();
+   }
+   return;
+ }
+ if(state==="bag"){
+   if(keyHeld("bag",e.code)||e.code==="Escape"){e.preventDefault();closeBag()}
+   return;
+ }
+ if(state==="play"&&keyHeld("bag",e.code)){e.preventDefault();openBag();return}
  if(state!=="play"){
    if(e.code==="Enter"){e.preventDefault();start()}
    else if(state==="menu"&&e.code==="ArrowLeft")changeView(-1);
    else if(state==="menu"&&e.code==="ArrowRight")changeView(1);
-   else if(state==="pause"&&e.code==="KeyP")start();
+   else if(state==="pause"&&keyHeld("pause",e.code))start();
    return;
  }
- if(e.code==="KeyP"||e.code==="Escape"){stop("pause");return}
+ if(keyHeld("pause",e.code)){stop("pause");return}
  if(e.code==="Space"||e.code.startsWith("Arrow")||e.code.startsWith("Control"))e.preventDefault();
- run.press(e.code);
+ const mapped=keyCode(e.code);if(mapped)run.press(mapped);
 });
 addEventListener("wheel",e=>{
  if(state!=="play"||!run.flying||e.ctrlKey)return;
  e.preventDefault();run.flySpeed=clamp(run.flySpeed*Math.exp(-Math.sign(e.deltaY)*.225),2,45);
  run.say("巡航速度  "+run.flySpeed.toFixed(1)+" m/s");
 },{passive:false});
-addEventListener("keyup",e=>run.keys[e.code]=false);
+addEventListener("keyup",e=>{const mapped=keyCode(e.code);if(mapped)run.keys[mapped]=false});
 let drag=null,mouseX=0,mouseY=0,previousMove=null,suspectMove=null;
 function clearMouse(){
  drag=previousMove=suspectMove=null;
@@ -280,9 +654,9 @@ async function lockMouse(){
 canvas.onmousedown=e=>{
  if(state!=="play")return;
  if(document.pointerLockElement!==canvas)drag={x:e.clientX,y:e.clientY};
- if(e.button===0)run.press("Mouse");
+ if(e.button===0){const mapped=keyCode("Mouse");if(mapped)run.press(mapped)}
 };
-addEventListener("mouseup",()=>{run.keys.Mouse=false;drag=null});
+addEventListener("mouseup",()=>{const mapped=keyCode("Mouse");if(mapped)run.keys[mapped]=false;drag=null});
 function look(x,y){
  const p=run.p;
  p.yaw+=x;p.pitch=clamp(p.pitch-y,-1.48,1.48);
@@ -327,7 +701,8 @@ function camera(dt){
  cam.rotation.order="YXZ";
  cam.position.set(p.x,p.y+p.eye+bob*((p.ground||run.mode?.type==="ladder"?Math.sin(p.bob*2)*.033*Math.min(1,v/6):0)-p.land),p.z);
  cam.rotation.set(p.pitch-bob*p.land*.125,-p.yaw,p.roll*bob*.64,"YXZ");
- cam.fov=mix(cam.fov,+$("fov").value+bob*Math.max(0,v-5)*.94,1-Math.exp(-dt*7));
+ camFov=mix(camFov,+$("fov").value+bob*Math.max(0,v-5)*.94,1-Math.exp(-dt*7));
+ cam.fov=camFov+pauseMix*PAUSE_FOV;
  cam.updateProjectionMatrix();cam.updateMatrixWorld();
 }
 function formatTime(t){
@@ -441,15 +816,27 @@ function hud(){
  $("hpValue").textContent=life.hp+" / 100 HP";
  if(!life.ropes&&!life.long||run.mode||run.flying)life.aim=null;
  else if(run.time>=(life.nextAim||0)){life.aim=run.anchor();life.nextAim=run.time+.09}
- $("aim").textContent=life.aim?(padMode?"RT　":"G　")+life.aim.d.toFixed(1)+" m":"";
+ const aimText=life.aim?life.aim.d.toFixed(1)+" m":"";
+ const aimKeyNow=(padMode?"p"+padBindings.grapple:"k")+"|"+aimText;
+ if(aimKey!==aimKeyNow){
+   aimKey=aimKeyNow;
+   if(!aimText)$("aim").textContent="";
+   else if(padMode)$("aim").innerHTML=padActionGlyph("grapple","inline")+"　"+aimText;
+   else $("aim").textContent="G　"+aimText;
+ }
  $("armorLine").classList.toggle("active",life.shield);
  $("shieldHUD").textContent=(life.shield?"护盾就绪":"护盾空缺")+"　"+(life.armor?"甲 "+life.armor.protect+"%":"");
- const label=(life.gear?.name||"徒手")+"|"+life.packs+"|"+life.ropes+"|"+life.money+"|"+!!life.long+"|"+padMode;
+ const padSig=PAD_ACTIONS.map(a=>padBindings[a.id]).join(",");
+ const label=(life.gear?.name||"徒手")+"|"+life.packs+"|"+life.ropes+"|"+life.money+"|"+!!life.long+"|"+padMode+"|"+padSig;
  if($("loadout").dataset.last!==label){
    $("loadout").dataset.last=label;
-   $("loadout").innerHTML="<div>"+icon("credit")+life.money+"</div><div>"+icon("med")+life.packs+" <kbd>"+(padMode?"RB":"H")+"</kbd></div><div>"+icon("rope")+(life.long?"180 m":life.ropes)+" <kbd>"+(padMode?"RT":"G")+"</kbd></div><div>"+icon(life.gear?weaponGlyph(life.gear):"fist")+(life.gear?.name||"徒手")+"</div>";
-   $("nav").lastElementChild.textContent=padMode?"↑ 北　View 城市地图":"↑ 北　M 城市地图";
-   $("gear").lastElementChild.textContent=padMode?"↑ 背包":"B 背包";
+   const healHint=padMode?padActionGlyph("heal","inline"):"<kbd>H</kbd>";
+   const ropeHint=padMode?padActionGlyph("grapple","inline"):"<kbd>G</kbd>";
+   const nav=padMode?"↑ 北　"+padActionGlyph("map","inline")+" 城市地图":"↑ 北　M　城市地图";
+   const gear=padMode?padActionGlyph("bag","inline")+"　背包":"B　背包";
+   $("loadout").innerHTML="<div>"+icon("credit")+life.money+"</div><div>"+icon("med")+life.packs+" "+healHint+"</div><div>"+icon("rope")+(life.long?"180 m":life.ropes)+" "+ropeHint+"</div><div>"+icon(life.gear?weaponGlyph(life.gear):"fist")+(life.gear?.name||"徒手")+"</div>";
+   $("nav").lastElementChild.innerHTML=nav;
+   $("gear").lastElementChild.innerHTML=gear;
  }
  const room=life.room;
  let brief="";
@@ -490,7 +877,13 @@ function hud(){
      c.route===10?"联动相邻灯 · 点亮两端　"+lights:"9 秒内点亮三盏灯　"+lights+(c.code?"　"+Math.ceil(c.until-run.time)+"s":""));
  }
  const help=run.near?.type==="chest"&&run.near.a.open?"E　领取 "+run.near.a.reward.name:run.near?.custom?hints[run.near.type]:run.mode?.type==="lift"?"空格　脱离升降台":puzzle||tip;
- $("prompt").textContent=padMode?(help||"").replace(/空格/g,"A").replace(/Shift/g,"L3").replace(/滚轮/g,"方向键").replace(/\bE\b/g,"X").replace(/\bC\b/g,"B").replace(/\bF\b/g,"Y"):help||"";
+ const promptText=help||"";
+ const pKey=(padMode?"p"+padSig:"k")+"|"+promptText;
+ if(promptKey!==pKey){
+   promptKey=pKey;
+   if(padMode)$("prompt").innerHTML=padPrompt(promptText);
+   else $("prompt").textContent=promptText;
+ }
  const peaks=world.ranking.slice(0,3);
  const target=run.rescue||run.gates[run.gate]||peaks.reduce((a,b)=>dist(a,p)<dist(b,p)?a:b);
  beacon.visible=run.rule==="relay";beacon.position.set(target.x,target.h,target.z);
@@ -511,6 +904,7 @@ function hud(){
 function loop(now){
  const dt=Math.min(.25,(now-last)*.001);last=now;
  pollController(dt);
+ const pauseMoved=stepPauseTween(now);
  const playing=state==="play";
  if(playing){
    frames++;
@@ -533,8 +927,8 @@ function loop(now){
    $("hud").classList.toggle("cinema",!!run.extraction);
    sound.update(Math.hypot(run.p.vx,run.p.vz),run.time,$("music").checked,true);
    if(run.end)stop(run.end);
- }
- if(dirty||playing||state==="menu"&&now-(loop.menuTime||0)>66){
+ }else if(state==="pause"&&pauseMoved)camera(dt);
+ if(dirty||playing||state==="pause"&&pauseMoved||state==="menu"&&now-(loop.menuTime||0)>66){
    loop.menuTime=now;
    if(state==="menu")tour();
    light.setTime($("daytime").value,$("weather").value==="rain",run.time/TIME);

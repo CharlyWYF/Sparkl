@@ -9,35 +9,137 @@
 <body>
 <canvas id="world"></canvas>
 <div id="fx"></div>
+<div id="warp" aria-hidden="true"><i></i><i></i></div>
+<div id="pauseVeil" aria-hidden="true"></div>
 <div id="menu">
   <header>
     <div class="brand"><svg viewBox="0 0 60 40"><path fill="#ff501e" d="M0 36 23 4h11L11 36zm17 0L40 4h11L28 36zm17 0 13-18 11 18z"/></svg>HIGHWATER</div>
-    <div class="buttons">
-      <button id="history">更新历史</button><button id="audio" aria-label="开关声音"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-9v14m5-17v20m5-16v12m4-9v6"/></svg><span>音效开启</span></button>
-      <button id="settings" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg>游戏设置</button>
-    </div>
+    <button id="bulletin"><b>v2.0.0</b><span>高空撤离</span><svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></button>
   </header>
   <main>
-    <button id="bulletin"><b>v2.0.0</b> 高空撤离　·　补给站与五层安保　↗</button>
     <div class="kicker" id="kicker">第一人称城市跑酷</div>
     <h1 id="title">逆潮</h1>
     <p id="story">在海潮吞没城市之前，<br>登上 <span id="escapeHeight">228</span> 米，跳上东侧救援机。</p>
     <div id="stats"></div>
-    <div id="modes"><button data-mode="escape" class="chosen">潮汐逃生</button><button data-mode="relay">天台接力</button><button data-mode="free">自由探索</button><button data-mode="flight">飞行巡游</button></div>
-    <div class="row">
-      <button id="go">开始逃生<svg viewBox="0 0 30 20"><path d="M1 10h26M18 1l9 9-9 9"/></svg></button>
-      <button id="guide"><svg viewBox="0 0 26 20"><rect x="1" y="2" width="24" height="16" rx="2"/><path d="M5 7h2m3 0h2m3 0h2m3 0h1M5 11h2m3 0h2m3 0h2m3 0h1M9 14h9"/></svg>操作指南</button>
+    <div class="menuActions">
+      <button id="modeOpen" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="modePicker">
+        <span class="modePreviewArt" id="modePreviewArt" aria-hidden="true"></span>
+        <span class="modePreviewShade" aria-hidden="true"></span>
+        <span class="modeNo" id="modeNo">01</span>
+        <span class="modeSwitch"><span class="padSlot" data-pad-index="2"></span>切换模式<svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+        <span class="modePreviewBody">
+          <span class="modePreviewTitle"><strong id="modeName">潮汐逃生</strong><em id="modeNameEn">TIDAL ESCAPE</em></span>
+          <span class="modeStats">
+            <span class="stat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><b id="modeTime">10:00</b></span>
+            <i></i>
+            <span class="stat"><svg viewBox="0 0 24 24"><path d="M3 19 12 5l9 14zM8 12h8"/></svg><b id="modeHeight">228 M</b></span>
+          </span>
+        </span>
+      </button>
+      <div class="row">
+        <button id="go"><span id="goLabel">开始游戏</span><span class="goEnd"><span class="goKey"><span class="padSlot" data-pad-index="3"></span></span><svg class="goArrow" viewBox="0 0 30 20"><path d="M1 10h26M18 1l9 9-9 9"/></svg></span></button>
+        <button id="restart" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>重新开始</span></button>
+        <button id="settings" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg><span>游戏设置</span></button>
+      </div>
     </div>
-    <div id="padStatus" style="font-size:13px;margin-top:12px"></div>
-    <button id="restart">重新开始</button>
   </main>
   <aside id="profile" hidden><div class="kicker">城市高度剖面</div><canvas id="section" width="1040" height="580"></canvas><div id="level"></div><div id="floorInfo"></div></aside>
   <footer>
-    <div id="mission"><span class="smallIcon">◷</span><span id="duration">10:00</span> <i></i><svg viewBox="0 0 24 24"><path d="M3 19 12 4l9 15zM8 12h8"/></svg> <span id="missionHeight">228 M</span></div>
     <div id="tour"><div><div id="district">中央商务区</div><div id="districtEN">CENTRAL</div></div>
     <button id="prev" aria-label="上一区"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
     <button id="next" aria-label="下一区"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
   </footer>
+</div>
+<div id="modePicker" aria-hidden="true" inert>
+  <div class="modePickInner">
+    <div class="modeGrid">
+      <button class="modeCard chosen" data-mode="escape" type="button" aria-pressed="true">
+        <svg class="modeArt" viewBox="0 0 300 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="mA1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26110a"/><stop offset="1" stop-color="#0a0707"/></linearGradient>
+            <radialGradient id="mA2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff6a35" stop-opacity=".55"/><stop offset="1" stop-color="#ff501e" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="300" height="430" fill="url(#mA1)"/>
+          <circle cx="218" cy="142" r="118" fill="url(#mA2)" opacity=".42"/>
+          <circle cx="218" cy="142" r="72" fill="none" stroke="#ff8a57" stroke-opacity=".36" stroke-width="1.2"/>
+          <circle cx="218" cy="142" r="46" fill="none" stroke="#ff8a57" stroke-opacity=".55" stroke-width="1.2"/>
+          <circle cx="218" cy="142" r="20" fill="#ff6a36" fill-opacity=".9"/>
+          <path d="M218 24v196M122 142h192" stroke="#ff8a57" stroke-opacity=".22" stroke-width="1"/>
+          <path d="M0 286C58 262 104 308 166 284c52-20 92 2 134-16v162H0Z" fill="#ff501e" fill-opacity=".1"/>
+          <path d="M0 312c58-22 104 22 166 0 52-19 92 2 134-15" fill="none" stroke="#ff8a57" stroke-opacity=".7" stroke-width="1.6"/>
+          <path d="M0 340c58-22 104 22 166 0 52-19 92 2 134-15" fill="none" stroke="#ff8a57" stroke-opacity=".45" stroke-width="1.4"/>
+          <path d="M0 368c58-22 104 22 166 0 52-19 92 2 134-15" fill="none" stroke="#ff8a57" stroke-opacity=".28" stroke-width="1.2"/>
+          <path d="M0 396c58-22 104 22 166 0 52-19 92 2 134-15" fill="none" stroke="#ff8a57" stroke-opacity=".16" stroke-width="1.2"/>
+          <path d="M0 430v-62c58-22 104 22 166 0 52-19 92 2 134-15v77Z" fill="#ff501e" fill-opacity=".18"/>
+        </svg>
+        <span class="modeNo">01</span>
+        <span class="modeCardText"><strong>潮汐逃生</strong><em>TIDAL ESCAPE</em><span class="modeStats"><span class="stat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><b data-stat-time>10:00</b></span><i></i><span class="stat"><svg viewBox="0 0 24 24"><path d="M3 19 12 5l9 14zM8 12h8"/></svg><b data-stat-height>228 M</b></span></span></span>
+        <span class="modeCheck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span>
+      </button>
+      <button class="modeCard" data-mode="relay" type="button" aria-pressed="false">
+        <svg class="modeArt" viewBox="0 0 300 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="mB1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1409"/><stop offset="1" stop-color="#090807"/></linearGradient>
+            <radialGradient id="mB2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffb347" stop-opacity=".48"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="300" height="430" fill="url(#mB1)"/>
+          <circle cx="244" cy="112" r="122" fill="url(#mB2)" opacity=".5"/>
+          <path d="M0 430v-78h52v-40h52v-44h52v-46h52v-52h54V114h38v316Z" fill="#ffb347" fill-opacity=".08"/>
+          <path d="M0 352h52v-40h52v-44h52v-46h52v-52h54V114h38" fill="none" stroke="#ffd28a" stroke-opacity=".62" stroke-width="1.6"/>
+          <path d="M52 312 104 268l52-46 52-52 54-56" fill="none" stroke="#ffd28a" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="2 7"/>
+          <g fill="#0d0b08" stroke="#ffc66b" stroke-width="1.6"><circle cx="52" cy="312" r="4"/><circle cx="104" cy="268" r="4"/><circle cx="156" cy="222" r="4"/><circle cx="208" cy="170" r="4"/></g>
+          <circle cx="262" cy="114" r="20" fill="#ffb347" fill-opacity=".14"/>
+          <circle cx="262" cy="114" r="5" fill="#ffd28a"/>
+          <path d="M0 430V392h300v38Z" fill="#ffb347" fill-opacity=".07"/>
+          <path d="M24 430V240M276 430V176" stroke="#ffd28a" stroke-opacity=".12" stroke-width="1"/>
+        </svg>
+        <span class="modeNo">02</span>
+        <span class="modeCardText"><strong>天台接力</strong><em>ROOFTOP RELAY</em><span class="modeStats"><span class="stat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><b data-stat-time>∞</b></span><i></i><span class="stat"><svg viewBox="0 0 24 24"><path d="M3 19 12 5l9 14zM8 12h8"/></svg><b data-stat-height>308 M</b></span></span></span>
+        <span class="modeCheck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span>
+      </button>
+      <button class="modeCard" data-mode="free" type="button" aria-pressed="false">
+        <svg class="modeArt" viewBox="0 0 300 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="mC1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#081a19"/><stop offset="1" stop-color="#060d0e"/></linearGradient>
+            <radialGradient id="mC2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#5fd6c8" stop-opacity=".3"/><stop offset="1" stop-color="#5fd6c8" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="300" height="430" fill="url(#mC1)"/>
+          <circle cx="150" cy="190" r="150" fill="url(#mC2)"/>
+          <g fill="none" stroke="#6fe0cf"><circle cx="150" cy="190" r="132" stroke-opacity=".1"/><circle cx="150" cy="190" r="104" stroke-opacity=".18"/><circle cx="150" cy="190" r="78" stroke-opacity=".3"/><circle cx="150" cy="190" r="52" stroke-opacity=".46"/></g>
+          <circle cx="150" cy="190" r="28" fill="#5fd6c8" fill-opacity=".07" stroke="#6fe0cf" stroke-opacity=".6"/>
+          <circle cx="150" cy="190" r="4.5" fill="#9af4e6"/>
+          <path d="M150 34v312M18 190h264" stroke="#6fe0cf" stroke-opacity=".13" stroke-width="1"/>
+          <path d="M58 98 242 282M242 98 58 282" stroke="#6fe0cf" stroke-opacity=".08" stroke-width="1"/>
+          <path d="M58 120 104 154l-8 80 54-44 54 50 34-96-42-30Z" fill="none" stroke="#6fe0cf" stroke-opacity=".34" stroke-width="1"/>
+          <g fill="#9af4e6"><circle cx="58" cy="120" r="2.6"/><circle cx="104" cy="154" r="2.2" opacity=".7"/><circle cx="96" cy="234" r="2.6"/><circle cx="150" cy="190" r="2.2" opacity=".6"/><circle cx="204" cy="240" r="2.6"/><circle cx="238" cy="144" r="2.2" opacity=".7"/><circle cx="196" cy="114" r="2.2" opacity=".55"/></g>
+          <path d="M0 430V372h300v58Z" fill="#5fd6c8" fill-opacity=".06"/>
+        </svg>
+        <span class="modeNo">03</span>
+        <span class="modeCardText"><strong>自由探索</strong><em>FREE ROAM</em><span class="modeStats"><span class="stat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><b data-stat-time>∞</b></span><i></i><span class="stat"><svg viewBox="0 0 24 24"><path d="M3 19 12 5l9 14zM8 12h8"/></svg><b data-stat-height>任意</b></span></span></span>
+        <span class="modeCheck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span>
+      </button>
+      <button class="modeCard" data-mode="flight" type="button" aria-pressed="false">
+        <svg class="modeArt" viewBox="0 0 300 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="mD1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a28"/><stop offset="1" stop-color="#070e15"/></linearGradient>
+            <radialGradient id="mD2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#7cc4ff" stop-opacity=".42"/><stop offset="1" stop-color="#7cc4ff" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="300" height="430" fill="url(#mD1)"/>
+          <circle cx="228" cy="108" r="118" fill="url(#mD2)"/>
+          <g fill="none" stroke="#9bd8ff"><path d="M-24 346c80-74 152-122 240-194 36-30 72-62 108-100" stroke-opacity=".55" stroke-width="1.6"/><path d="M-24 386c88-80 166-136 260-214" stroke-opacity=".28" stroke-width="1.3"/><path d="M-10 304c70-62 130-104 206-164" stroke-opacity=".18" stroke-width="1.2"/><path d="M12 404c78-60 144-110 210-170" stroke-opacity=".2" stroke-width="1.2"/></g>
+          <path d="M8 394c86-66 170-140 288-272" fill="none" stroke="#cfeaff" stroke-opacity=".8" stroke-width="1.8"/>
+          <path d="M300 66 226 100l30 12 12 30Z" fill="#cfeaff" fill-opacity=".9"/>
+          <path d="M226 100 256 112l-12-10Z" fill="#0b1a28" fill-opacity=".45"/>
+          <path d="M0 430v-46l300-138v184Z" fill="#6db8ff" fill-opacity=".07"/>
+          <path d="M0 398h300" stroke="#9bd8ff" stroke-opacity=".14" stroke-width="1"/>
+          <g fill="#bfe6ff"><circle cx="72" cy="146" r="1.6" opacity=".55"/><circle cx="116" cy="112" r="1.4" opacity=".4"/><circle cx="172" cy="176" r="1.6" opacity=".45"/><circle cx="238" cy="236" r="1.5" opacity=".4"/><circle cx="56" cy="250" r="1.4" opacity=".35"/></g>
+        </svg>
+        <span class="modeNo">04</span>
+        <span class="modeCardText"><strong>飞行巡游</strong><em>FLIGHT TOUR</em><span class="modeStats"><span class="stat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><b data-stat-time>∞</b></span><i></i><span class="stat"><svg viewBox="0 0 24 24"><path d="M3 19 12 5l9 14zM8 12h8"/></svg><b data-stat-height>480 M</b></span></span></span>
+        <span class="modeCheck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span>
+      </button>
+    </div>
+  </div>
 </div>
 <div id="hud" hidden>
   <div id="status"><div id="location"></div><div id="clock"></div><div id="fps"></div></div>
@@ -71,9 +173,9 @@
 <h3>1.0　逆潮</h3><p>海岸城开放探索，收录潮汐逃生、天台接力、自由探索与飞行巡游。</p></section>
 <section id="controls"><h2>操作指南</h2>
 <p>水位从 −8 米开始上涨。默认 10 分钟，约 46 秒后漫过街道。连续触水 10 秒或倒计时结束即失败。橙色菱形指向附近的高楼。到达目标高度后，前往三座最高楼之一的东侧，助跑跳上救援机。</p>
-<p>手柄 · 左摇杆从慢走到疾跑，右摇杆转向。A 跳跃，B 蹲下或滑铲，X 交互，Y 破窗，LB 飞行，十字键上打开背包，方向键选择，A 确认，B 返回，RT 发射绳索，按住 View 查看地图，Start 暂停或继续。左摇杆或方向键浏览菜单，左右调节设置，左右肩键切换背包分类，右摇杆滚动长文，按下左摇杆加速，飞行时方向键左右调速。</p>
+<p>手柄 · 左摇杆从慢走到疾跑，右摇杆转向。默认十字键移动，A 跳跃，B 蹲下或滑铲，X 交互，Y 破窗，LB 飞行，RB 使用急救包，LT 打开背包，方向键选择，A 确认，B 返回，RT 发射绳索，按住 View 查看地图，Start 暂停或继续。左摇杆或方向键浏览菜单，左右调节设置，左右肩键切换背包分类，右摇杆滚动长文，按下左摇杆加速，飞行时方向键左右调速。在「游戏设置 → 操作」中按 A 选中键位后按新按键即可改绑键鼠或手柄，Start 或 Esc 取消；设置浮层可用 LB / RB 切换分类。</p>
 <p>E / X 开箱、操作终端及切断供电。H / RB 用急救包，F / Y 近战。绿底白十字标记绝缘落脚点。激光锁定后可侧移、跳跃或滑铲躲开。红色扫描圈可蹲避，地面红线可跳过。15 米内落地无伤，至 50 米按落差线性扣血，按住 C 可缓冲。超过 50 米只有沙坑能救你。断梯需用修复工具恢复，也可另找通道。</p><div class="keys">
-<div><kbd>B / I</kbd>背包、装备、合成</div><div><kbd>G / RT</kbd>发射或松开绳索，空格跃出</div><div><kbd>W A S D</kbd>移动　鼠标转向</div><div><kbd>Shift</kbd>按住疾跑</div>
+<div><kbd>B / I</kbd>背包、装备、合成</div><div><kbd>G</kbd><span class="padSlot" data-pad-index="7"></span>发射或松开绳索，空格跃出</div><div><kbd>W A S D</kbd>移动　鼠标转向</div><div><kbd>Shift</kbd>按住疾跑</div>
 <div><kbd>空格</kbd>跳跃，靠近矮墙时翻越</div><div><kbd>C / Ctrl</kbd>下蹲、滑铲、落地翻滚</div>
 <div><kbd>F / 左键</kbd>破窗，也可疾跑撞碎</div><div><kbd>E</kbd>开关门、抓沿、攀爬、滑索</div>
 <div><kbd>空格</kbd>在彩色跳板上定向起跳</div><div><kbd>M</kbd>按住查看城区路线</div>
@@ -81,20 +183,52 @@
 </div>
 <p>向前起跳，斜向贴墙，按空格蹬离。无需按住疾跑。能量护盾自动挡一次激光，最多持有一枚。背包里勾选三件装备合成绳索，瞄准 120 米内的建筑按 G 牵引。电梯井内按 E 就近出井，S 下行，空格脱离。橙红箭头指示坡道与跳板，黄色箭头指向沙坑。消防梯和井道可能中断，封闭楼层需要绕行。按住 C 钻管道。按住空格攀住墙沿，E 抓悬杆，W/S 摆动后按空格飞跃。滑索途中可跳下。</p>
 </section>
-<section id="prefs"><h2>游戏设置</h2>
-<label>时段<select id="daytime"><option value="morning">清晨</option><option value="day" selected>白日</option><option value="dusk">黄昏</option><option value="night">夜晚</option><option value="cycle">动态昼夜</option></select></label>
-<label>天气<select id="weather"><option value="clear">晴天</option><option value="rain">雨天</option></select></label>
-<label>逃生时限（下一局）<span><input id="minutes" type="number" min="0" max="999" value="10"> 分　<input id="seconds" type="number" min="0" max="59" value="0"> 秒</span></label>
-<label>鼠标灵敏度<input type="range" id="sens" min=".05" max="6" step=".05" value="1"></label>
-<label>手柄灵敏度<input type="range" id="padSens" min=".05" max="6" step=".05" value="1"></label>
-<label>视野角度<input type="range" id="fov" min="63" max="100" value="79"></label>
-<label>图像质量<select id="quality"><option value="2">自动 · 目标 30 FPS</option><option value="1">高清</option><option value="0">流畅</option></select></label>
-<label>镜头晃动<input type="checkbox" id="motion" checked></label>
-<label>电子配乐<input type="checkbox" id="music" checked></label>
-</section>
+</dialog>
+<dialog id="settingsOverlay" aria-labelledby="settingsTitle">
+  <div class="settingsFrame">
+    <div class="settingsTop">
+      <div class="settingsOutsideTitle" id="settingsTitle">游戏设置</div>
+      <button id="closeSettings" class="settingsBack">返回</button>
+    </div>
+    <div class="settingsLayout">
+      <nav id="settingsTabs" aria-label="设置分类"></nav>
+      <div class="settingsShell">
+        <div id="settingsBody">
+          <section class="settingsPage" data-page="game">
+            <div class="groupTitle">潮汐逃生</div>
+            <div class="setting-row"><div class="settingText"><b>逃生时限</b><small>分钟</small></div><div class="settingControl"><input type="range" id="escapeTime" min="0.5" max="60" step="0.5" value="10"></div></div>
+            <div class="setting-row"><div class="settingText"><b>操作指南</b></div><div class="settingControl"><button id="settingsGuide">打开</button></div></div>
+          </section>
+          <section class="settingsPage" data-page="controls" hidden>
+            <div class="groupTitle">视角与灵敏度</div>
+            <div class="setting-row"><div class="settingText"><b>鼠标灵敏度</b></div><div class="settingControl"><input type="range" id="sens" min=".05" max="6" step=".05" value="1"></div></div>
+            <div class="setting-row"><div class="settingText"><b>手柄灵敏度</b></div><div class="settingControl"><input type="range" id="padSens" min=".05" max="6" step=".05" value="1"></div></div>
+            <div class="setting-row"><div class="settingText"><b>镜头晃动</b></div><div class="settingControl"><input type="checkbox" id="motion" checked></div></div>
+            <div class="groupTitle">键位</div>
+            <div class="bindHead"><span>操作</span><span>键鼠</span><span>手柄</span></div>
+            <div id="bindRows"></div>
+          </section>
+          <section class="settingsPage" data-page="video" hidden>
+            <div class="groupTitle">图像</div>
+            <div class="setting-row"><div class="settingText"><b>图像质量</b></div><div class="settingControl"><select id="quality"><option value="2">自动 · 目标 30 FPS</option><option value="1">高清</option><option value="0">流畅</option></select></div></div>
+            <div class="setting-row"><div class="settingText"><b>视野角度</b></div><div class="settingControl"><input type="range" id="fov" min="63" max="100" value="79"></div></div>
+            <div class="groupTitle">环境</div>
+            <div class="setting-row"><div class="settingText"><b>时段</b></div><div class="settingControl"><select id="daytime"><option value="morning">清晨</option><option value="day" selected>白日</option><option value="dusk">黄昏</option><option value="night">夜晚</option><option value="cycle">动态昼夜</option></select></div></div>
+            <div class="setting-row"><div class="settingText"><b>天气</b></div><div class="settingControl"><select id="weather"><option value="clear">晴天</option><option value="rain">雨天</option></select></div></div>
+          </section>
+          <section class="settingsPage" data-page="audio" hidden>
+            <div class="groupTitle">声音</div>
+            <div class="setting-row"><div class="settingText"><b>环境音效</b></div><div class="settingControl"><button id="sfxToggle">开启</button></div></div>
+            <div class="setting-row"><div class="settingText"><b>电子配乐</b></div><div class="settingControl"><input type="checkbox" id="music" checked></div></div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <footer class="settingsHint"><span><span class="padSlot" data-pad-index="4"></span><span class="padSlot" data-pad-index="5"></span> 分类</span><span><span class="padSlot" data-pad-index="12"></span><span class="padSlot" data-pad-index="13"></span> 选择</span><span><span class="padSlot" data-pad-index="14"></span><span class="padSlot" data-pad-index="15"></span> 调整</span><span><span class="padSlot" data-pad-index="0"></span> 绑定</span><span><span class="padSlot" data-pad-index="1"></span> 返回</span></footer>
+  </div>
 </dialog>
 <div id="loading"><div class="brand">HIGHWATER</div><p>正在构建海岸城…</p></div>
-<script src="vendor/three.min.js"></script>
+<script src="vendor/three.min.js"></script><script src="vendor/pad-icons.js"></script>
 <script src="blocks.js"></script><script src="identity.js"></script><script src="plans.js"></script><script src="city.js"></script><script src="expedition.js"></script><script src="runner.js"></script>
 <script src="atmosphere.js"></script><script src="light.js"></script><script src="skyline.js"></script><script src="details.js"></script><script src="crowns.js"></script><script src="exhibits.js"></script><script src="surfaces.js"></script><script src="streets.js"></script><script src="harbor.js"></script><script src="architecture.js"></script>
 <script src="sound.js"></script><script src="hands.js"></script><script src="motion.js"></script><script src="active.js"></script><script src="rescue.js"></script><script src="kit.js"></script><script src="game.js"></script>

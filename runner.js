@@ -699,20 +699,97 @@ class Run {
   }
 }
 
-// Standard Gamepad layout. Keep device state independent of held keyboard keys.
+// Standard Gamepad layout. Each action owns a button index that the settings
+// overlay can rebind; device state stays independent of held keyboard keys.
+const PAD_ACTIONS=[
+ {id:"forward",label:"前进",key:"KeyW",button:12},
+ {id:"back",label:"后退",key:"KeyS",button:13},
+ {id:"left",label:"左移",key:"KeyA",button:14},
+ {id:"right",label:"右移",key:"KeyD",button:15},
+ {id:"jump",label:"跳跃 / 翻越",key:"Space",button:0},
+ {id:"crouch",label:"下蹲 / 滑铲",key:"KeyC",button:1},
+ {id:"interact",label:"交互 / 抓沿",key:"KeyE",button:2},
+ {id:"melee",label:"破窗 / 近战",key:"KeyF",button:3},
+ {id:"fly",label:"切换飞行",key:"KeyV",button:4},
+ {id:"heal",label:"使用急救包",key:"KeyH",button:5},
+ {id:"grapple",label:"发射牵引绳",key:"KeyG",button:7},
+ {id:"map",label:"查看城市地图",key:"KeyM",button:8},
+ {id:"sprint",label:"按住疾跑",key:"ShiftLeft",button:10},
+ {id:"bag",label:"背包 / 装备",key:"KeyB",button:6},
+ {id:"pause",label:"暂停",key:"Start",button:9}
+];
+const PAD_BINDINGS_KEY="highwater.padBindings.v1";
+const padBindings=Object.fromEntries(PAD_ACTIONS.map(a=>[a.id,a.button]));
+try{
+ const saved=JSON.parse(typeof localStorage==="undefined"?null:localStorage.getItem(PAD_BINDINGS_KEY));
+ if(saved&&typeof saved==="object")for(const a of PAD_ACTIONS){
+   const v=saved[a.id];
+   if(Number.isInteger(v)&&v>=0&&v<=16)padBindings[a.id]=v;
+ }
+}catch{}
+// Rebinding a button already in use swaps the two actions instead of leaving
+// two actions on one button.
+function setPadBinding(id,button){
+ if(!Object.hasOwn(padBindings,id)||!Number.isInteger(button)||button<0||button>16)return false;
+ for(const a of PAD_ACTIONS)if(a.id!==id&&padBindings[a.id]===button)padBindings[a.id]=padBindings[id];
+ padBindings[id]=button;
+ try{if(typeof localStorage!=="undefined")localStorage.setItem(PAD_BINDINGS_KEY,JSON.stringify(padBindings))}catch{}
+ return true;
+}
+// Keyboard/mouse bindings translate physical input into the stable codes the
+// simulation already uses, so gameplay logic never needs to change.
+const KEY_ACTIONS=[
+ {id:"forward",label:"前进",key:"KeyW",codes:["KeyW"]},
+ {id:"back",label:"后退",key:"KeyS",codes:["KeyS"]},
+ {id:"left",label:"左移",key:"KeyA",codes:["KeyA"]},
+ {id:"right",label:"右移",key:"KeyD",codes:["KeyD"]},
+ {id:"jump",label:"跳跃 / 翻越",key:"Space",codes:["Space"]},
+ {id:"crouch",label:"下蹲 / 滑铲",key:"KeyC",codes:["KeyC","ControlLeft","ControlRight","KeyQ"]},
+ {id:"interact",label:"交互 / 抓沿",key:"KeyE",codes:["KeyE"]},
+ {id:"melee",label:"破窗 / 近战",key:"KeyF",codes:["KeyF","Mouse"]},
+ {id:"fly",label:"切换飞行",key:"KeyV",codes:["KeyV"]},
+ {id:"heal",label:"使用急救包",key:"KeyH",codes:["KeyH"]},
+ {id:"grapple",label:"发射牵引绳",key:"KeyG",codes:["KeyG"]},
+ {id:"map",label:"查看城市地图",key:"KeyM",codes:["KeyM"]},
+ {id:"sprint",label:"按住疾跑",key:"ShiftLeft",codes:["ShiftLeft","ShiftRight"]},
+ {id:"bag",label:"背包 / 装备",key:"KeyB",codes:["KeyB","KeyI"]},
+ {id:"pause",label:"暂停",key:"KeyP",codes:["KeyP","Escape"]}
+];
+const KEY_BINDINGS_KEY="highwater.keyBindings.v1";
+const keyBindings=Object.fromEntries(KEY_ACTIONS.map(a=>[a.id,[...a.codes]]));
+try{
+ const saved=JSON.parse(typeof localStorage==="undefined"?null:localStorage.getItem(KEY_BINDINGS_KEY));
+ if(saved&&typeof saved==="object")for(const a of KEY_ACTIONS){
+   const v=saved[a.id];
+   if(Array.isArray(v)&&v.length>=1&&v.length<=4&&v.every(s=>typeof s==="string"&&/^\w{1,23}$/.test(s)))keyBindings[a.id]=v.slice();
+ }
+}catch{}
+function setKeyBinding(id,code){
+ if(!Object.hasOwn(keyBindings,id)||typeof code!=="string"||!/^\w{1,23}$/.test(code))return false;
+ const old=keyBindings[id][0];
+ for(const a of KEY_ACTIONS)if(a.id!==id)keyBindings[a.id]=keyBindings[a.id].map(c=>c===code?old:c).filter(Boolean);
+ keyBindings[id]=[code];
+ try{if(typeof localStorage!=="undefined")localStorage.setItem(KEY_BINDINGS_KEY,JSON.stringify(keyBindings))}catch{}
+ return true;
+}
+function keyCode(code){
+ for(const a of KEY_ACTIONS)if(keyBindings[a.id].includes(code))return a.key;
+ return null;
+}
+function keyHeld(id,code){return !!keyBindings[id]?.includes(code)}
 class PadInput {
   constructor(){this.previous=new Set()}
   update(device,run,playing,dt,look,toggle){
     run.pad={};
     const down=i=>device?.buttons[i]?.pressed;
     const buttons=new Set();
-    for(const [i,key] of [[0,"Space"],[1,"KeyC"],[2,"KeyE"],[3,"KeyF"],[4,"KeyV"],[5,"KeyH"],[7,"KeyG"],[8,"KeyM"],[9,"Start"],[10,"ShiftLeft"]]){
-      if(down(i))buttons.add(key);
-    }
+    for(const a of PAD_ACTIONS)if(a.id!=="pause"&&down(padBindings[a.id]))buttons.add(a.key);
+    const pauseDown=!!down(padBindings.pause);
+    if(pauseDown)buttons.add("Start");
     const old=this.previous;
     this.previous=buttons;
     if(!device)return;
-    if(buttons.has("Start")&&!old.has("Start")){toggle();return}
+    if(pauseDown&&!old.has("Start")){toggle();return}
     if(!playing)return;
     const [x=0,y=0,rx=0,ry=0]=device.axes;
     const radius=Math.hypot(x,y);
