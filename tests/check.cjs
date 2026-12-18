@@ -3,7 +3,10 @@ const {city,Run,TIME,GOAL,seaAt,ornaments,landscape,arena}=new Function("V",["bl
 const w=city(),r=new Run(w),noop=()=>{};
 // Isolate route geometry from random incidents. Faults are covered in survival.cjs.
 const reset=r.reset.bind(r);
-r.reset=(...args)=>{reset(...args);r.life.random=()=>1};
+r.reset=(...args)=>{reset(...args);r.life.random=()=>1;
+ const room=r.life.floor.bind(r.life);
+ r.life.floor=(b,f)=>{const q=room(b,f);if(q)q.live=q.secure=q.lock=q.trial=false;return q};
+};
 landscape(noop,noop,noop,noop,w);
 for(const b of w.buildings)ornaments(b,noop,noop,w);
 console.log(w.buildings.length,w.buildings.reduce((s,b)=>s+b.h,0)/225,w.panes.length,w.links.length,...["deck","pads","line","drop","ramp"].map(k=>w.links.filter(a=>a[k]).length));
@@ -88,7 +91,7 @@ for(const b of w.buildings){
  assert(Math.abs(r.p.z-b.z+3.8)<.5,JSON.stringify(r.p));
  assert.equal(!!r.near, b.shaft[0]);
  if(r.near){r.press("KeyE");step(2);assert(r.p.y>0&&r.p.y<b.h)}
- assert(b.stairs.every((v,i)=>i===b.seal?!v&&!b.shaft[i]:v||b.shaft[i]||b.atria.some(a=>i===a.f||i===a.f+1)));
+ assert(b.stairs.every((v,i)=>i===b.seal?!v&&!b.shaft[i]:v||b.shaft[i]||b.service.has(i)||b.atria.some(a=>i===a.f||i===a.f+1)));
  for(const l of b.links)if(l.deck)assert(Math.abs(b.seal-(l.level-(b===l.a?0:1)))>1);
 
 }
@@ -217,6 +220,9 @@ function ascend(b,floor){
        X(5.85);climb(right);X(8);Z(5.42);climb(0);
      }
      Z(0);assert(Math.abs(p.y-f*4-4*(atrium.rise||2))<.05,"atrium exit "+b.index);
+   }else if(b.service.has(f)){
+     const a=b.service.get(f);walkTo('x',a.x);walkTo('z',a.z);
+     r.press("KeyE");step(1.25);r.keys.KeyE=false;
    }else if(b.shaft[f]){
      walkTo('x',b.x+6.15);walkTo('z',b.z-3.8);walkTo('x',b.x+7.2);
      r.press('KeyE');step(2.1);r.keys.KeyE=false;
@@ -224,7 +230,7 @@ function ascend(b,floor){
      walkTo('x',b.x-8);walkTo('z',b.z-4.7);walkTo('x',b.x-1.53);
      walkTo('z',b.z-2.9);walkTo('x',b.x-8);
    }
-   assert(p.y>=f*4+3.9, 'stalled '+JSON.stringify(p));
+   assert(p.y>=f*4+3.9, 'stalled '+b.index+' '+r.time+' '+r.end+' '+JSON.stringify(p));
  }
 }
 if(process.argv.includes("--halls")){
@@ -245,7 +251,9 @@ for(const l of w.at(0,0).links){
  Object.assign(r.p,{x:l.a.x+l.dx*8,y:l.level*4,z:l.a.z+l.dz*8,yaw:Math.atan2(l.dx,-l.dz)});
  r.press('ShiftLeft');r.press('KeyW');step(1.61);r.keys={};step(.4);
  if(l.dz){walkTo('x',-4.75);walkTo('z',-6.35);walkTo('x',-8)}
- ascend(l.b,l.b.floors);assert(r.rescue&&!r.end);
+ ascend(l.b,w.target/4);assert(r.rescue&&!r.end);
+ // Continue the separate geometry check above the extraction deck without a round deadline.
+ r.rule="free";ascend(l.b,l.b.floors);assert.equal(r.p.y,l.b.h);
 }
 console.log('full ascent and transfer tests ok. Sealed towers:',w.buildings.filter(a=>a.seal>=0).length);
 

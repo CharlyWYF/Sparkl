@@ -76,7 +76,8 @@ function landscape(box,beam,label,commit,w){
 function interiors(scene,w,cube){
  const mat=new THREE.Matrix4(),color=new THREE.Color();
  const directoryAt=directory(scene);
- const fitting=new THREE.ShaderMaterial({uniforms:light.basic.uniforms,vertexShader:boxVS,fragmentShader:boxFS,defines:{FITTINGS:1}});
+ // Give thin interior overlays priority over the shell at equal depth.
+ const fitting=new THREE.ShaderMaterial({polygonOffset:true,polygonOffsetUnits:-2,uniforms:light.basic.uniforms,vertexShader:boxVS,fragmentShader:boxFS,defines:{FITTINGS:1}});
  const mesh=new THREE.InstancedMesh(cube,fitting,4200);
  mesh.setColorAt(0,color);mesh.frustumCulled=false;mesh.count=0;
  scene.add(mesh);
@@ -89,7 +90,7 @@ function interiors(scene,w,cube){
  return (p,q)=>{
    const b=w.nearest(p.x,p.z),level=Math.floor(p.y/4);
    directoryAt(b,level);
-   const token=b.index+"/"+level+"/"+q,now=performance.now(),dt=Math.min(.1,(now-stamp)/1000);
+   const token=b.index+"/"+level+"/"+q+"/"+(w.revision||0),now=performance.now(),dt=Math.min(.1,(now-stamp)/1000);
    stamp=now;
    const changed=token!==last;
    if(changed){
@@ -97,7 +98,14 @@ function interiors(scene,w,cube){
      for(const a of [b,...w.buildings.filter(o=>o!==b)]){
        if(dist(a,b)>(q?36:1))continue;
        for(let f=Math.max(0,level-(q?2:1));f<Math.min(a.floors,level+(q?2:1));f++){
-         for(const [x,h,z,l,t,d,c,r] of a.plans[f].items)put(a.x+x,4*f+h,a.z+z,l,t,d,c,r);
+         const boxes=[];
+         for(const item of a.plans[f].items){
+           if(item.owner?.broken)continue;
+           const [x,h,z,l,t,d,c,r]=item;
+           boxes.push({x:a.x+x,y:4*f+h,z:a.z+z,a:l,b:t,c:d,col:c,rz:r});
+         }
+         separateFaces(boxes);
+         for(const o of boxes)put(o.x,o.y,o.z,o.a,o.b,o.c,o.col,o.rz);
        }
        for(const o of a.doors)if(Math.abs(Math.floor(o.y/4)-level)<=(q?2:1))doors.push(o);
      }

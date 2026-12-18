@@ -189,3 +189,51 @@ button:focus,select:focus,input:focus,#bag :focus{outline:3px solid #89f7e8;outl
 @keyframes gold{from{box-shadow:inset 0 0 10px gold;color:#fff}to{box-shadow:inset 0 0 70px #faaf1c;color:#ffe335}}
 @media(max-width:900px){#weapons{grid-template-columns:repeat(3,1fr)}#loadout{font-size:12px}#loadout div{padding:7px 10px}#loadout kbd,#audio span{display:none}#bulletin{font-size:11px}#vitals{width:225px}#gear{flex-wrap:wrap}#brief{max-width:36vw}#action{bottom:20%}}
 @media(max-width:650px),(max-height:550px){#bulletin{margin-bottom:5px}#history,#audio,#settings{padding:0 7px;font-size:12px}.buttons{gap:4px}#loadout{bottom:1.3%}#vitals{bottom:14%;left:2%}#gear span{font-size:10px}#padStatus{display:none}#weapons{grid-template-columns:repeat(2,1fr)}#bag{padding:16px}#brief{font-size:11px}}
+
+/* Airlock warning, timer and the local power circuit. */
+#damageFx{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 43%,#ff140532 67%,#ff2513ab 98%);box-shadow:inset 0 0 44px #ff2b18c9}
+#encounter,#powerStatus{position:absolute;z-index:2;display:flex;align-items:center;gap:12px;font-size:14px;font-weight:700;background:#081826ed}
+#encounter:empty,#powerStatus:empty{display:none}
+#encounter{top:4%;left:50%;transform:translateX(-50%);padding:9px 18px 9px 12px;border-top:3px solid #ff603b;box-shadow:0 7px 20px #0612226b;white-space:nowrap}
+#encounter[data-type=trial] strong,#encounter[data-type=lock] strong{background:#c32e17;letter-spacing:.12em;padding:6px 12px;animation:signal .39s ease-out 3 alternate}
+#encounter b{font:900 26px var(--mono);color:#ffad81}
+#encounter[data-type=trial]{border-color:#ffc94b}
+#encounter[data-type=trial] strong{background:#f8ab31;color:#1a2532;text-shadow:none}
+#encounter[data-type=trial] b{color:#ffdc83}
+#hud:has(#encounter:not(:empty)) #brief{top:calc(4% + 64px)}
+#hud:has(#encounter:not(:empty)) #warn{top:calc(4% + 107px)}
+#powerStatus{top:calc(4% + 186px);right:2.2%;border-right:3px solid #ff633e;padding:8px 11px;color:#ffeae2;font-size:13px}
+#powerStatus.confirmed{background:#07655b;color:white;border-color:#9affdd;animation:signal .42s ease-out}
+@keyframes signal{from{filter:brightness(2.5);scale:1.05}to{filter:brightness(1);scale:1}}
+#reels .machine{align-items:center;gap:6px;padding:30px 0 24px}
+#reels .machine .lever{position:relative;width:56px;height:78px;perspective:240px;background:none;transform:none;opacity:1}
+.lever:before{content:"";position:absolute;top:42px;left:7px;width:37px;height:27px;border-radius:6px;background:linear-gradient(#768699,#e5e9e9,#778395,#303b44);box-shadow:0 4px 8px #0008}
+.lever i{display:block;position:absolute;bottom:22px;left:22px;width:8px;height:65px;transform-origin:center bottom;transform:rotateX(-22deg);background:linear-gradient(90deg,#7f8c98,#f8ebcd,#778193);border-radius:6px;transform-style:preserve-3d}
+.lever i:after{content:"";position:absolute;left:-11px;top:-15px;width:30px;height:30px;border-radius:100%;background:radial-gradient(circle at 37% 26%,#fff2cb,#ff5c34 20%,#bd2014 60%,#580e16);box-shadow:0 3px 7px #0006}
+@media(max-width:850px){#encounter{gap:5px;padding:6px;font-size:12px}#encounter b{font-size:18px}#powerStatus{font-size:11px;top:auto;bottom:25%;right:1%}#warn{font-size:12px}}
+
+#tideClock{border-top:1px solid #c1e9f355;font:700 15px/1.4 var(--mono);color:#9cf3ff;margin:4px 0;padding-top:5px;white-space:nowrap}
+#tideClock:empty{display:none}
+#tideClock.urgent{color:#ffbd82;animation:alertPulse 1s ease-in-out infinite}
+@keyframes alertPulse{50%{color:#fff;background:#c7421899}}
+#hud:has(#tideClock:not(:empty)) #alt{top:calc(4% + 140px)}
+#hud:has(#tideClock:not(:empty)) #powerStatus{top:calc(4% + 215px)}
+#hud:has(#map:not([hidden])) #encounter{visibility:visible;top:1%}
+#hud:has(#map:not([hidden])) #tideClock{visibility:visible;position:fixed;right:2vw;top:1%;padding:4px 9px;background:#081929}
+#gear{gap:6px;white-space:nowrap}
+#vitals{width:clamp(326px,28vw,405px)}
+#status{max-width:31vw}
+@media(max-width:850px){#gear{font-size:11px}#vitals{width:min(68vw,293px)}#tideClock{font-size:11px}#hud:has(#tideClock:not(:empty)) #powerStatus{top:auto}#status{max-width:30vw}#location{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+#hud.inspecting #reticle,#hud.inspecting #destination,#hud.inspecting #aim{display:none}
+#hud.inspecting #action{bottom:15%;border-left:3px solid #86f6ff;white-space:nowrap}
+
+#hud.inspecting #nav,#hud.inspecting #status,#hud.inspecting #alt,#hud.inspecting #loadout{opacity:.52}
+#hud.inspecting #tideClock.urgent{color:#fff}
+#hud.inspecting:has(.urgent) #status{opacity:1}
+
+#weapons .rarity{font-size:11px;color:#ffdb83;font-weight:bold;line-height:1.15}
+#weapons .tile:has(.rarity){background:linear-gradient(138deg,#8b603553,transparent);border-top-width:3px}
+#weapons .tile:has(.rarity) button{min-height:151px}
+
+#damagePop{position:absolute;left:50%;top:58%;transform:translateX(-50%);color:#fff;font:bold 21px system-ui;text-shadow:0 1px 4px #350600,0 0 9px red;background:linear-gradient(90deg,transparent,#a00b06cf 25% 75%,transparent);padding:4px 42px;pointer-events:none}

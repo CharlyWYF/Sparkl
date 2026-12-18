@@ -1,10 +1,12 @@
 "use strict";
 function weaponGlyph(a){
+ if(a.eagle)return "eagle";
  const n=a.name;
  return n.includes("鞭")?"whip":n.includes("锤")||n==="法槌"?"hammer":n==="扳手"?"wrench":
    n==="教尺"?"rule":n==="虹吸镰"?"sickle":n==="电弧棍"?"baton":/拳|指虎|手套/.test(n)?"fist":"weapon";
 }
 const glyphs={
+ eagle:"M2 5h20v5h-9l-1 4H9l-2 6H2l3-10H2zM8 10h5M5 7h2m2 0h2",
  hammer:"M4 6l4-4 13 13-4 4zM11 13l-8 8M3 18l3 3",
  rule:"M2 17 17 2l5 5L7 22zM14 5l3 3M11 8l2 2M8 11l3 3M5 14l2 2",
  wrench:"M15 3a5 5 0 0 0-5 7l-8 8 4 4 8-8a6 6 0 0 0 7-8l-5 5-4-4z",
@@ -79,11 +81,21 @@ function inventory(message=""){
    const tile=document.createElement("div");tile.className="tile q"+(a?.quality||0);
    const name=a?.name||"徒手",stats=a?.power?"威力 "+a.power+" · "+a.reach+" m":a?.protect&&!a?.desc?"减伤 "+a.protect+"%":"";
    const label=button(icon(!a?"fist":a.power?weaponGlyph(a):a.kind)+"<b>"+name+"</b><small>"+[stats,a?.desc].filter(Boolean).join(" · ")+"</small><em>"+caption+"</em>",fn);
+   if(a?.colors){
+     const colors=a.colors.map(c=>"#"+c.toString(16).padStart(6,"0"));
+     tile.style.setProperty("--tint",colors[0]);
+     tile.style.borderImage=colors.length>1?"linear-gradient(90deg,"+colors.join(",")+") 1":"";
+     if(a.eagle||a.gradient){
+       const rare=document.createElement("small");
+       rare.className="rarity";rare.textContent=(a.eagle?"大隐藏":"小隐藏 · 渐变")+(a.rewarded?"":" +"+a.bonus);
+       label.prepend(rare);
+     }
+   }
    tile.append(label);grid.append(tile);return tile;
  }
  if(pageKind==="manage"){
    const swap=!!incoming,free=l.used<l.limit,needChoice=!swap||!free;
-   const options=[...l.weapons,...l.equipment];
+   const options=[...l.weapons.filter(a=>!a.eagle),...l.equipment];
    for(const [kind,count,name] of [["med",l.packs,"急救包"],["shield",+l.shield,"能量护盾"],["rope",l.ropes,"牵引绳"],["kit",l.kits,"牵引组件"]])
      if(count)options.push({kind,name,desc:"持有 "+count+" · 每次一件",stack:true});
    if(needChoice)for(const item of options){
@@ -114,18 +126,23 @@ function inventory(message=""){
      if(incoming?.prize){shop.pending=null;pageKind="slots"}
      if(incoming?.purchase)pageKind="store";
      incoming=chosenDrop=null;
-     if(fromBox){run.say("已收纳 "+a.name);closeBag();return}
+     if(fromBox){run.say(a.bonus?l.reveal.title:"已收纳 "+a.name);closeBag();return}
      inventory(swap?"已收纳 "+a.name:"已丢弃 "+old.name);
    };
    return;
  }
  if(casino){
    reels.className="";
-   reels.innerHTML='<div class="machine">'+[0,1,2].map(()=>'<div class="window"><div>◆</div></div>').join("")+'</div><strong>三连线即中奖</strong>';
+   reels.innerHTML='<div class="machine">'+[0,1,2].map(()=>'<div class="window"><div>◆</div></div>').join("")+'<button class="lever" aria-label="拉杆摇奖"><i></i></button></div><strong>三连线即中奖</strong>';
+   const lever=reels.querySelector(".lever");
+   lever.onclick=()=>action.click();lever.disabled=l.money<50;
    action.textContent="摇奖　50";action.disabled=l.money<50;
    note.textContent=l.used>=l.limit?"背包已满 · 物品奖可暂存在本机":"中奖 90% · 平均返还 60 金币 · 最高 500 · 无保底";
    action.onclick=()=>{
-     const result=l.spin(shop);if(!result)return;spinning=true;action.disabled=true;
+     if(spinning)return;
+     const result=l.spin(shop);if(!result)return;spinning=true;
+     lever.disabled=true;sound.event("lever");
+     lever.firstChild.animate([{transform:"rotateX(-22deg)"},{transform:"rotateX(-146deg)",offset:.39},{transform:"rotateX(-151deg)",offset:.5},{transform:"rotateX(-10deg)",offset:.84},{transform:"rotateX(-22deg)"}],{duration:720,easing:"ease-in-out"});action.disabled=true;
      $("closeBag").disabled=true;reels.className="";reels.lastChild.textContent="滚动中";
      $("balance").innerHTML=icon("credit")+" "+(l.money-(result.coins||0));
      const icons=["◆","♣","★","♛","7","⬡","✚","◎"];
@@ -137,7 +154,7 @@ function inventory(message=""){
         {duration:1050+440*j,easing:"cubic-bezier(.13,.56,.28,1)",fill:"forwards"});
      });
      setTimeout(()=>{
-       spinning=false;action.disabled=l.money<50;$("closeBag").disabled=false;
+       spinning=false;action.disabled=lever.disabled=l.money<50;$("closeBag").disabled=false;
        $("balance").innerHTML=icon("credit")+" "+l.money;
        reels.lastChild.textContent=result.label;reels.className=result.coins===500?"jackpot":result.symbol>=0?"paid":"";
        if(shop.pending){
@@ -153,6 +170,7 @@ function inventory(message=""){
    cell(null,()=>equip(null),l.gear?"装备":"已装备");
    for(const [i,a] of l.weapons.entries()){
      const t=cell(a,()=>equip(a),a===l.gear?"已装备":"装备");
+     if(a.eagle)continue;
      const check=document.createElement("input");check.type="checkbox";check.checked=materials.has(a);check.disabled=!check.checked&&materials.size>=3;
      check.setAttribute("aria-label","合成材料 "+(i+1));
      check.onchange=()=>{if(check.checked)materials.add(a);else materials.delete(a);inventory()};t.append(check);
@@ -166,7 +184,7 @@ function inventory(message=""){
      if(l.used>=l.limit){
        incoming={purchase:true,item:a};pageKind="manage";chosenDrop=null;inventory();return;
      }
-     inventory(l.buy(shop,a)?"购入 "+a.name:"未能购买");
+     inventory(l.buy(shop,a)?(a.bonus?l.reveal.title:"购入 "+a.name):"未能购买");
    },"购入　"+a.price);
    action.textContent="换一批　"+l.fee(shop);action.disabled=l.money<l.fee(shop);
    action.onclick=()=>{if(l.restock(shop))inventory("已刷新货架")};

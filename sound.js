@@ -27,7 +27,25 @@ class Sound {
    node.connect(g).connect(this.master);src.start(t);src.stop(t+duration+.01);
  }
  event(k){
-   if(k==="alarm"){
+   if(k==="rare"){[392,587,784,1175].forEach((f,i)=>this.tone(f,f,.46,.22,"sine",i*.1))}
+   else if(k==="eagle"){this.tone(115,32,.32,.88,"triangle");this.tone(5600,230,.26,.98,"noise");this.tone(480,80,.42,.32,"noise",.065)}
+   else if(k==="royal"){[523,659,784,1046,1318].forEach((f,i)=>this.tone(f,f*.995,.93,.16,"sine",.42+i*.087))}
+   else if(k==="inspect"){
+     this.tone(2600,620,.27,.38,"noise");this.tone(1780,1150,.46,.056,"sine",.13);
+   }else if(k==="hurt"||k==="shock"){
+     this.tone(156,41,.29,.8,"triangle");this.tone(980,190,.14,.58,"noise");
+     if(k==="shock")for(let j=0;j<6;j++){
+       this.tone(200+j*52,74,.067,.155,"sawtooth",j*.042);
+       this.tone(5300,1200,.056,.64,"noise",j*.042);
+     }
+   }else if(k==="node"||k==="offline"){
+     const notes=k==="offline"?[880,660,440,220]:[560,840];
+     notes.forEach((f,i)=>this.tone(f,f*.94,.23,.28,"sine",i*.115));
+   }else if(k==="surge"){this.tone(270,80,.94,.46,"triangle");this.tone(4200,370,.98,.8,"noise")}
+   else if(k==="tick")this.tone(1160,910,.11,.21,"sine");
+   else if(k==="impact"){this.tone(135,39,.25,.55,"triangle");this.tone(1720,300,.31,.75,"noise")}
+   else if(k==="lever"){this.tone(520,82,.28,.34,"triangle");this.tone(1720,210,.16,.56,"noise",.18)}
+   else if(k==="alarm"){
      for(let j=0;j<3;j++)this.tone(550,930,.28,.26,"triangle",j*.32);
    }else if(k==="fracture")this.tone(2800,92,.56,.7,"noise");
    else if(k==="glass"){

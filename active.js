@@ -4,6 +4,7 @@ function activeProps(scene,w,light){
  mesh.setColorAt(0,new THREE.Color());mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);
  const T=new THREE.Object3D(),color=new THREE.Color();
  const ivory=0xf3f2ed,iron=0x293644,red=0xff2a15,cyan=0xadfaff,brass=0xb19663;
+ const drawGrid=liveGrid(scene);
  let count=0;
  function block(x,y,z,l,h,d,col,q=null){
    T.position.set(x,y,z);T.scale.set(l,h,d);
@@ -52,25 +53,53 @@ function activeProps(scene,w,light){
    for(let k=0;k<N*N;k++)grid.attributes.position.setY(k,height[k]);
    grid.attributes.position.needsUpdate=true;grid.computeVertexNormals();
  }
+ const chests=[],unit=new THREE.BoxGeometry();
+ function makeChest(){
+   const root=new THREE.Group(),lid=new THREE.Group(),materials=[];
+   root.name="supply";scene.add(root);root.add(lid);lid.position.set(0,.56,-.34);
+   function part(parent,c,x,y,z,w,h,d){
+     const m=new THREE.MeshBasicMaterial({color:c});
+     materials.push(m);
+     const o=new THREE.Mesh(unit,m);parent.add(o);o.position.set(x,y,z);o.scale.set(w,h,d);
+   }
+   part(root,0xa04d1c,0,.29,0,1.05,.54,.67);
+   for(const k of [-1,1])part(root,iron,k*.39,.29,0,.076,.55,.72);
+   part(root,cyan,0,.38,.344,.23,.12,.04);
+   part(lid,brass,0,.08,.34,1.1,.15,.7);
+   part(lid,iron,0,.022,.7,.18,.16,.04);
+   return {root,lid,materials};
+ }
+ let used=0;
+ function chest(a,t){
+   const age=a.open?t-a.openedAt:0;
+   if(age>=1.5){
+     if(!a.taken)block(a.x,a.y+.58+.07*Math.sin(t*3),a.z,.24,.24,.24,cyan);
+     return;
+   }
+   const {root,lid,materials}=chests[used]??=makeChest();used++;
+   root.visible=true;root.position.set(a.x,a.y,a.z);root.rotation.y=a.yaw??0;
+   lid.rotation.x=-1.97*(1-Math.pow(1-clamp(age/.36,0,1),3));
+   const fade=clamp((age-.36)/1.14,0,1);
+   for(const m of materials){
+     m.opacity=1-fade*fade*(3-2*fade);
+     if(m.transparent!==(fade>0)){m.transparent=fade>0;m.depthWrite=!m.transparent;m.needsUpdate=true}
+   }
+ }
  return (r,dt)=>{
-   count=0;
+   count=used=0;
+   for(const c of chests)c.root.visible=false;
    const {life,p,time:t}=r,b=life.b;
    ripple(p,dt,t);
+   if(life.room?.live)life.mats(life.room);
+   drawGrid(life.room,t);
+   if(b)for(const a of b.service.values())if(!a.hatch.open&&Math.abs(p.y-a.y)<12)
+     block(a.x,a.y-.14,a.z,1.2,.28,1.2,0x8a97a3);
    if(b&&dist(b,p)<29){
      const f=Math.floor((p.y+.06)/4);
      for(let i=f-1;i<=f+1;i++){
        const room=life.floor(b,i);if(!room)continue;
        const y=room.y;
-       for(const a of room.loot){
-         const {x,z}=a;
-         block(x,y+.29,z,1.05,.55,.67,a.taken?iron:0xb86632);
-         for(const k of [-1,1]){
-           block(x+k*.39,y+.29,z,.076,.59,.72,iron);
-           block(x,y+.38,z+k*.344,.23,.12,.04,a.taken?iron:cyan);
-         }
-         if(a.open)block(x,y+.83,z+.32,1.06,.62,.115,iron);
-         else block(x,y+.62,z,1.1,.15,.7,brass);
-       }
+       for(const a of room.loot)chest(a,t);
        if(room.core.first>=10)for(const q of room.core.points)if(q.f===i){
          block(q.x,y+.63,q.z,.56,1.26,.42,iron);
          for(let j=0;j<4;j++)block(q.x,y+.67+j*.148,q.z,.59,.061,.45,q.off?0x495660:0xff6052);
@@ -92,22 +121,12 @@ function activeProps(scene,w,light){
            block(x,y+1.35,z,.54,.12,.9,cyan);block(x,y+1.35,z,.12,.54,.9,cyan);
          }
        }
-       if(room.live&&!room.core.off){
-         for(let j=-5;j<=5;j++){
-           const c=Math.sin(j*.8+t*6)>0?cyan:0x3688cd;
-           block(b.x+j*1.84,y+.07,b.z,.04,.02,3.54,c);
-           block(b.x,y+.066,b.z+j*.27,20,.014,.025,c);
+       if(life.alarm?.locked&&life.alarm.room===room){
+         for(const s of [-1,1])for(let k=0;k<3;k++){
+           block(b.x,y+.5+k*.91,b.z+s*10.59,21.18,.048,.06,red);
+           block(b.x+s*10.59,y+.5+k*.91,b.z,.06,.048,21.18,red);
          }
-         for(const off of [-7.48,6.42])for(let j=0;j<=6;j++)block(b.x+off,y+.07,b.z-1.9-j*.5,1.5,.04,.06,cyan);
-       }
-       if(room.live&&!room.core.off)for(const a of life.mats(room)){
-         // White rim and paired markers distinguish safe footing by shape as well as tint.
-         block(a.x,y+.103,a.z,a.w,.032,a.d,ivory);
-         block(a.x,y+.13,a.z,a.w-.15,.026,a.d-.15,0x12694e);
-         for(const s of [-1,1]){
-           block(a.x+s*(a.w/2-.16),y+.15,a.z,.078,.024,a.d-.32,0x8bffbb);
-           block(a.x,y+.152,a.z,s>0?.46:.11,.022,s>0?.11:.46,ivory);
-         }
+         for(const x of [-6.68,7.12])for(let k=0;k<5;k++)block(b.x+x,y+.34+k*.52,b.z-3.8,.074,.07,3.5,red);
        }
        if(room.secure&&!room.core.off&&!room.cleared){
          const y=room.y,s=life.sweep(room);
@@ -143,6 +162,11 @@ function activeProps(scene,w,light){
      const hand=V(p.x+.32*Math.cos(p.yaw),p.y+p.eye-.35,p.z+.32*Math.sin(p.yaw));
      line(hand,end,.047,brass);
      block(a.x,a.y,a.z,.21,.21,.21,cyan);
+   }
+   if(life.shot&&t-life.shot.time<.09){
+     const q=life.shot,tip=V(q.x,q.y,q.z);
+     line(V(p.x+.19*Math.cos(p.yaw),p.y+p.eye-.13,p.z+.19*Math.sin(p.yaw)),tip,.013,0xffd487);
+     if(q.hit)for(let i=0;i<5;i++)line(tip,tip.clone().add(V(.18*Math.cos(i*2.4),.18*Math.sin(i*2.4),.11*Math.sin(i*5))),.014,0xffac4f);
    }
    const team=life.alarm?.units||[];
    for(const d of life.hunter?[...team,life.hunter]:team){

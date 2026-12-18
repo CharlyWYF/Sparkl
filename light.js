@@ -101,7 +101,7 @@ void main(){
  color*=1.-.15*frame;
  float on=hash(floor((wp.x+wp.z)*.233)+floor(wp.y*.25)*17.);
  float lightBand=smoothstep(.46,.49,fract(wp.y*.25))*step(fract(wp.y*.25),.81);
- float blind=.75+.25*smoothstep(.2,.27,fract(wp.y*4.3));
+ float blind=mix(.75+.25*smoothstep(.2,.27,fract(wp.y*4.3)),.94,smoothstep(.04,.17,fwidth(wp.y)));
  color+=night*step(.53,on)*mix(vec3(.44,.62,1.),vec3(1.,.86,.65),step(.78,on))*(.29+.56*smoothstep(2.,34.,range))*(blind+.37*lightBand);
  alpha=clamp(.33+fres*.61+smoothstep(3.,38.,range)*.48,.24,.94);
  #else
@@ -109,9 +109,10 @@ void main(){
  vec3 amb=mix(vec3(.29,.32,.447),vec3(.535,.598,.76),n.y*.5+.5);
  amb*=.77+.23*smoothstep(0.,23.,wp.y);
  vec2 proj=abs(n.y)>.7?wp.xz:vec2(wp.x+wp.z,wp.y);
- float grainA=noise2(proj*72.)-.5;
+ float footprint=length(fwidth(proj));
+ float grainA=(noise2(proj*72.)-.5)*(1.-smoothstep(.005,.028,footprint));
  float detail=grainA*.08+(noise2(proj*5.)-.5)*.052+(noise2(proj*.7)-.5)*.074;
- detail-=.036*smoothstep(.982,1.,fract(proj.x*.33))*(1.-smoothstep(8.,30.,range));
+ detail-=.036*smoothstep(.982,1.,fract(proj.x*.33))*(1.-smoothstep(.025,.12,footprint))*(1.-smoothstep(8.,30.,range));
  vec3 diffuse=tint;
  #ifdef STREETS
  if(n.y>.7)diffuse=texture2D(streetImage,wp.xz/vec2(1280.,640.)+.5).rgb;
@@ -129,7 +130,7 @@ void main(){
  }
  if(n.y>.72&&sz.y<.31&&max(sz.x,sz.z)>6.){
   vec2 tile=abs(fract(proj*.5)-.5);
-  detail-=.052*smoothstep(.492,.5,max(tile.x,tile.y))*(1.-smoothstep(9.,38.,range));
+  detail-=.052*smoothstep(.492,.5,max(tile.x,tile.y))*(1.-smoothstep(.009,.05,footprint))*(1.-smoothstep(9.,38.,range));
   occlusion*=.77+.23*smoothstep(.0,1.1,11.-max(block.x,block.y));
  }
  if(abs(n.y)<.1&&sz.y>1.3){
@@ -156,7 +157,8 @@ void main(){
  color=diffuse*(1.+detail)*(amb*occlusion+direct*light*vis)+spec*vis;
  color=mix(color,color*vec3(.29,.365,.55),night);
  if(inside>0.){
-   float tile=fract(wp.y*.25);
+   // Exact storey planes otherwise alternate between 0 and 1 under interpolation.
+   float tile=fract((wp.y+.005)*.25);
    vec2 area=mod(delta+vec2(2.8,3.),vec2(5.6,6.))-vec2(2.8,3.);
    float localLight=.14+.39*exp(-.13*dot(area,area))*(.56+.44*tile);
    color+=diffuse*localLight*vec3(.97,.914,.82)*inside*(.6+night*.58);
@@ -188,11 +190,12 @@ void main(){
    float panel=hash(floor(u/4.3+.5)+floor(wp.y/4.)*17.);
    vec3 panes=mix(vec3(.18,.325,.415),vec3(.59,.785,.934),smoothstep(-.68,.35,r.y)+.16*panel);
    vec3 trim=vec3(.94,.965,.98)*(amb+vec3(.61,.53,.43)*light*vis);
-   color=tint.r<.3?mix(panes*vec3(.14,.16,.21),trim,step(.955,fract(u/4.3+.5))*.68):trim*(.986+.025*panel);
+   color=tint.r<.3?mix(panes*vec3(.14,.16,.21),trim,step(.955,fract(u/4.3+.5))*.68*(1.-smoothstep(.1,.4,footprint))):trim*(.986+.025*panel);
    bool slit=abs(u)<2.12||mod(floor(wp.y*.25),4.)<.5&&abs(u)<6.3;
    if(tint.r>.3&&slit&&fy>.24&&fy<.88)color=mix(vec3(.105,.143,.214),panes,.19);
    if(fy<.166||abs(u)>10.1||n.y>.5)color=trim;
    
+   color=mix(color,tint.r<.3?mix(panes*vec3(.14,.16,.21),trim,.18):trim,smoothstep(.65,3.,footprint));
    color*=1.-night*.79;
    if(abs(n.y)<.5&&(slit||tint.r<.3)&&fy>.35&&fy<.91&&fract(u/4.3+.5)<.9&&panel>.6)
      color+=night*mix(vec3(.22,.45,.74),vec3(.95,.73,.5),step(.8,panel));
@@ -338,15 +341,18 @@ function lighting(renderer,scene,cam){
    const q=new THREE.Vector4((Math.sign(c.x)+m[8])/m[0],(Math.sign(c.y)+m[9])/m[5],-1,(1+m[10])/m[14]);
    c.multiplyScalar(2/c.dot(q));m[2]=c.x;m[6]=c.y;m[10]=c.z+1;m[14]=c.w;
    uniforms.windowVP.value.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);
-   glass.visible=false;renderer.setRenderTarget(windowTarget);renderer.render(scene,mirrorCam);
-   renderer.setRenderTarget(null);glass.visible=true;uniforms.reflective.value=1;
+   uniforms.windowImage.value=null;glass.visible=false;renderer.setRenderTarget(windowTarget);renderer.render(scene,mirrorCam);
+   renderer.setRenderTarget(null);glass.visible=true;uniforms.windowImage.value=windowTarget.texture;uniforms.reflective.value=1;
  }
  function draw(y,t,quality){
    uniforms.clock.value=t;
    uniforms.wetLevel.value=water.position.y=Math.max(-.86,y);water.material.uniforms.t.value=t;
    water.visible=true;
    const visible=water.visible,planeY=water.position.y;
-   if((visible||uniforms.rain.value)&&frame++%(quality?2:5)===0){
+   const indoors=state==="play"&&run.life.room&&cam.position.y>planeY+4;
+   const cadence=indoors&&!uniforms.rain.value?12:quality?3:6;
+   const waterPass=(frame++%cadence===0);
+   if((visible||uniforms.rain.value)&&waterPass){
      mirrorCam.copy(cam);mirrorCam.position.y=2*planeY-cam.position.y;
      const dir=cam.getWorldDirection(V());dir.y*=-1;
      mirrorCam.up.set(0,-1,0);mirrorCam.lookAt(mirrorCam.position.clone().add(dir));mirrorCam.updateMatrixWorld();
@@ -361,7 +367,9 @@ function lighting(renderer,scene,cam){
      water.visible=false;renderer.setRenderTarget(mirror);renderer.render(scene,mirrorCam);renderer.setRenderTarget(null);water.visible=visible;
      uniforms.wetVP.value.copy(reflMatrix);uniforms.wetImage.value=mirror.texture;
    }
-   if(quality)windows();else uniforms.reflective.value=0;
+   // Stagger the planar passes and reuse their original projection matrices.
+   if(!quality)uniforms.reflective.value=0;
+   else if(!waterPass&&frame%3===2)windows();
    finish(quality);
  }
  return {basic,glass,bake,draw,setTime};

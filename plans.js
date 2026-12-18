@@ -89,31 +89,71 @@ function floorPlan(b,f,part){
  const p=(x,h,z,a,t,d,col,kind="wall")=>part(x,y+h,z,a,t,d,col,kind,true);
  const item=(x,h,z,a,t,d,col,r=0)=>plan.items.push([x,h,z,a,t,d,col,r]);
  function wallX(l,r,z,c=wall){if(r>l)p((l+r)/2,1.86,z,r-l,3.72,.15,c)}
+ // The visible pieces and the collider share impact state. Only debris
+ // near an impact needs live rigid bodies.
+ function fragile(o,kind,start){
+   o.frag=kind;o.visual=plan.items.slice(start);
+   for(const bit of o.visual)bit.owner=o;
+   o.origin=[b.x,y,b.z];
+   return o;
+ }
+ function partition(left,right,z,height=3.5){
+   const x=(left+right)/2,w=right-left;
+   const g=p(x,height/2,z,w,height,.075,0x95cfdf,"glass");
+   b.windows.push(g);
+   const start=plan.items.length;
+   for(const h of [1.12,1.23])item(x,h,z,w,.045,.09,0xcef3ff);
+   fragile(g,"partition",start);
+   for(const s of [-1,1])item(x+s*w/2,height/2,z,.063,height,.1,ink);
+   item(x,height,z,w,.082,.12,ink);
+ }
+ function display(x,z,vase){
+   const stand=table(x,z,1.64,.98,oak,.74,true),start=plan.items.length;
+   if(vase){
+     for(const [dy,w,h,c] of [[.84,.38,.12,ink],[1.01,.49,.24,0x9ac7c5],[1.21,.39,.16,0xc0deda],[1.39,.21,.22,0xf7f6ed],[1.53,.28,.06,0xa98c58]])
+       item(x,dy,z,w,h,w,c);
+   }else{
+     for(let j=0;j<7;j++)item(x+.028*Math.sin(j*3),.82+.083*j,z,.59,.076,.4,[ink,tone,linen,0xb95237][j%4]);
+   }
+   stand.payloads=[fragile(p(x,1.14,z,.59,.74,.48,ink,"loose"),vase?"vase":"books",start)];
+ }
  const tower=b;
  function wallZ(x,a,b,c=wall){if(Math.abs(x)<.65&&tower.portals.has((a<0?3:1)+"/"+f))return;if(b>a)p(x,1.86,(a+b)/2,.15,3.72,b-a,c)}
  function door(l,r,z,x,name){
-   wallX(l,x-.82,z);wallX(x+.82,r,z);
+   if(use===1&&x-l>2.7)partition(l,x-.82,z,3.7);
+   else wallX(l,x-.82,z);
+   wallX(x+.82,r,z);
    p(x,3.16,z,1.64,1.12,.15,tone);
    for(const s of [-1,1])item(x+s*.84,1.3,z,.08,2.6,.22,ink);
    const o=p(x,1.3,z,1.64,2.6,.095,use===0||use===3?oak:ink,"door");
    b.doors.push(o);Object.assign(o,{name,open:false,slide:0});
  }
- function table(x,z,w,d,c=oak,h=.78){
-   p(x,h/2,z,w,h,d,c,"table");
+ let desk;
+ function table(x,z,w,d,c=oak,h=.78,breakable=false){
+   desk=p(x,h/2,z,w,h,d,c,"table");
+   const start=plan.items.length;
    for(const a of [-1,1])for(const k of [-1,1])item(x+a*(w*.5-.11),h*.5,z+k*(d*.5-.11),.092,h,.092,ink);
    item(x,h,z,w+.08,.07,d+.08,c);
+   if(breakable)fragile(desk,"table",start);
+   return desk;
  }
  function chair(x,z,s,c=tone){
+   const start=plan.items.length;
    item(x,.46,z,.61,.12,.54,c);item(x,.81,z+.25*s,.61,.72,.1,c);
    item(x,.22,z,.12,.44,.12,ink);item(x,.07,z,.54,.045,.47,ink);
+   fragile(p(x,.58,z,.61,1.16,.59,c,"loose"),"chair",start);
  }
  function pc(x,z,s){
+   const start=plan.items.length;
    item(x,1.03,z,.095,.47,.11,ink);item(x,1.29,z,1.01,.62,.08,ink);
    item(x,1.29,z+.047*s,.94,.55,.016,0x76caf1);
    item(x,.844,z+.38*s,.58,.028,.19,ink);
    item(x+.38,.85,z+.4*s,.093,.04,.125,ink);
    for(let k=0;k<3;k++)item(x-.17,1.45-.07*k,z+.059*s,.43-.072*k,.018,.005,linen);
+   const screen=fragile(p(x,1.2,z,1.02,.81,.18,ink,"loose"),"screen",start);
+   if(desk?.frag)(desk.payloads??=[]).push(screen);
    chair(x,z+1.07*s,s);
+   return screen;
  }
  function bed(x,z,w=2.45){
    table(x,z,w,2,oak,.43);item(x,.56,z,w,.24,2,linen);
@@ -155,8 +195,8 @@ function floorPlan(b,f,part){
    table(7.4,9.96,5,.84,linen,.92);
    for(let k=0;k<6;k++)item(5.4+.82*k,2.21,10,.78,.87,.59,oak);
    item(5.9,.99,9.93,.91,.06,.58,0x69919e);item(5.9,1.17,10,.05,.38,.05,ink);
-   if(f){table(-4.8,2.7,2.4,1.22);for(const k of [-1,1])chair(-4.8+k*.85,3.89,1)}
-   door(-10.9,1,-7.39,-2.37,"书房");table(-6,-9.5,3.4,1.05);pc(-6,-9.45,1);
+   if(f){table(-4.8,2.7,2.4,1.22,oak,.78,true);for(const k of [-1,1])chair(-4.8+k*.85,3.89,1)}
+   door(-10.9,1,-7.39,-2.37,"书房");table(-6,-9.5,3.4,1.05,oak,.78,true);pc(-6,-9.45,1);
  }else if(use===1){
    officeSuite(b,f,plan,{item,table,chair,pc,art,door,wallX,wallZ,variant,dz});
  }else if(use===2){
@@ -166,7 +206,9 @@ function floorPlan(b,f,part){
    if(f)wallX(-8.2,-2.3,a,tone);wallX(2+dz,8.1,6.5,ink);
    if(f)art(-5.2,a-.14,4.18,b.accent,-1);
    art(5.48,6.63,3.79,0x934520);
-   for(const [x,z] of [[-5.25,7.5],[5.66,3.43],[5.66,8.8],[-1.74,-9.3],[-6.37,5.46],[8.44,4.25]])exhibit(x,z);
+   exhibit(-5.25,7.5);exhibit(5.66,8.8);
+   partition(3.42,7.9,3.43,2.86);
+   display(-1.74,-9.3,false);display(-6.37,5.46,true);display(8.44,4.25,(i+f)%2===0);
    door(1,10.8,-7.45,4.45,"展品库");
    wallZ(1,-10.8,-7.45);item(-5.2,3.58,7.5,.18,.13,5.2,ink);
  }else if(use===3){
@@ -203,7 +245,7 @@ function floorPlan(b,f,part){
        for(let j=0;j<2;j++){item(7.32+j*1.25,.69,-9.68,1.19,1.38,1.16,linen);item(7.32+j*1.25,.68,-9.07,.78,.78,.09,ink)}
      }else {
        wallZ(3.7+dz,2.19,4.64+dz,oak);
-       table(5.75,-8.8,3.24,1.24);chair(5.78,-7.6,1);
+       table(5.75,-8.8,3.24,1.24,oak,.78,true);chair(5.78,-7.6,1);
      }
    }else if(use===1){
      if((variant===1||variant===3)&&!b.portals.has("3/"+f)){
@@ -211,7 +253,7 @@ function floorPlan(b,f,part){
        if(b.leases[f].k===1)wallX(2.6,9.8,5.72,tone);
      }else {
        if(b.leases[f].k===1)wallZ(1.9+dz,2.1,variant?5.18:8.2,ink);
-       table(4.48,-9.5,4.81,1.28,linen);
+       table(4.48,-9.5,4.81,1.28,linen,.78,true);
        pc(3.25,-9.6,1);pc(5.54,-9.6,1);
      }
    }else if(use===2){

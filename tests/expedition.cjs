@@ -21,6 +21,11 @@ for(const b of w.ranking.slice(0,3)){
  assert(r.continueEscape());assert.equal(r.p.x,b.x+12.4);
 }
 reset();
+for(const effect of ["spring","speed"]){
+ reset();r.life.take(catalog(effect));Object.assign(r.p,{x:12,y:w.target,z:0,yaw:Math.PI/2,ground:true});
+ r.press("KeyW");r.press("ShiftLeft");step(.18);key("Space");step(1.2);assert(r.extraction,effect);
+}
+reset();
 const c=w.cars.find(c=>c.rise===7);assert(c);
 c.ready=true;Object.assign(r.p,{x:c.x,y:c.base,z:c.z});key("KeyE");step(1.2);key("Space");assert(!r.mode);
 Object.assign(r.p,{x:c.x+1.45,y:c.base,z:c.z-2.32,vy:0,ground:true});key("KeyE");step(2);assert.equal(c.y,c.base);

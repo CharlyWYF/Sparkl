@@ -11,18 +11,23 @@ function atmosphere(renderer,scene,cam,uniforms){
    vertexShader:`varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`varying vec2 coord;uniform vec2 pixel;
     uniform sampler2D frame,depthImg;uniform float night,rain;
-    float depth(vec2 p){return .19/(1.-texture2D(depthImg,p).r*.99981);}
+    float depth(vec2 p){return .19/(1.-texture2D(depthImg,p).r*(1.-.19/1650.));}
     vec3 glow(vec2 p){vec3 a=texture2D(frame,p).rgb;return max(vec3(0.),a-.61);}
     void main(){
       vec2 uv=coord;
       vec3 col=texture2D(frame,uv).rgb;
+      // A contrast-limited detail pass preserves thin edges at adaptive resolutions.
+      vec2 du=vec2(pixel.x,0.),dv=vec2(0.,pixel.y);
+      vec3 avg=.25*(texture2D(frame,uv-du).rgb+texture2D(frame,uv+du).rgb+
+                      texture2D(frame,uv-dv).rgb+texture2D(frame,uv+dv).rgb);
+      col+=clamp((col-avg)*.31,vec3(-.036),vec3(.036));
       float z=depth(uv);
       float ao=0.;
       float n=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
       vec2 dir=vec2(cos(n*6.283),sin(n*6.283));
       vec3 bloom=vec3(0.);
-      for(int i=0;i<10;i++){
-        float r=float(i+1);
+      for(int i=0;i<7;i++){
+        float r=float(i+1)*1.36;
         vec2 offset=dir*pixel;
         float scale=clamp(.045/(pixel.y*z),1.,23.);
         vec2 shift=offset*scale*r*.16;
@@ -35,8 +40,8 @@ function atmosphere(renderer,scene,cam,uniforms){
         bloom+=glow(uv+offset*r*(.7+night*1.5));
         dir=mat2(-.737,.676,-.676,-.737)*dir;
       }
-      col*=1.-min(.34,ao*.037);
-      col+=bloom*(.017+.123*night);
+      col*=1.-min(.34,ao*.051);
+      col+=bloom*(.024+.17*night);
       col=mix(col,vec3(dot(col,vec3(.22,.70,.08))),.07+.12*rain);
       col=col*col*(3.-2.*col)*.28+col*.72;
       col*=1.035-.31*dot(uv-.5,uv-.5);
@@ -86,11 +91,15 @@ function atmosphere(renderer,scene,cam,uniforms){
    const curtain=new THREE.Mesh(new THREE.PlaneGeometry(14,9.6,64,28),clothMat);
    curtain.rotation.y=-Math.PI/2;curtain.position.set(b.x-11.54,b.h-5,b.z);scene.add(curtain);
  }
+ uniforms.handScene={value:null};
  return function finish(quality){
+   uniforms.handScene.value=quality?target.texture:null;
    const p=cam.position,b=world.nearest(p.x,p.z);
    drops.visible=uniforms.rain.value>0&&(Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))>11||p.y>b.h);
    renderer.getDrawingBufferSize(size);
    if(quality){
+     const samples=$("quality").value==="1"?2:0;
+     if(target.samples!==samples){target.dispose();target.samples=samples}
      target.setSize(size.x,size.y);pixel.set(1/size.x,1/size.y);renderer.setRenderTarget(target);
    }
    renderer.render(scene,cam);drops.visible=false;

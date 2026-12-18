@@ -193,6 +193,28 @@ function city(){
   const sites=planRoofs(ranking,solid,slope,districts3d);
   for(const b of buildings){
     const {x,z,h,floors,parts,accent}=b;
+    // Reserve actual walkable storeys for encounters. Time trials may
+    // only start where two consecutive climbs are possible in this tower.
+    b.security=new Map();
+    const clear=f=>f<floors-1&&f!==b.seal&&f!==29&&f!==49&&
+      !b.atria.some(a=>f>=a.f&&f<=a.f+(a.rise||2));
+    for(let n=6+(b.index%3);n<floors-1;n+=10){
+      const band=Array.from({length:10},(_,i)=>n+i);
+      const trial=band.find(f=>clear(f)&&f+2<floors&&f+1!==b.seal&&f+1!==29&&f+1!==49&&
+        [f,f+1].every(k=>b.stairs[k]||b.shaft[k]));
+      const lock=band.find(f=>clear(f)&&Math.abs(f-(trial??-10))>2&&
+        ![...b.security.keys()].some(k=>Math.abs(k-f)<=2));
+      if(trial!=null)b.security.set(trial,"trial");
+      if(lock!=null)b.security.set(lock,"lock");
+    }
+    // Each electrified storey has an independent maintenance route.
+    const serviceRandom=randomSequence(194027+b.index*7187);
+    b.service=new Map();
+    for(let f=18;f<floors-1;f++){
+      if(!clear(f)||b.service.has(f-1)||b.atria.some(a=>a.f===f+1)||f===28||f===48||
+         serviceRandom()>(f>=49?.66:.44))continue;
+      b.service.set(f,null);b.stairs[f]=b.shaft[f]=false;
+    }
     function part(px,y,pz,w,t,d,col,type="wall",inside=false){
       const o=solid(x+px,y,z+pz,w,t,d,type);
       o.col=col;o.inside=inside;o.structure=true;parts.push(o);return o;
@@ -281,6 +303,41 @@ function city(){
           if(b.curtain||siteOpen||Math.abs(u)>10)facade(u,1.86,Math.abs(u)>10?.39:.13,3.74,.34,b.curtain?graphite:white);
         }
       }
+    }
+    // Locate an accessible bay after furniture, walls and both landings exist.
+    // Keep a clear route to the cross-aisle on BOTH floors, and split just
+    // the ceiling plate at the chosen opening. A flush trapdoor closes above.
+    for(const [f] of b.service){
+      const y=4*f;
+      const blocked=(u,v,extra,h)=>{
+        for(const o of around(x+u,z+v,extra)){
+          if(o.lo>=y+h-.02||o.hi<=y+.02||o.type==="storey"||o.type==="slope"&&o.surface)continue;
+          if(o.type==="slab"&&o.hi===y+4)continue;
+          return true;
+        }
+        return false;
+      };
+      const sites=[];
+      for(const u of [-9.65,-7.3,-4.4,-1.65,1.4,4.2,6.3,9.5]){
+        for(const v of [9,7,5,3.2,1.14,-1.1]){
+          if(blocked(u,v,.68,6.1))continue;
+          let valid=true;
+          for(let d=.15;d<Math.abs(v);d+=.46)if(blocked(u,Math.sign(v)*d,.35,6.1)){valid=false;break}
+          if(valid)sites.push([u,v]);
+        }
+      }
+      const deep=sites.filter(a=>a[1]>2);
+      const choices=deep.length?deep:sites;
+      const [u,v]=choices[Math.floor(serviceRandom()*choices.length)]||[2.46,1.13];
+      const cover=parts.find(o=>o.type==="storey"&&o.hi===y+4&&o.l<x+u&&o.r>x+u&&o.n<z+v&&o.s>z+v);
+      const l=cover.l-x,r=cover.r-x,n=cover.n-z,s=cover.s-z;
+      cover.broken=true;parts.splice(parts.indexOf(cover),1);
+      for(const [a,c,d,e] of [[l,u-.6,n,s],[u+.6,r,n,s],[u-.6,u+.6,n,v-.6],[u-.6,u+.6,v+.6,s]]){
+        part((a+c)/2,y+3.86,(d+e)/2,c-a,.28,e-d,white,"storey");
+      }
+      const hatch=solid(x+u,y+3.86,z+v,1.2,.28,1.2,"hatch");
+      const ladder={x:x+u,z:z+v,base:y,y:y+4,kind:"service",b,hatch,exit:-Math.sign(v)};
+      b.service.set(f,ladder);ladders.push(ladder);
     }
     for(let start=0;start<floors;start++)if(b.shaft[start]&&!b.shaft[start-1]){
       let end=start+1;

@@ -1,8 +1,54 @@
 "use strict";
 // A separate short-range projection keeps the athlete's hands out of walls.
-function makeHands(renderer){
+// Build the ribbon from the two transformed edge endpoints over the last
+// 145 ms. No geometry or shader materials are allocated during a swing.
+function bladeRibbon(stage){
+ const N=32,geometry=new THREE.BufferGeometry(),index=[];
+ const pos=new THREE.BufferAttribute(new Float32Array(N*6),3).setUsage(THREE.DynamicDrawUsage);
+ const uv=new THREE.BufferAttribute(new Float32Array(N*4),2).setUsage(THREE.DynamicDrawUsage);
+ for(let i=0;i<N-1;i++){const j=i*2;index.push(j,j+1,j+2,j+2,j+1,j+3)}
+ geometry.setIndex(index);geometry.setAttribute("position",pos);geometry.setAttribute("uv",uv);
+ const material=new THREE.ShaderMaterial({
+   transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+   uniforms:{tone:{value:new THREE.Color()}},
+   vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec2 st;uniform vec3 tone;
+   void main(){
+     float outer=exp(-abs(st.x-.96)*38.);
+     float arc=pow(st.x,2.1)*.73+outer*1.35+.24*exp(-abs(st.x-.67)*64.);
+     gl_FragColor=vec4(mix(tone,vec3(1.),outer*.88)*1.42,arc*pow(st.y,1.18));
+   }`
+ });
+ const ribbon=new THREE.Mesh(geometry,material);ribbon.frustumCulled=false;ribbon.visible=false;
+ ribbon.renderOrder=3;stage.add(ribbon);
+ const points=Array.from({length:N},()=>({a:V(),b:V(),t:0}));
+ let cursor=0,length=0,previous=null,last=-1;
+ return (weapon,t,active)=>{
+   if(weapon!==previous||t<last||t-last>.2){length=cursor=0;previous=weapon}
+   last=t;ribbon.visible=false;
+   if(!weapon?.userData.edge)return;
+   if(active){
+     const a=points[cursor];a.t=t;
+     weapon.updateWorldMatrix(true,false);
+     a.a.copy(weapon.userData.edge[0]).applyMatrix4(weapon.matrixWorld);
+     a.b.copy(weapon.userData.edge[1]).applyMatrix4(weapon.matrixWorld);
+     length=Math.min(N,length+1);cursor=(cursor+1)%N;
+   }
+   while(length&&t-points[(cursor-length+N)%N].t>.145)length--;
+   if(length<2)return;
+   for(let i=0;i<length;i++){
+     const q=points[(cursor-length+i+N)%N],y=1-(t-q.t)/.145;
+     pos.setXYZ(i*2,q.a.x,q.a.y,q.a.z);pos.setXYZ(i*2+1,q.b.x,q.b.y,q.b.z);
+     uv.setXY(i*2,0,y);uv.setXY(i*2+1,1,y);
+   }
+   pos.needsUpdate=uv.needsUpdate=true;material.uniforms.tone.value.setHex(weapon.userData.flare);
+   geometry.setDrawRange(0,6*(length-1));ribbon.visible=true;
+ };
+}
+
+function makeHands(renderer,cam,worldLight){
  const stage=new THREE.Scene(),view=new THREE.PerspectiveCamera(70,1,.018,4);
- stage.add(new THREE.HemisphereLight(0xe2f5ff,0x788394,1.68));
+ const ambient=new THREE.HemisphereLight(0xe2f5ff,0x788394,1.68);stage.add(ambient);
  const sun=new THREE.DirectionalLight(0xfff3de,2.15);sun.position.set(4,7,-5);stage.add(sun);
  const fabric=new THREE.MeshStandardMaterial({color:0x263340,roughness:.86});
  const rubber=new THREE.MeshStandardMaterial({color:0x111820,roughness:.68});
@@ -16,7 +62,7 @@ function makeHands(renderer){
    function part(x,y,z,w,h,d,m,rx=0,ry=0,rz=0){
      const o=new THREE.Mesh(ball,m);o.scale.set(w,h,d);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);palm.add(o);return o;
    }
-   part(.063,-.105,.139,.049,.058,.203,skin,.64,.38);
+   palm.userData.forearm=part(.063,-.105,.139,.049,.058,.203,skin,.64,.38);
    part(.031,-.054,.082,.051,.055,.082,fabric,.61,.38);
    part(.016,-.032,.047,.051,.053,.022,band,.61,.36);
    part(0,0,0,.058,.036,.079,fabric,.1);
@@ -34,8 +80,56 @@ function makeHands(renderer){
  }
  // Weapon coordinates are in hand space. Cache shared models per finish.
  const library=new Map();
- const steel=new THREE.MeshStandardMaterial({color:0x94b3c5,metalness:.48,roughness:.27});
- const alloys=[seam,steel,new THREE.MeshStandardMaterial({color:0xe8b65d,metalness:.42,roughness:.33}),band];
+ // Brushed metal with a fine, directional roughness map. The city pass
+ // supplies screen-space colour, while the key light tracks the world sun.
+ const grain=new Uint8Array(128*128*4),noise=randomSequence(2845);
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+   const n=147+42*Math.sin(x*5.8)+noise()*50+16*Math.sin(x*2.3+y*.07);
+   grain.set([n,n,n,255],4*(y*128+x));
+ }
+ const brush=new THREE.DataTexture(grain,128,128);
+ brush.wrapS=brush.wrapT=THREE.RepeatWrapping;brush.repeat.set(2,.65);
+ brush.needsUpdate=true;
+ const paintSpace={value:new THREE.Matrix4()},paintA={value:new THREE.Color()},paintB={value:new THREE.Color()},paintC={value:new THREE.Color()};
+ const paintMode={value:0},paintAxis={value:V(0,1,0)};
+ const backdrop={value:null},resolution={value:new THREE.Vector2()},available={value:0};
+ function finish(color,metalness,roughness,opacity=1){
+   const m=new THREE.MeshPhysicalMaterial({color,metalness,roughness,roughnessMap:brush,
+     clearcoat:.63,clearcoatRoughness:.13,transparent:opacity<1,opacity,side:THREE.DoubleSide});
+   m.onBeforeCompile=shader=>{
+     Object.assign(shader.uniforms,{hwView:backdrop,hwSize:resolution,hwHasView:available});
+     Object.assign(shader.uniforms,{paintSpace,paintA,paintB,paintC,paintAxis,paintMode});
+     shader.vertexShader=`varying float enamelPos;uniform mat4 paintSpace;uniform vec3 paintAxis;
+`+shader.vertexShader.replace("#include <project_vertex>",`#include <project_vertex>
+       enamelPos=dot((paintSpace*modelMatrix*vec4(transformed,1.)).xyz,paintAxis);`);
+     shader.fragmentShader="varying float enamelPos; uniform vec3 paintA,paintB,paintC;uniform float paintMode;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+       #include <color_fragment>
+       float enamelT=clamp(enamelPos,0.,1.);
+       vec3 enamel=mix(mix(paintA,paintB,smoothstep(0.,.55,enamelT)),paintC,smoothstep(.5,1.,enamelT));
+       float coverage=paintMode*smoothstep(.12,.27,roughness)*(1.-smoothstep(.395,.43,roughness));
+       diffuseColor.rgb=mix(diffuseColor.rgb,enamel,coverage*.81);
+     `);
+     shader.fragmentShader="uniform sampler2D hwView; uniform vec2 hwSize; uniform float hwHasView;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+       vec3 ray=reflect(-normalize(vViewPosition),normal);
+       float edge=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
+       vec3 sky=mix(vec3(.04,.066,.092),vec3(.54,.74,.92),smoothstep(-.31,.38,ray.y));
+       vec2 uv=gl_FragCoord.xy/hwSize;
+       vec2 sampleUV=clamp(mix(uv+.034*normal.xy,vec2(.5)+.46*ray.xy,metalnessFactor),.002,.998);
+       vec3 bounce=mix(sky,texture2D(hwView,sampleUV).rgb,hwHasView*.78);
+       outgoingLight+=enamel*coverage*(.09+.17*edge);
+       outgoingLight+=bounce*(.08+.31*metalnessFactor+.27*edge)*(.36+diffuseColor.rgb);
+       outgoingLight+=vec3(.72,.87,1.)*pow(max(0.,dot(ray,normalize(vec3(.24,.66,.71)))),48.)*.46;
+       #include <opaque_fragment>`);
+   };
+   return m;
+ }
+ const steel=finish(0xaac2d5,.82,.39),nickel=finish(0xebf6ff,.94,.2),blued=finish(0x40566b,.77,.43);
+ const ice=finish(0x74cffe,.21,.21,.49),plasma=finish(0xfa8358,.23,.29,.56);
+ const alloys=[finish(0x50697c,.67,.38),steel,finish(0xd8a967,.78,.33),finish(0xda542c,.73,.34)];
+ const rim=new THREE.DirectionalLight(0x97dcff,1.45);rim.position.set(-4,1,4);stage.add(rim);
+ const inverse=new THREE.Quaternion();
+ const warmSun=new THREE.Color(0xffab68),daySun=new THREE.Color(0xfff8ed);
+ const trail=bladeRibbon(stage);
  const glow=color=>new THREE.MeshBasicMaterial({color});
  const blue=glow(0x7feaff),hot=glow(0xff6133),jade=glow(0x87ffb5);
  const cube=new THREE.BoxGeometry(),ring=new THREE.TorusGeometry(.018,.0045,7,16);
@@ -49,6 +143,70 @@ function makeHands(renderer){
      m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.z=spin;root.add(m);return m;
    }
    const rod=(x,y,w,h,m,a=0)=>put(x,y,0,w,h,w,m,a);
+   if(item.eagle){
+     // Side-profile extrusions give the slide, receiver and grip separate
+     // bevels, with a luminous folding crest keyed to the inspection pose.
+     root.position.set(-.014,-.009,-.045);
+     const gilt=finish(0xffc455,.86,.21),gold=glow(0xffcd59);
+     function profile(coords,w,m){
+       const sh=new THREE.Shape();
+       coords.forEach(([z,h],i)=>i?sh.lineTo(-z,h):sh.moveTo(-z,h));sh.closePath();
+       const g=new THREE.ExtrudeGeometry(sh,{depth:w,bevelThickness:.003,bevelSize:.003,bevelSegments:2});
+       g.translate(0,0,-w/2);g.rotateY(Math.PI/2);
+       const part=new THREE.Mesh(g,m);root.add(part);return part;
+     }
+     profile([[-.051,.08],[.041,.075],[.085,-.103],[.001,-.11]],.05,rubber);
+     profile([[-.26,.065],[.046,.065],[.054,.101],[-.28,.101]],.052,blued);
+     const slide=profile([[-.293,.109],[.05,.109],[.05,.149],[.028,.159],[-.266,.159],[-.293,.143]],.061,steel);
+     for(const s of [-1,1]){
+       put(.034*s,.111,-.12,.004,.004,.33,gilt);
+       for(let i=0;i<7;i++)put(.034*s,.133,.029-i*.009,.004,.03,.004,blued).rotation.x=-.24;
+       for(let i=0;i<3;i++)put(.034*s,.131,-.251+i*.022,.004,.018,.009,blued).rotation.x=-.35;
+       put(.035*s,.133,-.11,.003,.019,.055,blued);
+       for(const h of [-1,1])put(.037*s,.133,-.11+.009*h,.004,.003,.024,gilt).rotation.x=h*.56;
+       for(let i=0;i<7;i++)put(.029*s,-.091+i*.018,.034-i*.004,.005,.006,.063,blued);
+       put(.032*s,.092,-.013,.005,.009,.025,gilt);
+     }
+     put(0,-.109,.043,.064,.014,.095,steel).rotation.x=-.09;
+     put(0,.021,-.072,.034,.011,.085,blued);
+     put(0,.045,-.111,.036,.058,.009,blued).rotation.x=.14;
+     put(0,.051,-.063,.014,.034,.01,gilt).rotation.x=-.35;
+     for(let j=0;j<8;j++)put(0,.16,-.233+j*.017,.038,.006,.009,rubber);
+     put(0,.106,-.122,.062,.007,.313,rubber);
+     put(0,.163,-.268,.009,.016,.02,blued);
+     put(0,.17,-.267,.007,.004,.011,gold);
+     for(const s of [-1,1])put(.017*s,.164,.021,.014,.018,.018,blued);
+     put(0,.132,-.298,.016,.016,.006,rubber,0,ball);
+     put(0,.132,-.298,.96,.96,.95,gilt,0,ring);
+     const flash=put(0,.132,-.335,.04,.04,.083,glow(0xffe19e),0,ball);
+     const crest=new THREE.Group();root.add(crest);crest.position.set(.035,.185,-.13);
+     const radiant=new THREE.MeshBasicMaterial({color:0xffc256,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+     for(const side of [-1,1])for(let j=0;j<6;j++){
+       const feather=new THREE.Shape();
+       feather.moveTo(.019,.004);feather.lineTo(.047,.011);
+       feather.lineTo(.14-j*.013,.028);feather.lineTo(.091-j*.009,.007);feather.closePath();
+       const featherMesh=new THREE.Mesh(new THREE.ShapeGeometry(feather),radiant);
+       featherMesh.rotation.z=.36-.20*j;featherMesh.scale.x=side;crest.add(featherMesh);
+     }
+     crest.rotation.y=-Math.PI/2;
+     const seal=new THREE.Mesh(new THREE.TorusGeometry(.029,.0014,6,36),radiant);
+     crest.add(seal);
+     const mark=new THREE.Mesh(new THREE.OctahedronGeometry(.016),gold);crest.add(mark);
+     const sparks=new THREE.BufferGeometry(),dots=[];
+     for(let j=0;j<48;j++)dots.push(Math.cos(j*2.4)*(.055+.002*j),Math.sin(j*2.4)*(.032+.0013*j),.011*Math.sin(j));
+     sparks.setAttribute("position",new THREE.Float32BufferAttribute(dots,3));
+     const motes=new THREE.Points(sparks,new THREE.PointsMaterial({color:0xffde7b,size:.0035,transparent:true,depthWrite:false}));
+     crest.add(motes);
+     root.userData.animate=(t,dtShot)=>{
+       const open=Math.max(0,Math.min(1,(t-.52)/.39,(2.66-t)/.37));
+       crest.visible=open>0;crest.scale.set(open,open*(.85+.16*Math.sin(t*8)),open);
+       crest.position.y=.184+open*.088;crest.rotation.y=-1.45-.17*Math.sin(t*4);
+       mark.rotation.y=t*3;seal.rotation.x=Math.sin(3*t)*.54;radiant.opacity=.93*open;motes.rotation.z=t*1.34;motes.material.opacity=open;
+       slide.position.z=.031*Math.max(0,1-dtShot/.14);
+       flash.visible=dtShot<.075;
+     };
+     return root;
+   }
    if(["指虎","冲击手套","拳套"].includes(name)){
      for(let i=0;i<4;i++){
        const x=i*.029-.043;
@@ -87,20 +245,43 @@ function makeHands(renderer){
      for(let j=0;j<5;j++)rod(0,.146+j*.043,.039,.014,blue);
      for(const s of [-1,1])rod(.017*s,.351,.012,.062,trim);
    }else{
-     const len=name==="短刃"?.165:name==="虹吸镰"?.21:.294;
-     put(0,.103,0,.103,.018,.032,trim);
+     const crystal=name==="霜刃"||name==="脉冲刃",energy=name==="光刃";
+     const len=name==="短刃"?.204:name==="虹吸镰"?.225:.355;
+     root.userData.edge=[V(-.017,.123,0),V(.013,len+.11,0)];
+     root.userData.flare=name==="短刃"?0xe8f3ff:light.color.getHex();
+     put(0,.103,0,.103,.018,.043,trim);
+     put(0,.11,0,.071,.022,.03,blued);
+     // Faceted cutting edge, central fuller and paired retaining screws.
      const shape=new THREE.Shape();
-     shape.moveTo(-.022,0);shape.lineTo(-.024,len*.78);shape.lineTo(.013,len);shape.lineTo(.022,.02);
-     const blade=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.009,bevelThickness:.002,bevelSize:.001,bevelSegments:1}),steel);
-     blade.position.y=.11;root.add(blade);
-     if(name!=="短刃")put(-.018,.11+len*.39,.012,.008,len*.78,.005,light);
-     if(name==="脉冲刃")for(let i=0;i<6;i++)put(.02,.14+i*.034,.007,.018,.017,.017,trim,.55);
-     if(name==="虹吸镰")for(let i=0;i<7;i++)rod(-.021*i,.298-.0026*i*i,.028-i*.0025,.044,jade,1.58+.19*i);
-     if(name==="霜刃")for(const s of [-1,1])rod(.038*s,.135,.013,.088,blue,-s*.48);
+     shape.moveTo(-.025,0);shape.lineTo(-.026,len*.7);shape.quadraticCurveTo(-.021,len*.86,.014,len);
+     shape.lineTo(.019,len*.46);shape.lineTo(.025,.032);shape.lineTo(.02,0);shape.closePath();
+     const blade=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.007,bevelThickness:.003,bevelSize:.0025,bevelSegments:2}),
+       [crystal?ice:energy?plasma:steel,nickel]);
+     blade.position.set(0,.11,-.0035);root.add(blade);
+     const core=crystal||energy?light:blued;
+     put(.008,.11+len*.395,0,.011,len*.79,.017,blued);
+     for(const s of [-1,1]){
+       put(.006,.11+len*.396,.009*s,.0036,len*.72,.002,core);
+       put(-.024,.111+len*.34,.005*s,.0038,len*.68,.003,nickel);
+       for(let j=0;j<5;j++)put(-.011,.136+j*.01,.008*s,.012,.002,.002,j===0?light:blued,.32);
+       for(const u of [-1,1])put(.04*u,.103,.022*s,.0045,.0045,.0026,nickel,0,ball);
+     }
+     if(name==="脉冲刃")for(let i=0;i<6;i++)put(.022,.14+i*.034,.007,.018,.017,.017,trim,.55);
+     if(name==="虹吸镰"){
+       const hook=new THREE.Shape();
+       hook.moveTo(0,0);hook.quadraticCurveTo(-.126,.036,-.201,-.13);
+       hook.quadraticCurveTo(-.133,-.045,-.009,-.05);hook.closePath();
+       const m=new THREE.Mesh(new THREE.ExtrudeGeometry(hook,{depth:.013,bevelThickness:.002,bevelSize:.002,bevelSegments:2}),[steel,jade]);
+       m.position.set(.01,.32,-.007);root.add(m);
+       root.userData.edge[1].set(-.191,.19,0);
+     }
+     if(name==="霜刃")for(const s of [-1,1])rod(.038*s,.135,.013,.088,nickel,-s*.48);
    }
    if(q>0)for(let j=0;j<q;j++)put(.0,.086-j*.011,.022,.028,.005,.004,q===3?hot:blue);
    return root;
  }
+ const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(.077,.045,1,18),fabric);stage.add(sleeve);
+ const wrist=V(),elbow=V(),axis=V(0,1,0),line=V();
  let held=null;
  let exertion=0;
  return (run,dt,shake)=>{
@@ -111,6 +292,19 @@ function makeHands(renderer){
    const weapon=show?model(equipped):null;
    if(held!==weapon){if(held)hands[1].remove(held);if(weapon)hands[1].add(weapon);held=weapon}
    if(exertion<.035&&!p.hit&&!show)return;
+   const t=run.inspect?run.time-run.inspect.start:0;
+   const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+   const lift=run.inspect?smooth(t/.42)*smooth((3.15-t)/.48):0;
+   const flip=smooth((t-.77)/.72)-smooth((t-1.94)/.56);
+   const flourish=smooth((t-2.28)/.25)-smooth((t-2.54)/.32);
+   const night=worldLight.night.value,wet=worldLight.rain.value;
+   ambient.intensity=1.55-.89*night;
+   sun.color.copy(daySun).lerp(warmSun,worldLight.warm.value);
+   sun.position.copy(worldLight.sun.value).applyQuaternion(inverse.copy(cam.quaternion).invert());
+   sun.intensity=(2.8-2.35*night)*(1-.62*wet);
+   rim.intensity=1.28+night*.86;
+   renderer.getDrawingBufferSize(resolution.value);
+   backdrop.value=worldLight.handScene?.value||null;available.value=backdrop.value?1:0;
    view.aspect=innerWidth/innerHeight;view.updateProjectionMatrix();
    const rhythm=shake?Math.sin(p.bob*(climb?.68:1)):0;
    hands.forEach((palm,i)=>{
@@ -122,8 +316,43 @@ function makeHands(renderer){
      if(i&&show){x=.241;y=-.197+exertion*.024*rhythm;z=-.467}
      palm.position.set(s*mix(x,.065,punch),mix(y,-.042,punch),z-punch*.16);
      palm.rotation.set(climb?.5:.19+punch*.15,s*(-.22+punch*.36),s*(.64-.55*punch),"YXZ");
-     if(i&&show)palm.rotation.set(-.42+punch*.63,-.31,.19+punch*.94,"YXZ");
+     if(i&&show){
+       if(equipped.eagle){
+         const dtShot=run.time-(run.life.shot?.time??-10),kick=Math.max(0,1-dtShot/.20);
+         palm.position.set(mix(.174,.133,lift),mix(-.212,-.119,lift)+.035*kick,-.409+.052*kick);
+         palm.rotation.set(.08+.24*kick+.065*lift*Math.sin(t*4),mix(.24,1.24+.43*flip,lift),-.05+lift*(.22-.47*flip),"YXZ");
+         weapon.userData.animate(t,dtShot);return;
+       }
+       const blade=weapon.userData.edge,glove=weapon.position.z===0;
+       const sweep=blade?punch*1.39:punch*.94;
+       palm.rotation.set(mix(-.42+punch*.55,-.14+.17*Math.sin(t*3.4),lift),
+         mix(-.31,-.24+.52*flip,lift),mix(.19+sweep,glove?.77:.98+.14*Math.cos(t*3.2)+.5*flourish,lift),"YXZ");
+       if(lift){
+         palm.position.lerp(V(glove?.045:.149,glove?-.035:-.116+.012*Math.sin(t*4),glove?-.298:-.38),lift);
+       }
+       weapon.rotation.y=lift*(glove?0:.15+flip*2.64);
+       weapon.rotation.z=lift*(glove?0:.12+.43*flourish);
+       if(blade){palm.position.x-=.081*punch;palm.position.y-=.058*punch}
+     }
    });
+   hands[1].userData.forearm.visible=!show;
+   sleeve.visible=!!show;
+   if(show){
+     const right=hands[1];right.updateMatrixWorld();
+     paintMode.value=equipped.gradient?1:(equipped.colors?.length ? .83 : 0);
+     const colors=equipped.colors||[0xffffff];
+     paintA.value.setHex(colors[0]);paintB.value.setHex(colors[1]??colors[0]);paintC.value.setHex(colors[2]??colors[0]);
+     paintSpace.value.copy(weapon.matrixWorld).invert();
+     if(equipped.eagle)paintAxis.value.set(0,0,-3.6);
+     else if(weapon.position.z===0)paintAxis.value.set(0,5,-9);
+     else paintAxis.value.set(0,equipped.name==="短刃"?3.3:2.55,0);
+     wrist.set(.026,-.052,.082).applyMatrix4(right.matrixWorld);
+     elbow.set(.34,-.445,-.09);
+     line.subVectors(elbow,wrist);
+     sleeve.position.copy(wrist).lerp(elbow,.496);
+     sleeve.scale.set(1,line.length()*1.025,1);sleeve.quaternion.setFromUnitVectors(axis,line.normalize());
+   }
+   trail(weapon,run.time,p.hit>.097||t>2.25&&t<2.61);
    renderer.autoClear=false;renderer.clearDepth();renderer.render(stage,view);renderer.autoClear=true;
  };
 }

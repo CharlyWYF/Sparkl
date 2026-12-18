@@ -1,4 +1,28 @@
 "use strict";
+// Keep collision dimensions intact. Resolve coincident outward faces only where
+// their rectangles intersect. Shared seams between adjacent tiles stay flush.
+function separateFaces(boxes,planes=new Map()){
+ let moved=0;
+ for(const o of boxes){
+   if(o.rx||o.ry||o.rz)continue;
+   const lo=[o.x-o.a/2,o.y-o.b/2,o.z-o.c/2],hi=[o.x+o.a/2,o.y+o.b/2,o.z+o.c/2];
+   for(let i=0;i<3;i++){
+     const j=(i+1)%3,k=(i+2)%3;
+     for(let side=0;side<2;side++){
+       const p=side?hi:lo,step=side?12:-12;
+       let key=Math.round(p[i]*1000)*8+i*2+side;
+       const initial=key;
+       while(planes.get(key)?.some(q=>q.hi[j]>lo[j]+.001&&q.lo[j]<hi[j]-.001&&q.hi[k]>lo[k]+.001&&q.lo[k]<hi[k]-.001))key+=step*8;
+       if(key!==initial){p[i]+=(key-initial)/8000;moved++}
+       if(!planes.has(key))planes.set(key,[]);
+       planes.get(key).push({lo,hi});
+     }
+   }
+   o.x=(lo[0]+hi[0])/2;o.y=(lo[1]+hi[1])/2;o.z=(lo[2]+hi[2])/2;
+   o.a=hi[0]-lo[0];o.b=hi[1]-lo[1];o.c=hi[2]-lo[2];
+ }
+ return moved;
+}
 function construct(scene,light,w){
  const random=randomSequence(291),cube=new THREE.BoxGeometry(),mat=new THREE.Matrix4(),rgb=new THREE.Color();
  const white=0xf4f6f5,metal=0x526571,dark=0x263745,amber=0xffb126;
@@ -170,6 +194,8 @@ function construct(scene,light,w){
      label(x,h+1.27,z+10.54,12.9,2.18,0,name,"#ffffff","#142942");
      for(const k of [-1,1])box(x+k*5.74,h+.8,z+10.32,.14,1.56,.14,metal);
    }
+   const planes=new Map();
+   b.separated=separateFaces(batch,planes);
    b.outer=commit();
    for(const o of b.ramps){
      fragile=o.stair?o:null;
@@ -182,7 +208,11 @@ function construct(scene,light,w){
      for(let j=0;j<3;j++)box(o.x-2+2*j,o.base+o.rise*j/2+.44,o.z+Math.sign(o.rise)*.81,.038,.87,.038,metal);
    }
    fragile=null;
-   for(const o of b.parts)if(o.inside&&o.type!=="door"&&o.type!=="table"){
+   for(const a of b.service.values()){
+     for(const k of [-1,1])box(a.x+k*.42,a.base+2,a.z-a.exit*.33,.068,4,.07,metal);
+     for(let j=0;j<13;j++)box(a.x,a.base+.24+j*.301,a.z-a.exit*.32,.88,.048,.095,j%4?white:amber);
+   }
+   for(const o of b.parts)if(o.inside&&!o.frag&&o.type!=="door"&&o.type!=="table"){
      box(o.x,o.y,o.z,o.w,o.h,o.d,o.col);
      if(o.type==="shutter")for(const s of [-1,1])box(o.x-.133,o.y,o.z,.05,.14,o.d*.93,amber,s*.61);
      if(o.type==="prop")box(o.x,o.hi+.035,o.z,o.w+.06,.09,o.d+.06,white);
@@ -205,8 +235,9 @@ function construct(scene,light,w){
      }
 
    }
+   b.separated+=separateFaces(batch,planes);
    near.push({mesh:commit(),b});
-   for(const o of b.windows)box(o.x,o.y,o.z,o.w,o.h,o.d,0x38485d,0,0,0,o);
+   for(const o of b.windows)box(o.x,o.y,o.z,o.w,o.h,o.d,o.frag?0x86c4ce:0x38485d,0,0,0,o);
    b.glass=commit(light.glass);glassMeshes.push(b.glass);
    box(x,h/2,z,22,h,22,b.obsidian?0x122337:0xe7eaf0);
    for(const wing of b.wings){
@@ -223,6 +254,7 @@ function construct(scene,light,w){
      face(side,u,h*.49,11.14,b.zone===4?2.9:1.2,h*.98,.35,b.index%4?white:c);
    }
    if(!b.place)for(let s of [-1,1])box(x+s*6.6,h+.73,z+s*6.5,3.4,1.46,2.25,white);
+   b.separated+=separateFaces(batch);
    b.proxy=commit();
    b.outer.visible=false;
  }
@@ -295,8 +327,8 @@ function construct(scene,light,w){
    furniture(pos,quality);
    for(const {mesh,b} of near){
      const d=dist(b,pos);
-     mesh.visible=d<(quality?40:26);
-     b.outer.visible=b.glass.visible=d<(quality?79:44)||b.index===60||state==="menu"&&(d<176||b.zone===4);
+     mesh.visible=d<(quality?40:26)+(mesh.visible?3:0);
+     b.outer.visible=b.glass.visible=d<(quality?79:44)+(b.glass.visible?6:0)||b.index===60||state==="menu"&&(d<176||b.zone===4);
      b.proxy.visible=!b.outer.visible;
    }
    finishes.update(pos);

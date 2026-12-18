@@ -324,7 +324,7 @@ function citySurfaces(scene,light,w){
        // One shared plate in repeated floors. Cover both outlines at setbacks.
        const same=other&&other.depth===wing.depth&&other.shift===shift&&other.span===span;
        if(same&&h>y)return;
-       const H=h+(h>y?-.052:0);
+       const H=h+(h>y?-.052:!h?.012:0);
        grid("STONE",0xe8e8e3,n,1,(s,t)=>sample(s,t,H));
        grid("STONE",0xbcc8d1,n,1,(s,t)=>sample(s,t,H-.26));
        edge(H-y-.43,H-y+.04,white);
@@ -332,8 +332,8 @@ function citySurfaces(scene,light,w){
      };
      slab(y,below);slab(y+4,above);
      const bandColor=b.use===3?0x334666:b.zone===4?0x2b425b:b.accent;
-     edge(.04,.22,f%4===0?bandColor:white);
-     edge(3.32,3.565,f%4===0?bandColor:0x677a88);
+     edge(y?.04:.052,.22,f%4===0?bandColor:white);
+     edge(3.32,above&&above.depth===wing.depth&&above.shift===shift&&above.span===span?3.57:3.518,f%4===0?bandColor:0x677a88);
      // Deep white end walls, with the gallery cut open along the centre.
      const ratio=wing.ratio;
      for(const k of [-1,1]){

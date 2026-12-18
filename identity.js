@@ -47,11 +47,11 @@ function officeSuite(b,f,plan,{item,table,chair,pc,art,door,wallX,wallZ,variant,
  const split=5.66+dz;
  door(-10.84,-.12,split,-2.46,["记录室","会议室","教研室","订单室","评审室","会客室","运维室","设计室"][k]);
  wallZ(-.12,split,10.86);
- table(-5.54,8.36,4.46,1.1,k===5?oak:white);
+ table(-5.54,8.36,4.46,1.1,k===5?oak:white,.78,true);
  for(const s of [-1,1])for(let j=-1;j<=1;j++)chair(-5.54+j*1.42,8.36+s*1.04,s,color);
  art(-6,split+.15,3.23,color);
  if(f){
-   table(-5.33,3,4.34,1.03,k===5?oak:dark,1.03);
+   table(-5.33,3,4.34,1.03,k===5?oak:dark,.78,true);
    pc(-6.4,3,1);pc(-4.18,3,1);
  }
  item(5.9,.02,6.65,8.4,.03,7.31,color);
@@ -74,11 +74,12 @@ function officeSuite(b,f,plan,{item,table,chair,pc,art,door,wallX,wallZ,variant,
  }else if(k===1){
    for(let j=0;j<2;j++){
      const z=3.41+j*3.96;
-     table(X,z,6.5,1.27,white);
+     table(X,z,6.5,1.27,white,.78,true);
      for(let u=-1;u<=1;u++){
-       pc(X+u*1.79,z-.21,1);
+       const screen=pc(X+u*1.79,z-.21,1),start=plan.items.length;
        item(X+u*1.79,1.98,z-.21,1.56,.68,.09,dark);
        for(let a=0;a<9;a++)item(X+u*1.79+(a-4)*.154,1.98,z-.15,.082,.17+.29*Math.abs(Math.sin(a+u+f)),.027,a%3?0x4ac590:0xf27749);
+       for(const part of plan.items.slice(start)){part.owner=screen;screen.visual.push(part)}
      }
    }
  }else if(k===2){

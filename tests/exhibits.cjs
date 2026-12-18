@@ -19,7 +19,7 @@ const {pathToFileURL}=require('url');
      dirty=true;
    },{name,k});await page.waitForTimeout(510);await snap(name);
  }
- console.log(await page.evaluate(()=>[world.buildings.flatMap(b=>b.plans).filter(p=>p.art?.length===6).length,hallTypes.map((name,i)=>[name,world.buildings.flatMap(b=>b.atria).filter(a=>a.route===i).length])]));
+ console.log(await page.evaluate(()=>[world.buildings.flatMap(b=>b.plans).filter(p=>p.art?.length===2).length,hallTypes.map((name,i)=>[name,world.buildings.flatMap(b=>b.atria).filter(a=>a.route===i).length])]));
  await page.evaluate(()=>{state="play";run.reset(null,"free");Object.assign(run.p,{x:-99.5,y:8,z:30,yaw:-.23,pitch:.38});sample=performance.now();frames=0});
  await page.waitForTimeout(5300);
  console.log("museum",await page.evaluate(()=>[$("fps").textContent,scale,run.p.y]));await snap("whale");

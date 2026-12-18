@@ -18,7 +18,7 @@
     </div>
   </header>
   <main>
-    <button id="bulletin"><b>v2.0.0</b> 高空撤离　·　补给站与五层安保　↗</button>
+    <button id="bulletin"><b>v2.1.0</b> 断电突围　·　检修梯与可破坏内饰　↗</button>
     <div class="kicker" id="kicker">第一人称城市跑酷</div>
     <h1 id="title">逆潮</h1>
     <p id="story">在海潮吞没城市之前，<br>登上 <span id="escapeHeight">228</span> 米，跳上东侧救援机。</p>
@@ -40,12 +40,12 @@
   </footer>
 </div>
 <div id="hud" hidden>
-  <div id="status"><div id="location"></div><div id="clock"></div><div id="fps"></div></div>
+  <div id="status"><div id="location"></div><div id="clock"></div><div id="tideClock"></div><div id="fps"></div></div>
   <div id="destination"><b>◇</b><span></span></div>
   <div id="reticle"></div><div id="aim"></div>
   <div id="prompt"></div><div id="warn"></div>
   <div id="vitals"><div id="gear"><b id="hpValue"></b><span id="shieldHUD"></span><span>B　背包</span></div><div id="armorLine"></div><div id="health"><i></i></div></div><div id="loadout"></div><div id="brief"></div><div id="alt"></div>
-  <div id="action"></div>
+  <div id="action"></div><div id="encounter" role="status"></div><div id="powerStatus"></div><div id="damageFx"></div><div id="damagePop"></div>
   <div id="nav"><canvas id="radar" width="320" height="320"></canvas><div>↑ 北　M　城市地图</div></div>
   <div id="map" hidden><canvas width="900" height="490"></canvas><div>青色箭头　你的位置　·　橙线　滑索　　白点　断桥　　黄线　跃降　　青线　跳板　　绿线　坡道</div></div>
   <div id="limbs"></div>
@@ -62,29 +62,35 @@
 </dialog>
 <dialog id="info"><button id="close" aria-label="关闭">×</button>
 <section id="historyPanel" hidden><h2>更新历史</h2>
+<h3>2.1.0　断电突围</h3>
+<p>游戏设置自动保存在本浏览器。梯子只上行，按空格可脱离。受到伤害时会显示扣血量和原因。开箱后未领取的物品会留在原处，以蓝色方块标记。</p>
+<p>箱内武器有 5% 概率为大隐藏沙鹰，领取奖励 500 金币，伤害 10，射程 10 米，无限弹药。沙鹰当局绑定，不能出售、丢弃或合成。其他武器有 10% 概率为小隐藏渐变款，领取奖励 300 金币。</p>
+<p>装备武器后按 R 或按下右摇杆检视。挥动刀刃可拉出刀光，攻击可立即打断检视。</p>
+<p>开局 60 秒后街道进水，这一分钟计入总时限。剩余时间分五段加速。留意上方的封锁和突围警告，30F 起守卫追击加快。</p>
+<p>漏电楼层的空白地面只隔绝电击。离开固定井道，找到当层检修梯。抓住裸露楼板边缘，冲破玻璃隔墙，或者用近战打碎桌椅、电脑、花瓶和书堆。</p>
 <h3>2.0.0　高空撤离</h3>
 <p>抵达 228 米后，在最高三塔的东侧寻找橙色跳台。跳上直升机舱门平台，随救援机离开城市。</p>
 <p>每局有 390 启动金与 24 格背包。按 E 或手柄 X 打开橙色补给箱，每箱必有奖励。满包时可确认替换，或保留原物品，稍后再领。背包的「整理」页可丢弃物品。30F 有小型补给站，50F 提供特殊装备。商店可出售武器、防具和急救包。急救包每包回收 50 金币。金色终端可摇奖。背包、设置与交易期间暂停计时。</p>
-<p>抓沿、撑起、翻越、攀梯及贴墙跑期间免疫攻击和电击，护盾不会消耗。漏电时跳到绿底白十字垫上。激光预警后及时躲避，滑铲、落跳或闪避后徒手反击可造成三倍伤害。</p>
+<p>抓沿、撑起、翻越、攀梯及贴墙跑期间免疫攻击和电击，护盾不会消耗。漏电时跳到电网空白处，寻找当层检修梯。激光预警后及时躲避，滑铲、落跳或闪避后徒手反击可造成三倍伤害。</p>
 <p>11F 起，破坏同一组五层的 3 个红色供电源可关闭该组安保。留意高区的漏电地板、隔离封锁和外墙无人机。限时突围要求 40 秒内上升 8 米。蓝色升降台可从各停靠层呼回。</p>
 <h3>1.x　港湾与装备</h3><p>开放滨海路与六处公园。加入绳索合成、近战、护盾和楼梯断裂。</p>
 <h3>1.0　逆潮</h3><p>海岸城开放探索，收录潮汐逃生、天台接力、自由探索与飞行巡游。</p></section>
 <section id="controls"><h2>操作指南</h2>
-<p>水位从 −8 米开始上涨。默认 10 分钟，约 46 秒后漫过街道。连续触水 10 秒或倒计时结束即失败。橙色菱形指向附近的高楼。到达目标高度后，前往三座最高楼之一的东侧，助跑跳上救援机。</p>
+<p>开局前 60 秒街道不会进水，计入总时限。此后分五段逐步加速。连续触水 10 秒或倒计时结束即失败。橙色菱形指向附近的高楼。到达目标高度后，前往三座最高楼之一的东侧，助跑跳上救援机。</p>
 <p>手柄 · 左摇杆从慢走到疾跑，右摇杆转向。A 跳跃，B 蹲下或滑铲，X 交互，Y 破窗，LB 飞行，十字键上打开背包，方向键选择，A 确认，B 返回，RT 发射绳索，按住 View 查看地图，Start 暂停或继续。左摇杆或方向键浏览菜单，左右调节设置，左右肩键切换背包分类，右摇杆滚动长文，按下左摇杆加速，飞行时方向键左右调速。</p>
-<p>E / X 开箱、操作终端及切断供电。H / RB 用急救包，F / Y 近战。绿底白十字标记绝缘落脚点。激光锁定后可侧移、跳跃或滑铲躲开。红色扫描圈可蹲避，地面红线可跳过。15 米内落地无伤，至 50 米按落差线性扣血，按住 C 可缓冲。超过 50 米只有沙坑能救你。断梯需用修复工具恢复，也可另找通道。</p><div class="keys">
-<div><kbd>B / I</kbd>背包、装备、合成</div><div><kbd>G / RT</kbd>发射或松开绳索，空格跃出</div><div><kbd>W A S D</kbd>移动　鼠标转向</div><div><kbd>Shift</kbd>按住疾跑</div>
+<p>E / X 开箱、操作终端及切断供电。H / RB 用急救包，F / Y 近战或开火。电网中的空白处可免电击，无法抵挡激光。激光锁定后可侧移、跳跃或滑铲躲开。红色扫描圈可蹲避，地面红线可跳过。15 米内落地无伤，至 50 米按落差线性扣血，按住 C 可缓冲。超过 50 米只有沙坑能救你。断梯需用修复工具恢复，也可另找通道。</p><div class="keys">
+<div><kbd>R / R3</kbd>检视手持武器，再按收起</div><div><kbd>B / I</kbd>背包、装备、合成</div><div><kbd>G / RT</kbd>发射或松开绳索，空格跃出</div><div><kbd>W A S D</kbd>移动　鼠标转向</div><div><kbd>Shift</kbd>按住疾跑</div>
 <div><kbd>空格</kbd>跳跃，靠近矮墙时翻越</div><div><kbd>C / Ctrl</kbd>下蹲、滑铲、落地翻滚</div>
 <div><kbd>F / 左键</kbd>破窗，也可疾跑撞碎</div><div><kbd>E</kbd>开关门、抓沿、攀爬、滑索</div>
 <div><kbd>空格</kbd>在彩色跳板上定向起跳</div><div><kbd>M</kbd>按住查看城区路线</div>
 <div><kbd>抓沿后</kbd>A / D 横移，W 撑起，S 松手</div><div><kbd>V</kbd>切换飞行，空格升、C 降，滚轮调速</div><div><kbd>Esc / P</kbd>暂停　调整设置</div><div><kbd>方向键</kbd>辅助转向</div>
 </div>
-<p>向前起跳，斜向贴墙，按空格蹬离。无需按住疾跑。能量护盾自动挡一次激光，最多持有一枚。背包里勾选三件装备合成绳索，瞄准 120 米内的建筑按 G 牵引。电梯井内按 E 就近出井，S 下行，空格脱离。橙红箭头指示坡道与跳板，黄色箭头指向沙坑。消防梯和井道可能中断，封闭楼层需要绕行。按住 C 钻管道。按住空格攀住墙沿，E 抓悬杆，W/S 摆动后按空格飞跃。滑索途中可跳下。</p>
+<p>向前起跳，斜向贴墙，按空格蹬离。无需按住疾跑。能量护盾自动挡一次激光，最多持有一枚。背包里勾选三件装备合成绳索，瞄准 120 米内的建筑按 G 牵引。电梯井内按 E 在上方最近楼层出井，空格脱离。橙红箭头指示坡道与跳板，黄色箭头指向沙坑。消防梯和井道可能中断，封闭楼层需要绕行。按住 C 钻管道。按住空格攀住墙沿，E 抓悬杆，W/S 摆动后按空格飞跃。滑索途中可跳下。</p>
 </section>
 <section id="prefs"><h2>游戏设置</h2>
 <label>时段<select id="daytime"><option value="morning">清晨</option><option value="day" selected>白日</option><option value="dusk">黄昏</option><option value="night">夜晚</option><option value="cycle">动态昼夜</option></select></label>
 <label>天气<select id="weather"><option value="clear">晴天</option><option value="rain">雨天</option></select></label>
-<label>逃生时限（下一局）<span><input id="minutes" type="number" min="0" max="999" value="10"> 分　<input id="seconds" type="number" min="0" max="59" value="0"> 秒</span></label>
+<label>逃生时限（下一局）<span><input id="minutes" type="number" min="1" max="999" value="10"> 分　<input id="seconds" type="number" min="0" max="59" value="0"> 秒</span></label>
 <label>鼠标灵敏度<input type="range" id="sens" min=".05" max="6" step=".05" value="1"></label>
 <label>手柄灵敏度<input type="range" id="padSens" min=".05" max="6" step=".05" value="1"></label>
 <label>视野角度<input type="range" id="fov" min="63" max="100" value="79"></label>
@@ -94,7 +100,7 @@
 </section>
 </dialog>
 <div id="loading"><div class="brand">HIGHWATER</div><p>正在构建海岸城…</p></div>
-<script src="vendor/three.min.js"></script>
+<script src="vendor/three.min.js"></script><script src="vendor/cannon-es.js"></script><script src="breakage.js"></script><script src="grid.js"></script>
 <script src="blocks.js"></script><script src="identity.js"></script><script src="plans.js"></script><script src="city.js"></script><script src="expedition.js"></script><script src="runner.js"></script>
 <script src="atmosphere.js"></script><script src="light.js"></script><script src="skyline.js"></script><script src="details.js"></script><script src="crowns.js"></script><script src="exhibits.js"></script><script src="surfaces.js"></script><script src="streets.js"></script><script src="harbor.js"></script><script src="architecture.js"></script>
 <script src="sound.js"></script><script src="hands.js"></script><script src="motion.js"></script><script src="active.js"></script><script src="rescue.js"></script><script src="kit.js"></script><script src="game.js"></script>
