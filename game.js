@@ -938,33 +938,91 @@ function loop(now){
  }
  requestAnimationFrame(loop);
 }
+function profileGoal(rule){
+ if(rule==="escape")return world.target;
+ if(rule==="relay")return GOAL;
+ if(rule==="flight")return 480;
+ return null;
+}
 function profile(){
  const p=run.p,b=world.nearest(p.x,p.z),ctx=$("section").getContext("2d");
  const route=world.buildings.filter(a=>a.j===b.j).sort((a,b)=>a.i-b.i);
- const y=h=>463-h*410/GOAL,n=route.length,dx=850/Math.max(2,n-1),x=i=>148+dx*i;
- ctx.clearRect(0,0,1040,580);
- ctx.font="bold 21px Consolas";ctx.textAlign="right";
- for(let i=0;i<=GOAL;i+=40){
-   ctx.fillStyle="#c3d3dc";ctx.fillText(i+"m",76,y(i)+7);
-   ctx.fillStyle="#ffffff30";ctx.fillRect(87,y(i),930,1);
- }
- route.forEach((a,i)=>{
-   const width=Math.min(dx*.64,112),left=x(i)-width/2;
-   ctx.fillStyle="#203e50";ctx.fillRect(left,y(a.h),width,410*a.h/GOAL);
-   ctx.strokeStyle="#"+a.accent.toString(16).padStart(6,"0");ctx.lineWidth=3;
-   ctx.strokeRect(left,y(a.h),width,410*a.h/GOAL);
-   for(let k=4;k<a.h;k+=4){ctx.fillStyle="#698596";ctx.fillRect(left,y(k),width,1)}
-   ctx.textAlign="center";ctx.fillStyle="#e4f5ff";ctx.font="bold 15px Arial";ctx.fillText(a.h+"m",x(i),y(a.h)-12,dx*.96);
-   
-   ctx.fillStyle="#d5e4ec";ctx.font="20px Microsoft YaHei";
-   ctx.fillText(a.index===60?"中央塔":a.buildingSite?"施工楼":uses[a.use],x(i),552,dx*.9);
- });
- if(run.rule==="escape"){ctx.fillStyle="#ff642a";ctx.fillRect(87,y(world.target),936,3);ctx.textAlign="right";ctx.fillText("安全高度 "+world.target+"m",1014,y(world.target)-7)}
- ctx.fillStyle="#19bdeb4a";ctx.fillRect(87,y(run.water),936,507-y(run.water));
- ctx.fillStyle="#57d8ff";ctx.fillRect(87,y(run.water),936,4);
- ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x(route.indexOf(b)),y(p.y),13,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#ff4d19";ctx.beginPath();ctx.arc(x(route.indexOf(b)),y(p.y),8,0,Math.PI*2);ctx.fill();
- $("level").textContent="●  当前 "+p.y.toFixed(1)+" m　　 ≈  潮位 "+run.water.toFixed(1)+" m";
+ const goal=profileGoal(run.rule);
+ $("profHeight").textContent=p.y.toFixed(1);
+ $("profWater").textContent=run.water.toFixed(1);
+ $("profTarget").textContent=goal==null?"任意":goal;
+ $("profTargetUnit").hidden=goal==null;
  $("floorInfo").textContent="当前位置所在街区 · 东西向剖面"+(!run.overtime&&run.rule==="escape"?"　·　剩余 "+formatTime(Math.ceil(TIME-run.time)):"");
+ const W=1040,H=520,L=88,R=1002,T=32,B=480,plotW=R-L,plotH=B-T;
+ const cur=route.indexOf(b),n=route.length,step=plotW/Math.max(1,n);
+ const topH=route.reduce((m,a)=>Math.max(m,a.h),0);
+ const maxY=Math.max(40,Math.ceil(Math.max(GOAL,topH,run.water+12,goal||0)/40)*40);
+ const minY=Math.min(-24,Math.floor((Math.min(run.water,0)-10)/10)*10);
+ const Y=h=>B-(h-minY)/(maxY-minY)*plotH;
+ ctx.clearRect(0,0,W,H);
+ const bg=ctx.createLinearGradient(0,T,0,B);
+ bg.addColorStop(0,"rgba(92,152,186,.07)");bg.addColorStop(.7,"rgba(20,48,68,.04)");bg.addColorStop(1,"rgba(4,14,22,.2)");
+ ctx.fillStyle=bg;ctx.fillRect(L,T,plotW,plotH);
+ const gStep=maxY>360?80:40;
+ ctx.textAlign="right";ctx.textBaseline="middle";
+ for(let h=0;h<=maxY;h+=gStep){
+   const yy=Y(h);
+   ctx.fillStyle=h===0?"rgba(255,255,255,.22)":"rgba(255,255,255,.07)";
+   ctx.fillRect(L,yy,plotW,1.5);
+   ctx.font="700 19px Consolas";ctx.fillStyle=h===0?"#bdd2df":"#7b98ab";
+   ctx.fillText(h+"m",L-18,yy);
+ }
+ ctx.fillStyle="rgba(255,255,255,.1)";ctx.fillRect(L-1,T,1,plotH);
+ ctx.save();ctx.beginPath();ctx.rect(L,T-6,plotW+6,plotH+12);ctx.clip();
+ const barW=Math.min(36,Math.max(5,step*.46));
+ route.forEach((a,i)=>{
+   const top=Y(a.h),base=Y(0),x=L+(i+.5)*step-barW/2,active=i===cur;
+   const g=ctx.createLinearGradient(0,top,0,base);
+   if(active){g.addColorStop(0,"rgba(244,252,255,.96)");g.addColorStop(.45,"rgba(190,230,250,.72)");g.addColorStop(1,"rgba(120,180,215,.28)")}
+   else{g.addColorStop(0,"rgba(150,205,233,.52)");g.addColorStop(1,"rgba(62,112,142,.16)")}
+   ctx.fillStyle=g;
+   const r=Math.min(5,barW*.32);
+   ctx.beginPath();ctx.roundRect(x,top,barW,Math.max(2,base-top),[r,r,0,0]);ctx.fill();
+   ctx.fillStyle=active?"#ffffff":"rgba(196,230,247,.82)";
+   ctx.fillRect(x,top,barW,2);
+ });
+ const wy=Y(run.water);
+ const wg=ctx.createLinearGradient(0,wy,0,B);
+ wg.addColorStop(0,"rgba(91,214,255,.32)");wg.addColorStop(.45,"rgba(62,176,222,.14)");wg.addColorStop(1,"rgba(30,118,164,.05)");
+ ctx.fillStyle=wg;ctx.fillRect(L,wy,plotW,Math.max(0,B-wy));
+ ctx.save();ctx.strokeStyle="#68e2ff";ctx.lineWidth=2.6;ctx.shadowColor="#4fd5ffcc";ctx.shadowBlur=14;
+ ctx.beginPath();
+ for(let xx=L;xx<=R;xx+=5){
+   const yy=wy+Math.sin((xx-L)*.036)*2.2+Math.sin((xx-L)*.012+1.4)*1.3;
+   if(xx===L)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
+ }
+ ctx.stroke();ctx.restore();
+ if(goal!=null&&goal<=maxY){
+   const gy=Y(goal);
+   ctx.save();ctx.strokeStyle="#ff7a45";ctx.lineWidth=2;ctx.setLineDash([10,9]);ctx.shadowColor="#ff501eb3";ctx.shadowBlur=12;
+   ctx.beginPath();ctx.moveTo(L,gy);ctx.lineTo(R,gy);ctx.stroke();ctx.restore();
+ }
+ if(cur>=0){
+   const mx=L+(cur+.5)*step,my=Y(p.y);
+   ctx.save();ctx.strokeStyle="rgba(214,240,255,.28)";ctx.lineWidth=1;
+   ctx.beginPath();ctx.moveTo(L,my);ctx.lineTo(R,my);ctx.stroke();ctx.restore();
+   ctx.save();ctx.shadowColor="#9fe1ff";ctx.shadowBlur=24;
+   ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(mx,my,9,0,Math.PI*2);ctx.fill();
+   ctx.shadowBlur=0;ctx.fillStyle="#5fd4ff";ctx.beginPath();ctx.arc(mx,my,4.6,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(mx,my,1.7,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+ ctx.restore();
+ const pill=(right,y,text,color,fill,stroke)=>{
+   ctx.save();
+   ctx.font='700 19px Consolas,"Microsoft YaHei",monospace';
+   const w=Math.ceil(ctx.measureText(text).width)+26,h=32;
+   const x=right-w,yy=clamp(y-h/2,T+2,B-h-2);
+   ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=1;
+   ctx.beginPath();ctx.roundRect(x,yy,w,h,9);ctx.fill();ctx.stroke();
+   ctx.fillStyle=color;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,x+w/2,yy+h/2+1);
+   ctx.restore();
+ };
+ if(goal!=null&&goal<=maxY)pill(R-8,Y(goal),"目标 "+goal+" m","#ffb08f","rgba(36,15,8,.9)","rgba(255,128,76,.55)");
+ pill(R-8,wy,"潮位 "+run.water.toFixed(1)+" m","#a8efff","rgba(5,27,40,.9)","rgba(104,226,255,.45)");
 }
 requestAnimationFrame(loop);
