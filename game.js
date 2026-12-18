@@ -757,7 +757,7 @@ function formatTime(t){
  return [Math.floor(num/60),num%60].map(a=>String(a).padStart(2,"0")).join(":");
 }
 function radar(full){
- const p=run.p,el=full?$("map").firstChild:$("radar"),ctx=el.getContext("2d"),width=el.width;
+ const p=run.p,el=full?$("map").querySelector("canvas"):$("radar"),ctx=el.getContext("2d"),width=el.width;
  ctx.save();ctx.clearRect(0,0,width,el.height);ctx.translate(width/2,el.height/2);
  if(full)ctx.translate(0,-clamp(20,p.z-292,p.z+292)*.69);
  ctx.scale(full?.69:2.15,full?.69:2.15);if(!full)ctx.translate(-p.x,-p.z)
@@ -879,10 +879,10 @@ function hud(){
    $("loadout").dataset.last=label;
    const healHint=padMode?padActionGlyph("heal","inline"):"<kbd>H</kbd>";
    const ropeHint=padMode?padActionGlyph("grapple","inline"):"<kbd>G</kbd>";
-   const nav=padMode?"↑ 北　"+padActionGlyph("map","inline")+" 城市地图":"↑ 北　M　城市地图";
+   const nav=padMode?padActionGlyph("map","inline")+"　城市地图":"M　城市地图";
    const gear=padMode?padActionGlyph("bag","inline")+"　背包":"B　背包";
    $("loadout").innerHTML="<div>"+icon("credit")+life.money+"</div><div>"+icon("med")+life.packs+" "+healHint+"</div><div>"+icon("rope")+(life.long?"180 m":life.ropes)+" "+ropeHint+"</div><div>"+icon(life.gear?weaponGlyph(life.gear):"fist")+(life.gear?.name||"徒手")+"</div>";
-   $("nav").lastElementChild.innerHTML=nav;
+   $("navHint").innerHTML=nav;
    $("gear").lastElementChild.innerHTML=gear;
  }
  const room=life.room;
