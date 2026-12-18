@@ -281,7 +281,8 @@ function padMenus(pad){
  // Y starts / retries from any non-play menu state.
  if(press(3)&&!info.open&&!bag.open){start(false,true);return}
  if(press(1)||press(9)){
-   if(info.open)info.close();else if(bag.open)closeBag();else if(press(1)&&state==="pause")start(false,true);
+   if(info.open)info.close();else if(bag.open)closeBag();
+   else if(press(1)&&state==="pause"){if(restartArmed)disarmRestart();else start(false,true)}
    return;
  }
  if(bag.open&&spinning)return;
@@ -298,7 +299,8 @@ function padMenus(pad){
  padAxis=axis;
  if(press(0)){
    const target=el||(modal===$("menu")?(state==="menu"?$("modeOpen"):$("go")):list[0]);
-   if(target===$("go")||target===$("restart"))start(target===$("restart"),true);
+   if(target===$("go"))start(false,true);
+   else if(target===$("restart"))target.click();
    else if(target?.tagName!=="SELECT")target?.click();
    if(bag.open&&i>=0&&document.activeElement!==$("craft"))controls()[Math.min(i,controls().length-1)]?.focus();
  }else if(move){

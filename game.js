@@ -4,7 +4,7 @@ const modePicker=$("modePicker");
 const pauseVeil=$("pauseVeil");
 const world=city(),sound=new Sound(),run=new Run(world,gameEvent);
 let state="menu",view=0,last=performance.now(),acc=0,quality=1,dirty=true,scale=1,frames=0,sample=0,promptKey="",aimKey="";
-let pauseMix=0,pauseTween=null,pauseExitTimer=0,hudHideTimer=0;
+let pauseMix=0,pauseTween=null,pauseExitTimer=0,hudHideTimer=0,restartArmed=false;
 const PAUSE_FOV=13;
 const canvas=$("world"),renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(62,1,.19,1650);
@@ -447,6 +447,7 @@ function stepPauseTween(now){
 }
 function showPauseMenu(){
  clearTimeout(pauseExitTimer);
+ disarmRestart();
  const m=$("menu");
  m.hidden=false;
  m.classList.remove("paused","pause-leave");
@@ -476,7 +477,22 @@ function clearPauseState(){
    cam.fov=camFov;cam.updateProjectionMatrix();
  }
 }
+function setRestartArmed(on){
+ restartArmed=!!on;
+ const btn=$("restart");
+ btn.classList.toggle("armed",restartArmed);
+ btn.parentElement.classList.toggle("confirm-restart",restartArmed);
+ $("restartLabel").textContent=restartArmed?"确认重新开始":"重新开始";
+ btn.setAttribute("aria-label",restartArmed?"确认重新开始，再次点击将重置当前进度":"重新开始");
+ for(const id of ["go","settings"])$(id).disabled=restartArmed;
+ if(restartArmed){
+   btn.style.animation="none";void btn.offsetWidth;btn.style.animation="";
+ }
+}
+function disarmRestart(){if(restartArmed)setRestartArmed(false)}
+function armRestart(){if(!restartArmed)setRestartArmed(true)}
 function start(fresh=false,fromPad=false){
+ disarmRestart();
  if($("info").open||$("settingsOverlay").open||modesOpen())return;
  const wasPaused=state==="pause";
  if(state==="menu")startFlash();
@@ -507,6 +523,7 @@ function start(fresh=false,fromPad=false){
  if(!fromPad)lockMouse();
 }
 function stop(k){
+ disarmRestart();
  state=k;clearMouse();document.exitPointerLock?.();run.keys={};dirty=true;
  $("tour").hidden=true;
  $("fx").style.background="none";
@@ -556,7 +573,15 @@ function stop(k){
  }
  sound.update(0,0,false,false);
 }
-$("go").onclick=()=>start();$("restart").hidden=true;$("restart").onclick=()=>start(true);
+$("go").onclick=()=>start();$("restart").hidden=true;
+$("restart").onclick=e=>{
+ e.stopPropagation();
+ if(!restartArmed){armRestart();return}
+ setRestartArmed(false);start(true);
+};
+addEventListener("pointerdown",e=>{
+ if(restartArmed&&!e.target.closest?.("#restart"))disarmRestart();
+},true);
 document.addEventListener("pointerlockchange",()=>{
  clearMouse();
  if(document.pointerLockElement===canvas&&state!=="play")document.exitPointerLock();
@@ -619,6 +644,10 @@ addEventListener("keydown",e=>{
  }
  if(state==="play"&&keyHeld("bag",e.code)){e.preventDefault();openBag();return}
  if(state!=="play"){
+   if(state==="pause"&&restartArmed){
+     if(e.code==="Escape"||keyHeld("pause",e.code)){e.preventDefault();disarmRestart();return}
+     if(e.code==="Enter"){e.preventDefault();$("restart").click();return}
+   }
    if(e.code==="Enter"){e.preventDefault();start()}
    else if(state==="menu"&&e.code==="ArrowLeft")changeView(-1);
    else if(state==="menu"&&e.code==="ArrowRight")changeView(1);

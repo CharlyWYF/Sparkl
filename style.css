@@ -76,7 +76,7 @@ h1.long{font-size:min(6.6vw,13vh);margin:.3em 0}
 #settings{position:relative;overflow:hidden;flex:0 0 auto;height:clamp(64px,9vh,88px);padding:0 clamp(18px,1.8vw,26px);gap:10px;border:2px solid #ffffff6b;border-radius:12px;background:#0b1c2a90;backdrop-filter:blur(14px);font-size:clamp(14px,1vw,17px);letter-spacing:.1em;font-weight:700;color:#e3eff7;box-shadow:0 5px 0 -1px #06111a,0 6px 0 0 #ffffff1a,0 14px 30px #020b1226}
 #settings:hover{background:#142a3bc9;border-color:#ffffffb8;color:#fff;transform:translateY(-2px);box-shadow:0 7px 0 -1px #06111a,0 8px 0 0 #ffffff26,0 18px 36px #020b1238}
 #settings svg{width:22px;height:22px;stroke-width:1.7;flex:0 0 auto}
-#restart{flex:0 0 auto;height:clamp(64px,9vh,88px);padding:0 clamp(15px,1.4vw,20px);gap:9px;border:2px solid #ffffff6b;border-radius:12px;background:#0b1c2a90;backdrop-filter:blur(14px);font-size:clamp(14px,1vw,17px);letter-spacing:.1em;font-weight:700;color:#e3eff7;box-shadow:0 5px 0 -1px #06111a,0 6px 0 0 #ffffff1a,0 14px 30px #020b1226}
+#restart{position:relative;overflow:hidden;flex:0 0 auto;height:clamp(64px,9vh,88px);padding:0 clamp(15px,1.4vw,20px);gap:9px;border:2px solid #ffffff6b;border-radius:12px;background:#0b1c2a90;backdrop-filter:blur(14px);font-size:clamp(14px,1vw,17px);letter-spacing:.1em;font-weight:700;color:#e3eff7;box-shadow:0 5px 0 -1px #06111a,0 6px 0 0 #ffffff1a,0 14px 30px #020b1226}
 #restart:hover{background:#142a3bc9;border-color:#ffffffb8;color:#fff;transform:translateY(-2px);box-shadow:0 7px 0 -1px #06111a,0 8px 0 0 #ffffff26,0 18px 36px #020b1238}
 #restart svg{width:22px;height:22px;stroke-width:1.75;flex:0 0 auto;stroke-linecap:round;stroke-linejoin:round}
 /* Pause row: 继续 / 重新开始 / 游戏设置 share one row; compact the primary so all three fit */
@@ -89,6 +89,22 @@ h1.long{font-size:min(6.6vw,13vh);margin:.3em 0}
 .row:has(#restart:not([hidden])) #restart{padding:0 14px;gap:8px;font-size:clamp(13px,.9vw,15px)}
 .row:has(#restart:not([hidden])) #settings{padding:0 14px;gap:8px;font-size:clamp(13px,.9vw,15px)}
 .row:has(#restart:not([hidden])) #restart svg,.row:has(#restart:not([hidden])) #settings svg{width:21px;height:21px;flex-basis:21px}
+/* Confirm restart: the clicked restart button expands to fill the row and displaces 继续 / 游戏设置 */
+#restart .confirmIcon{display:none}
+#restart.armed .restartIcon{display:none}
+#restart.armed .confirmIcon{display:block}
+#restart,#go,#settings{transition:flex-grow .44s cubic-bezier(.22,1,.36,1),flex-basis .44s cubic-bezier(.22,1,.36,1),padding .38s cubic-bezier(.22,1,.36,1),opacity .16s ease,border-width .2s ease,transform .3s cubic-bezier(.22,1,.36,1),background .22s ease,border-color .22s ease,color .22s ease,box-shadow .24s ease}
+.row:has(#restart:not([hidden])).confirm-restart{gap:0}
+.row:has(#restart:not([hidden])).confirm-restart #go,
+.row:has(#restart:not([hidden])).confirm-restart #settings{flex:0 1 0;flex-basis:0;width:0;min-width:0;padding-left:0;padding-right:0;border-width:0;opacity:0;transform:scale(.8);pointer-events:none;overflow:hidden}
+.row:has(#restart:not([hidden])).confirm-restart #go>*,
+.row:has(#restart:not([hidden])).confirm-restart #settings>*{opacity:0;transition:opacity .1s ease}
+.row:has(#restart:not([hidden])).confirm-restart #restart{flex:1 1 0;padding:0 clamp(18px,1.6vw,24px);gap:11px;justify-content:center;font-size:clamp(18px,1.35vw,23px);letter-spacing:.12em;background:linear-gradient(100deg,#ff501e,#ff6a2f);border-color:#ffffffb0;color:#fff;backdrop-filter:none;transform:none;box-shadow:0 5px 0 -1px #a9340d,0 6px 0 0 #ffffff26,0 16px 34px #ff501e33,inset 0 1px #ffffff4d}
+.row:has(#restart:not([hidden])).confirm-restart #restart:hover{background:linear-gradient(100deg,#ff5d2b,#ff7a3d);border-color:#ffffffd1;color:#fff;transform:translateY(-2px);box-shadow:0 7px 0 -1px #a9340d,0 8px 0 0 #ffffff30,0 20px 42px #ff501e4a,inset 0 1px #ffffff5c}
+.row:has(#restart:not([hidden])).confirm-restart #restart.armed .confirmIcon{width:24px;height:24px;flex-basis:24px;stroke-width:1.9}
+.row:has(#restart:not([hidden])).confirm-restart #restart.armed{animation:confirmPulse .32s cubic-bezier(.22,1,.36,1)}
+@keyframes confirmPulse{0%{filter:brightness(1.35)}100%{filter:brightness(1)}}
+#menu .row.confirm-restart #restart:active{transform:translateY(-1px) scale(.992);filter:none;box-shadow:0 5px 0 -1px #a9340d,0 6px 0 0 #ffffff30,0 16px 36px #ff501e3d,inset 0 1px #ffffff5c}
 #modes{display:none}
 footer{justify-content:flex-end;bottom:5.2vh}
 #tour{display:flex;align-items:center;text-align:right;gap:9px}
