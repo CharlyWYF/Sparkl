@@ -926,7 +926,23 @@ function hud(){
  const p=run.p,b=world.nearest(p.x,p.z);
  const venue=portWater(p.x,p.z)?"岬湾港":Math.abs(p.z+100)<15&&Math.abs(p.x)<66?"北站":Math.abs(p.z-104)<24&&Math.abs(p.x)<64?"南岸商场":Math.abs(p.x+104)<22&&Math.abs(p.z)<57?"西岸博物馆":arena.coords(p.x,p.z)[1]<24?"东岸体育场":dist(p,b)>21?"滨海公园":b.buildingSite?"施工楼":b.owner?b.owner.zh:uses[b.use];
  const destination=world.sites.find(a=>Math.abs(p.y-a.place.y)<2.5&&dist(a,p)<a.place.r+2);
- $("location").textContent=destination?skyPlaces[destination.place.kind]+" · "+destination.place.y.toFixed(1)+" m":(b.hub?.name||districts[b.zone].name)+" · "+venue+(Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<11&&p.y<b.h?"  "+(Math.floor(p.y/4)+1)+"F · "+b.plans[Math.floor(p.y/4)]?.name:"");
+ const floorEl=$("floor"),floorTag=$("floorTag"),subEl=$("placeSub"),locEl=$("location");
+ let locText,floorText="—",subText="",tagText="楼层";
+ if(destination){
+   locText=skyPlaces[destination.place.kind];
+   tagText="高度";floorText=destination.place.y.toFixed(1)+"m";
+ }else{
+   locText=(b.hub?.name||districts[b.zone].name)+" · "+venue;
+   if(Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<11&&p.y<b.h){
+     const level=Math.floor(p.y/4);
+     floorText=(level+1)+"F";
+     subText=b.plans[level]?.name||"";
+   }
+ }
+ if(locEl.textContent!==locText)locEl.textContent=locText;
+ if(floorEl.textContent!==floorText)floorEl.textContent=floorText;
+ if(subEl.textContent!==subText)subEl.textContent=subText;
+ if(floorTag.textContent!==tagText)floorTag.textContent=tagText;
  $("clock").textContent=run.overtime?"已逃生":run.rule==="relay"?stopwatch(run.time):run.rule==="flight"?"巡游":run.rule==="free"?"探索":formatTime(Math.ceil(TIME-run.time));
  const tide=$("tideClock"),pre=run.time<60,escape=run.rule==="escape"&&!run.overtime;
  const phase=Math.min(4,Math.floor(5*Math.max(0,run.time-60)/Math.max(1,TIME-60)));
