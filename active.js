@@ -151,7 +151,8 @@ function activeProps(scene,w,light){
            block(b.x,y+.5+k*.91,b.z+s*10.59,21.18,.048,.06,red);
            block(b.x+s*10.59,y+.5+k*.91,b.z,.06,.048,21.18,red);
          }
-         for(const x of [-6.68,7.12])for(let k=0;k<5;k++)block(b.x+x,y+.34+k*.52,b.z-3.8,.074,.07,3.5,red);
+         if(b.stairs[i])for(let k=0;k<4;k++)block(b.x-6.22,y+4.12+k*.42,b.z-2.9,.07,.055,1.64,red);
+         for(const x of [7.12])for(let k=0;k<5;k++)block(b.x+x,y+.34+k*.52,b.z-3.8,.074,.07,3.5,red);
        }
        if(room.secure&&!room.core.off&&!room.cleared){
          const y=room.y,s=life.sweep(room);

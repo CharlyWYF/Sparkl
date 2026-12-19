@@ -61,6 +61,18 @@ for(let i=0;i<132;i++){
 }
 assert.equal(r.p.y,shaft.base+4);
 r.pad.active=false;
+{
+ const {b,f}=security.find(q=>q.k==="lock"&&q.b.stairs[q.f]);
+ place(b,f,-7.5,-4.7);step(.04);assert(r.life.alarm?.locked);
+ r.life.invincible=true;
+ const walk=(yaw,t)=>{r.p.yaw=yaw;r.keys.KeyW=true;step(t);delete r.keys.KeyW;step(.17)};
+ walk(Math.PI/2,1.3);walk(Math.PI,.43);walk(-Math.PI/2,1);
+ console.log("Locked landing",r.p.x-b.x,r.p.y-f*4,r.p.z-b.z);
+ assert(r.p.y>f*4+3.45&&r.p.y<f*4+4);
+ walk(Math.PI/2,1);assert(Math.abs(r.p.y-f*4-2)<.08);
+ for(const d of r.life.alarm.units)r.life.wound(d,30);
+ step(.05);walk(-Math.PI/2,1.16);assert(Math.abs(r.p.y-f*4-4)<.05);
+}
 const a=service.find(a=>a.b===tower);
 place(tower,a.base/4);const e=r.life,room=e.floor(tower,a.base/4);room.secure=room.trial=false;
 const pad=e.mats(room)[3];Object.assign(r.p,{x:pad.x,z:pad.z});

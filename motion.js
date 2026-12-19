@@ -108,7 +108,7 @@ function airLanes(w){
 }
 function busesAt(w,t,duration,used){
  if(!w.airTraffic||t<60||t>=duration)return [];
- const phase=(t-60)/(duration-60),buses=[];
+ const phase=2*(t-60)/(duration-60),buses=[];
  for(const [index,lane] of w.airTraffic.busRoutes.entries())for(let side=0;side<2;side++){
    const id=index*2+side,dir=index%2?-1:1;
    const d=(dir*phase+side*.5+index*.139)*lane.length;

@@ -346,7 +346,7 @@ function streetGround(light,w,box,commit){
  }
 }
 
-function parkedCar(w,{x,z,angle,paint,rx,rz},box){
+function parkedCar(w,{x,z,angle,paint},box){
  const body=[0xe8ecee,0x224474,0x9caab3,0x25303d,0xa93728,0xf0eada][paint];
  const dark=0x182330,glass=0x101725,alloy=0x697782;
  const a=Math.cos(angle),b=Math.sin(angle);
@@ -368,6 +368,25 @@ function parkedCar(w,{x,z,angle,paint,rx,rz},box){
      part(k*.81-.22,.89,s*.99,.27,.055,.04,alloy);
    }
  }
- w.solid(x,.5,z,rx*2,1,rz*2,"prop");
- w.solid(x-.19*a,1.26,z-.19*b,3.32*Math.abs(a)+1.75*Math.abs(b),.52,3.32*Math.abs(b)+1.75*Math.abs(a),"prop");
+ // Keep the hash axis-aligned, then test the two local axes of each body
+ // section against the player's square footprint (separating axis test).
+ function hull(u,v,halfLength,halfWidth,low,top){
+   const X=x+u*a-v*b,Z=z+u*b+v*a,A=Math.abs(a),B=Math.abs(b);
+   const o=w.solid(X,(low+top)/2,Z,2*(A*halfLength+B*halfWidth),top-low,2*(B*halfLength+A*halfWidth),"prop");
+   o.vehicle=true;
+   o.touches=(px,pz,r)=>{
+     const du=(px-X)*a+(pz-Z)*b,dv=(pz-Z)*a-(px-X)*b;
+     const pad=r*(A+B);
+     return Math.abs(du)<halfLength+pad&&Math.abs(dv)<halfWidth+pad;
+   };
+ }
+ hull(0,0,2.47,.98,.31,.99);
+ hull(-.215,0,1.285,.88,.99,1.5175);
+ for(const side of [-1,1]){
+   for(const end of [-1,1])hull(end*1.58,side*.9,.36,.165,.008,.743);
+   hull(.94,.97*side,.14,.11,1.052,1.168);
+   // Short strips follow the sloped front and rear glass.
+   const span=side>0?.77:.59;
+   for(let j=0;j<6;j++)hull((side>0?1.07:-1.5)+side*span*(j+.5)/6,0,span/12,.85,.99,1.45-.44*j/6);
+ }
 }

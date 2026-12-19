@@ -77,7 +77,7 @@ function city(){
     for(let i=Math.floor((x-r)/8);i<=Math.floor((x+r)/8);i++)
       for(let j=Math.floor((z-r)/8);j<=Math.floor((z+r)/8);j++){
         const set=hash.get(cellKey(i,j));
-        if(set)for(const o of set)if(o.r>=x-r&&o.l<=x+r&&o.n<=z+r&&o.s>=z-r&&!o.broken&&!a.includes(o))a.push(o);
+        if(set)for(const o of set)if(o.r>=x-r&&o.l<=x+r&&o.n<=z+r&&o.s>=z-r&&!o.broken&&(!o.touches||o.touches(x,z,r))&&!a.includes(o))a.push(o);
       }
     return a;
   }

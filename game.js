@@ -455,8 +455,13 @@ function openDeveloper(){
  if(state==="play"){
    state="dev";clearMouse();document.exitPointerLock?.();run.keys={};run.pad={};run.jump=0;run.use=run.punch=false;
  }
- $("devOptions").hidden=true;$("devGate").hidden=false;
- panel.showModal();$("devCancel").focus();
+ const confirmed=!!run.life.assisted||(state==="menu"&&$("developer").checked);
+ $("devOptions").hidden=!confirmed;$("devGate").hidden=confirmed;
+ if(confirmed){
+   if(state!=="menu")$("developer").checked=!!run.life.developer;
+   syncCoinRows();
+ }
+ panel.showModal();$(confirmed?"developer":"devCancel").focus();
 }
 function closeDeveloper(){
  panel.close();
@@ -640,6 +645,7 @@ function start(fresh=false,fromPad=false){
  if(!carry&&(state!=="pause"||fresh||selected!==run.rule)){
    for(const g of run.broken)if(g.mesh){g.mesh.setMatrixAt(g.idx,g.mat);g.mesh.instanceMatrix.needsUpdate=true}
    TIME=roundSeconds();
+   if(state!=="menu")$("developer").checked=false;
    debris.clear();run.reset(null,selected);
    if($("developer").checked)run.life.developerKit($("devCoins").valueAsNumber);syncDev();
    if(selected==="flight"){
@@ -768,7 +774,7 @@ function pollController(dt){
 }
 addEventListener("blur",()=>{run.pad={};if(state==="play")stop("pause")});
 addEventListener("keydown",e=>{
- if(panel.open){if(keyHeld("developer",e.code)){e.preventDefault();closeDeveloper()}return}
+ if(panel.open){if(!e.repeat&&keyHeld("developer",e.code)){e.preventDefault();closeDeveloper()}return}
  if(!$("settingsOverlay").open&&!e.repeat&&keyHeld("developer",e.code)){e.preventDefault();openDeveloper();return}
  if($("settingsOverlay").open){
    if(rebindKeyAction){e.preventDefault();finishKeyRebind(e.code);return}

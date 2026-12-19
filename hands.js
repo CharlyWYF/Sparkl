@@ -158,7 +158,7 @@ function makeHands(renderer,cam,worldLight){
  const blue=glow(0x7feaff),hot=glow(0xff6133),jade=glow(0x87ffb5);
  const cube=new THREE.BoxGeometry(),ring=new THREE.TorusGeometry(.018,.0045,7,16);
  function model(item){
-   const name=item.name,q=item.quality||0,key=name+q;
+   const name=item.name,q=item.quality||0,key=name+q+(item.gradient?"-gradient":"");
    if(library.has(key))return library.get(key);
    const root=new THREE.Group();library.set(key,root);
    const trim=alloys[q],light=name==="霜刃"?blue:name==="虹吸镰"?jade:name==="光刃"?hot:blue;
@@ -248,14 +248,66 @@ function makeHands(renderer,cam,worldLight){
      };
      return root;
    }
-   if(["指虎","冲击手套","拳套"].includes(name)){
+   if(name==="指虎"){
+     const alloy=item.gradient?steel:satinMetal(0xe1aa59,.76,.39,0);
+     const face=new THREE.Shape();
+     face.moveTo(-.089,-.015);
+     face.lineTo(-.081,.022);
      for(let i=0;i<4;i++){
-       const x=i*.029-.043;
-       if(name==="指虎")put(x,.027,-.082,.86,.94,.85,trim,0,ring);
-       else put(x,.018,-.078,.02,.036,.035,name==="拳套"?band:steel,0,ball);
+       const x=-.06+i*.04;
+       face.quadraticCurveTo(x,.038,x+.02,.022);
+       const hole=new THREE.Path();hole.absarc(x,.002,.014,.0,2*Math.PI,true);
+       face.holes.push(hole);
      }
+     face.lineTo(.088,-.015);face.lineTo(.061,-.022);
+     face.quadraticCurveTo(0,-.037,-.089,-.015);
+     const plate=new THREE.Mesh(new THREE.ExtrudeGeometry(face,{depth:.012,curveSegments:18,
+       bevelEnabled:true,bevelSize:.0018,bevelThickness:.002,bevelSegments:3}),[alloy,nickel]);
+     plate.rotation.x=-Math.PI/2;plate.position.set(0,.026,-.055);root.add(plate);
+     for(let j=0;j<4;j++){
+       put(j*.04-.06,.036,-.083,.019,.013,.012,alloy,0,ball);
+       put(j*.04-.06,.019,-.057,.013,.023,.015,rubber,0,ball);
+     }
+     const brace=new THREE.CatmullRomCurve3([V(-.078,.032,-.043),V(-.06,.025,.001),V(0,.034,.023),V(.06,.025,.001),V(.078,.032,-.043)]);
+     root.add(new THREE.Mesh(new THREE.TubeGeometry(brace,28,.007,10,false),alloy));
+     return root;
+   }
+   if(name==="拳套"){
+     const pores=new Uint8Array(128*128*4);
+     for(let i=0;i<pores.length;i+=4){
+       const v=100+noise()*154;pores.set([v,v,v,255],i);
+     }
+     const hide=new THREE.DataTexture(pores,128,128);
+     hide.wrapS=hide.wrapT=THREE.RepeatWrapping;hide.repeat.set(4,2);
+     hide.magFilter=THREE.LinearFilter;hide.needsUpdate=true;
+     const leather=new THREE.MeshStandardMaterial({color:0x962321,roughness:.58,bumpMap:hide,bumpScale:.0012});
+     leather.onBeforeCompile=shader=>{
+       shader.vertexShader="varying vec3 hideP;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n hideP=position;");
+       shader.fragmentShader="varying vec3 hideP;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+         #include <color_fragment>
+         float h=smoothstep(-.95,.9,hideP.y-.45*hideP.z);
+         #ifdef ORANGE_HIDE
+           diffuseColor.rgb=mix(vec3(.34,.015,.002),vec3(1.,.24,.012),h);
+           float stripe=abs(hideP.z+.17+.45*hideP.x-.17*hideP.x*hideP.x);
+           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.98,.96,.91),1.-smoothstep(.027,.047,min(stripe,abs(stripe-.145))));
+         #endif
+       `);
+     };
+     if(item.gradient)leather.defines={ORANGE_HIDE:1};
+     const piping=new THREE.MeshStandardMaterial({color:item.gradient?0xfff7eb:0x36141a,roughness:.63});
+     put(.005,.008,-.05,.096,.094,.116,leather,0,ball);
+     put(-.071,-.032,-.013,.043,.051,.082,leather,.31,ball);
+     put(.01,-.03,.031,.083,.074,.077,rubber,0,ball);
+     for(const [z,r,length,mat] of [[.066,.077,.081,leather],[.034,.079,.006,piping],[.102,.078,.006,piping]]){
+       const cuff=put(.022,-.047,z,r,length,r,mat,0,new THREE.CylinderGeometry(1,.93,1,32));
+       cuff.rotation.x=1.05;
+     }
+     return root;
+   }
+   if(name==="冲击手套"){
+     for(let i=0;i<4;i++)put(i*.029-.043,.018,-.078,.02,.036,.035,steel,0,ball);
      put(0,.046,-.018,.098,.025,.079,trim);
-     if(name==="冲击手套")for(let j=0;j<3;j++)put(.027*j-.027,.062,-.032,.011,.013,.064,blue);
+     for(let j=0;j<3;j++)put(.027*j-.027,.062,-.032,.011,.013,.064,blue);
      return root;
    }
    root.position.set(-.025,-.014,-.057);
@@ -263,7 +315,8 @@ function makeHands(renderer,cam,worldLight){
    const tube=(x,y,z,r,h,mat,rot=0)=>put(x,y,z,r,h,r,mat,rot,cylinder);
    const wood=satinMetal(0x854122,.07,.65,0),brass=satinMetal(0xe3b061,.68,.43,0);
    if(name==="教尺"){
-     put(0,.093,0,.052,.474,.011,wood);
+     put(0,.093,0,.052,.474,.011,item.gradient?steel:wood);
+     if(item.gradient)for(const s of [-1,1])put(.024*s,.093,0,.003,.474,.013,nickel);
      for(let i=0;i<=45;i++)put(-.02,-.131+i*.01,.006,i%5?.009:.022,.0016,.0015,brass);
      put(.01,.301,0,.27,.27,.27,brass,0,ring);
      return root;
@@ -480,6 +533,7 @@ function makeHands(renderer,cam,worldLight){
        const sweep=blade?punch*1.39:punch*.94;
        palm.rotation.set(mix(-.42+punch*.55,-.24+.11*Math.sin(t*3.4),lift),
          mix(-.31,-.24+.52*flip,lift),mix(.19+sweep,glove?.6:.41+.08*Math.cos(t*3.2)+.15*flourish,lift),"YXZ");
+       if(glove)palm.rotation.set(.72+.36*lift-.64*punch,-.27+.61*lift,.24+.24*lift,"YXZ");
        if(weapon.userData.flex){palm.position.x-=punch*.22;palm.position.z-=punch*.19;palm.rotation.x-=punch*1.18;palm.rotation.z+=punch*.87}
        if(lift){
          palm.position.lerp(V(glove?.045:.149,glove?-.035:-.116+.012*Math.sin(t*4),glove?-.298:-.38),lift);
@@ -501,7 +555,8 @@ function makeHands(renderer,cam,worldLight){
      const colors=equipped.colors||[0xffffff];
      paintA.value.setHex(colors[0]);paintB.value.setHex(colors[1]??colors[0]);paintC.value.setHex(colors[2]??colors[0]);
      paintSpace.value.copy(weapon.matrixWorld).invert();
-     if(equipped.eagle)paintAxis.value.set(0,0,-3.6);
+     if(equipped.name==="教尺")paintAxis.value.set(0,3.1,0);
+     else if(equipped.eagle)paintAxis.value.set(0,0,-3.6);
      else if(weapon.position.z===0)paintAxis.value.set(0,5,-9);
      else paintAxis.value.set(0,equipped.name==="短刃"?3.3:2.55,0);
      wrist.set(.026,-.052,.082).applyMatrix4(right.matrixWorld);

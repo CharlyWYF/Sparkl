@@ -57,6 +57,10 @@ const {pathToFileURL}=require('url');
  await page.evaluate(()=>{run.time+=10.1});
  await page.waitForFunction(()=>!run.life.holes?.length);
  await page.evaluate(()=>run.life.developerKit());
+ for(const [name,gradient,image] of [["指虎",false,"knuckles"],["拳套",true,"orange"],["教尺",false,"plainrule"],["教尺",true,"prismrule"]]){
+   await page.evaluate(([name,gradient])=>{run.inspect=null;run.life.gear=run.life.weapons.find(a=>a.name===name&&!!a.gradient===gradient)},[name,gradient]);
+   await page.waitForTimeout(320);await snap(image);
+ }
  for(const name of await page.evaluate(()=>[...new Set(run.life.weapons.map(a=>a.name))])){
    await equip(name);await page.keyboard.press("r");await page.waitForTimeout(80);
  }

@@ -231,6 +231,15 @@ function inventory(message=""){
  const bind=()=>{
    list.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{if(spinning)return;acts[+b.dataset.a]?.()});
    list.querySelectorAll(".bDragRow").forEach(r=>{
+     const fn=dragFns[+r.dataset.drag];
+     r.onclick=()=>{if(performance.now()-dragJustEnded>260)fn.primary?.()};
+     r.onkeydown=e=>{
+       if(e.key==="Enter"||e.key===" ")fn.primary?.();
+       else if(e.code==="KeyX")fn.craftAdd?.();
+       else if(e.code==="Delete")fn.discard?.();
+       else return;
+       e.preventDefault();
+     };
      r.addEventListener("pointerdown",e=>{
        if(spinning||(e.pointerType==="mouse"&&e.button!==0)||e.target.closest("button,input,label"))return;
        startBagDrag(e,r);
@@ -386,7 +395,13 @@ function inventory(message=""){
      drag:{worn,primaryLabel:label,primary:fn,
        discard:l.infinite?null:()=>{l.discard(a);inventory("已丢弃 "+a.name)}}});
  });
- list.className="bagMode";list.innerHTML=sec("手持",weapons)+sec("防具与工具",gearRows);
+ for(const [kind,count,name,desc] of [["med",l.packs,"急救包","恢复 50 HP"],["shield",+l.shield,"能量护盾","自动抵挡一次激光"],["rope",l.ropes,"牵引绳","80 m"],["kit",l.kits,"牵引组件","合成 80 m 绳索"]]){
+   if(!count)continue;
+   const use=kind==="med"?btn("使用",()=>{l.heal();inventory(run.toast)},"pri",l.hp>=100):kind==="kit"?btn("合成",()=>{if(!l.infinite){l.kits--;l.ropes++}inventory("绳索已收纳")},"pri"):"";
+   gearRows.push(row({ico:icon(kind==="kit"?"tool":kind),name:name+(l.infinite?"":" × "+count),meta:desc,
+     actions:use+btn("丢弃",()=>{l.discard({kind});inventory("已丢弃 "+name)},"danger")}));
+ }
+ list.className="bagMode";list.innerHTML=sec("手持",weapons)+sec("装备与补给",gearRows);
  bind();
  packBtn.hidden=true;
  action.hidden=true;
@@ -405,7 +420,7 @@ function padMenus(pad){
  if(now.some(Boolean)||pad.axes.some(x=>Math.abs(x)>.25)){
    if(!padMode){padMode=true;if($("bag").open)updateBagClose()}
  }
- if(panel.open){devPad(press);return}
+ if(panel.open){if(now[padBindings.map]&&press(padBindings.inspect))closeDeveloper();else devPad(press);return}
  if(!infoOpen()&&now[padBindings.map]&&press(padBindings.inspect)){openDeveloper();return}
  function infoOpen(){return $("settingsOverlay").open||$("info").open}
  if($("settingsOverlay").open){
@@ -461,6 +476,11 @@ function padMenus(pad){
  }
  const info=$("info"),bag=$("bag"),modal=info.open?info:bag.open?bag:$("menu");
  // X switches mode from the main / pause menu.
+ if(bag.open&&!spinning&&document.activeElement?.matches(".bDragRow")){
+   const fn=dragFns[+document.activeElement.dataset.drag];
+   if(press(2)){fn.craftAdd?.();return}
+   if(press(3)){fn.discard?.();return}
+ }
  if(press(2)&&!info.open&&!bag.open){openModes();return}
  // Y starts / retries from any non-play menu state.
  if(press(3)&&!info.open&&!bag.open){start(false,true);return}
@@ -471,7 +491,7 @@ function padMenus(pad){
  }
  if(bag.open&&spinning)return;
  if(info.open&&Math.abs(pad.axes[3])>.2)info.scrollTop+=pad.axes[3]*13;
- const controls=()=>[...modal.querySelectorAll("button:enabled,input:enabled,select:enabled")].filter(a=>a.getClientRects().length);
+ const controls=()=>[...modal.querySelectorAll("button:enabled,input:enabled,select:enabled,.bDragRow")].filter(a=>a.getClientRects().length);
  const list=controls(),i=list.indexOf(document.activeElement),el=list[i];
  let axis=now[12]||pad.axes[1]<-.55?-1:now[13]||pad.axes[1]>.55?1:now[14]||pad.axes[0]<-.55?-2:now[15]||pad.axes[0]>.55?2:0;
  const move=axis!==0&&(axis!==padAxis||performance.now()>repeatAt);

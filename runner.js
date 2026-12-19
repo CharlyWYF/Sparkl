@@ -233,7 +233,7 @@ class Run {
     for(let i=1;i<=count;i++){
       const t=i/count,x=mix(a.x,b.x,t),y=mix(a.y,b.y,t),z=mix(a.z,b.z,t);
       for(const o of near){
-        if(o===ignore||o.open||o.broken||x+R<=o.l||x-R>=o.r||z+R<=o.n||z-R>=o.s)continue;
+        if(o===ignore||o.open||o.broken||o.touches&&!o.touches(x,z,R)||x+R<=o.l||x-R>=o.r||z+R<=o.n||z-R>=o.s)continue;
         if(o.type==="slope"){
           if(o.blocks?.(x,y,z,H))return false;
           const h=slopeY(o,x,z);if(h>y+(o.surface||H<.1?.001:.15)&&h<y+H+(o.surface?.28:H<.1?.13:0))return false;
@@ -374,23 +374,29 @@ class Run {
       const s=Math.max(m.length/d,1-31*dt/d);
       to={x:a.x+dx*s,y:a.y-m.eye+dy*s,z:a.z+dz*s};
     }else{
-      // Integrate horizontal motion relative to a moving attachment, then
-      // project onto the lower spherical cap of the selected rope length.
+      // Angular displacement in the horizontal tangent plane. Unlike a
+      // horizontal offset, it remains well conditioned at the horizon.
       m.hold=true;
       const f=(k.KeyW||0)-(k.KeyS||0),s=(k.KeyD||0)-(k.KeyA||0);
-      const u=Math.sin(p.yaw),v=Math.cos(p.yaw),gain=19/Math.max(1,Math.hypot(f,s));
-      const x0=p.x-oldX,z0=p.z-oldZ;
-      const gravity=15/m.length;
-      m.vx+=((u*f+v*s)*gain-gravity*x0-.47*m.vx)*dt;
-      m.vz+=((-v*f+u*s)*gain-gravity*z0-.47*m.vz)*dt;
-      let x=x0+m.vx*dt,z=z0+m.vz*dt;
-      const r=Math.hypot(x,z),cap=m.length*Math.sin(66*Math.PI/180);
-      if(r>cap){
-        x*=cap/r;z*=cap/r;
-        const out=Math.max(0,(m.vx*x+m.vz*z)/(cap*cap));
-        m.vx-=out*x;m.vz-=out*z;
-      }
-      to={x:a.x+x,y:a.y-m.eye-Math.sqrt(Math.max(0,m.length*m.length-x*x-z*z)),z:a.z+z};
+      const u=Math.sin(p.yaw),v=Math.cos(p.yaw);
+      const x0=p.x-oldX,z0=p.z-oldZ,r=Math.hypot(x0,z0);
+      const cap=Math.PI/2,theta=Math.min(cap,Math.atan2(r,-dy));
+      const nx=x0/(r||1),nz=z0/(r||1);
+      const gravity=9.5/Math.max(4,m.length);
+      const drive=.236*gravity/Math.max(1,Math.hypot(f,s));
+      const restoring=gravity*Math.sin(theta);
+      m.vx+=((u*f+v*s)*drive-restoring*nx-.105*m.vx)*dt;
+      m.vz+=((-v*f+u*s)*drive-restoring*nz-.105*m.vz)*dt;
+      // Brake only outward motion, preserving tangential momentum. The
+      // stopping speed falls continuously to zero over the remaining arc.
+      const radial=m.vx*nx+m.vz*nz;
+      const limit=Math.sqrt(3.4*gravity*(cap-theta));
+      const excess=Math.max(0,radial-limit);
+      m.vx-=excess*nx;m.vz-=excess*nz;
+      const x=nx*theta+m.vx*dt,z=nz*theta+m.vz*dt;
+      const angle=Math.hypot(x,z),arc=Math.min(angle,cap);
+      const scale=m.length*Math.sin(arc)/(angle||1);
+      to={x:a.x+x*scale,y:a.y-m.eye-m.length*Math.cos(arc),z:a.z+z*scale};
       const step=Math.hypot(to.x-p.x,to.y-p.y,to.z-p.z);
       if(step>31*dt)for(const key of ["x","y","z"])to[key]=mix(p[key],to[key],31*dt/step);
     }
@@ -655,10 +661,19 @@ class Run {
     const guard=this.life.alarm;
     if(guard?.locked){
       const b=guard.b,base=guard.f*4;
-      if(p.y>base+2.92||p.y<base-.35||Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))>10.85){
-        this.mode=null;
-        Object.assign(p,{x:x0,y:y0,z:z0,vx:0,vy:0,vz:0});
-        this.say("出口已封锁 · 消灭全部守卫");
+      // Close only the exit planes. Rolling all coordinates back also
+      // cancelled gravity and input on the return flight of the stairs.
+      let blocked=false;
+      for(const axis of ["x","z"]){
+        const edge=clamp(p[axis],b[axis]-10.85,b[axis]+10.85);
+        if(p[axis]!==edge){p[axis]=edge;p["v"+axis]=0;blocked=true}
+      }
+      if(p.y<base){p.y=base;p.vy=0;p.ground=true;blocked=true}
+      if(p.y>base+3.82){
+        p.y=base+3.82;p.vy=Math.min(0,p.vy);blocked=true;
+      }
+      if(blocked){
+        this.mode=null;this.say("出口已封锁 · 消灭全部守卫");
       }
     }
     if(this.mode||this.flying)this.fallPeak=null;
@@ -712,7 +727,7 @@ class Run {
     const here=w.around(p.x,p.z,1.1);
     // Ignore roundoff at exact contact so the other axis cannot eject us through a wall.
     const eps=1e-7;
-    const overlaps=(o,x=p.x,z=p.z)=>!o.open&&(!o.baseRamp||Math.abs(p.y-slopeY(o.baseRamp,x,z))<1.32)&&x+R>o.l+eps&&x-R<o.r-eps&&z+R>o.n+eps&&z-R<o.s-eps;
+    const overlaps=(o,x=p.x,z=p.z)=>!o.open&&(!o.touches||o.touches(x,z,R-eps))&&(!o.baseRamp||Math.abs(p.y-slopeY(o.baseRamp,x,z))<1.32)&&x+R>o.l+eps&&x-R<o.r-eps&&z+R>o.n+eps&&z-R<o.s-eps;
     p.slide=Math.max(0,p.slide-dt);p.wallLock=Math.max(0,p.wallLock-dt);
     const crouch=p.slide>0||duck||here.some(o=>o.type!=="slope"&&overlaps(o)&&o.lo>=p.y+.95&&o.lo<p.y+1.79);
     const H=crouch?.94:1.78;
@@ -744,7 +759,7 @@ class Run {
     let wall=null;
     p.kickTime=Math.max(0,(p.kickTime||0)-dt);
     for(const o of here){
-      if(o.open||o.baseRamp||o.type==="door"||o.type==="slope"||o.lo>p.y+H-.05||o.hi<p.y+.36)continue;
+      if(o.open||o.baseRamp||o.vehicle||o.type==="door"||o.type==="slope"||o.lo>p.y+H-.05||o.hi<p.y+.36)continue;
       const ax=p.x-clamp(p.x,o.l,o.r),az=p.z-clamp(p.z,o.n,o.s),d=Math.hypot(ax,az);
       if(!d)continue;
       const nx=ax/d,nz=az/d,into=-nx*dx-nz*dz;
@@ -787,11 +802,17 @@ class Run {
     }else if(this.jump>0&&p.coyote>0&&(!crouch||duck&&!here.some(o=>o.type!=="slope"&&overlaps(o)&&o.lo>=p.y+.93&&o.lo<p.y+1.79))){
       p.vy=this.life.boots?.effect==="spring"?10.45:8.5;p.ground=false;p.coyote=0;this.jump=0;this.event("jump");
     }
+    const lock=this.life.alarm?.locked?this.life.alarm:null;
     const oldY=p.y,oldGround=p.ground;
     this.fallPeak=Math.max(this.fallPeak??oldY,oldY);
     for(const a of ["x","z"]){
       const vel="v"+a;
       p[a]=clamp(p[a]+p[vel]*dt,a==="x"?-LIMIT:-340,a==="x"?LIMIT:540);
+      // Stop before the final riser, leaving the landing and descent open.
+      if(a==="x"&&lock&&lock.b.stairs[lock.f]&&p.y>=lock.f*4+2&&
+         Math.abs(p.z-lock.b.z+2.9)<.91&&p.x<lock.b.x-5.9&&p.x-p.vx*dt>=lock.b.x-5.9){
+        p.x=lock.b.x-5.9;p.vx=0;this.say("出口封锁 · 返回本层清除守卫");
+      }
       for(const o of here){
         if(o.duct&&overlaps(o)&&!crouch&&Math.abs(p.y-slopeY(o,p.x,p.z))<.41){
           p[a]-=p[vel]*dt;p[vel]=0;continue;
@@ -811,6 +832,14 @@ class Run {
         }
         if(o.broken||o.type==="slope"||!overlaps(o)||o.hi<=p.y+.31||o.lo>=p.y+H-.001)continue;
         if(p[vel]===0)continue;
+        if(o.vehicle){
+          let outside=p[a]-p[vel]*dt,inside=p[a];
+          for(let j=0;j<12;j++){
+            p[a]=(outside+inside)/2;
+            if(overlaps(o))inside=p[a];else outside=p[a];
+          }
+          p[a]=outside;p[vel]=0;continue;
+        }
         p[a]=p[vel]>0?(a==="x"?o.l:o.n)-R:(a==="x"?o.r:o.s)+R;
         p[vel]=0;
       }
