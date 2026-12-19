@@ -14,6 +14,20 @@ const {pathToFileURL}=require('url');
  console.log(await page.evaluate(()=>{const gl=renderer.getContext();return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL)}));
  const assert=require("node:assert/strict");
  await page.keyboard.press("F2");await page.click("#devCancel");
+ assert(await page.evaluate(()=>{
+   const trial=new Run(world);
+   for(const rule of ["escape","relay"]){
+     trial.reset(null,rule);trial.toggleFlight();if(trial.flying)return false;
+     trial.life.developerKit();
+     const pad=new PadInput(),buttons=Array.from({length:17},(_,i)=>({pressed:i===4}));
+     pad.update({buttons,axes:[0,0,0,0]},trial,true,.016,()=>{},()=>{});
+     if(!trial.flying)return false;
+     const b=world.ranking[0];Object.assign(trial.p,{x:b.x,y:3.85,z:b.z});
+     trial.toggleFlight();if(!trial.flying)return false;
+     trial.p.y=390;trial.toggleFlight();if(trial.flying)return false;
+   }
+   return true;
+ }));
  await page.click("#settings");
  await page.click("#devOpen");await page.click("#devAccept");await page.check("#invincible");
  await page.fill("#devCoins","2400");
@@ -26,6 +40,13 @@ const {pathToFileURL}=require('url');
    for(let i=0;i<150;i++)if(!l.claim({reward:catalog("med")}))throw Error("full");
    return [l.money,l.used>96,l.limit===Infinity,run.rescueTier];
  }),[2400,true,true,3]);
+ await page.keyboard.press("v");assert(await page.evaluate(()=>run.flying));
+ await page.evaluate(()=>{run.p.y=390});
+ await page.keyboard.press("F2");await page.click("#devAccept");
+ assert(await page.isChecked("#devFlight"));await page.uncheck("#devFlight");
+ assert(await page.evaluate(()=>!run.flying));
+ await page.check("#devFlight");await page.click("#devDone");
+ assert(await page.evaluate(()=>run.flying));
  await page.keyboard.press("F2");await page.click("#devCancel");await page.waitForFunction(()=>state==="play");
  await page.keyboard.press("p");await page.waitForFunction(()=>state==="pause");
  await page.keyboard.press("F2");await page.click("#devAccept");await page.uncheck("#invincible");
@@ -39,6 +60,7 @@ const {pathToFileURL}=require('url');
  assert.equal(await page.locator("#bagList .bRow").filter({hasText:"沙鹰"}).locator("button").count(),1);
  assert.match(await page.locator("#bagCount").innerText(),/无限物品/);await snap("devpack");await page.keyboard.press("b");await page.waitForFunction(()=>state==="play");
  await page.evaluate(()=>{
+   if(run.flying)run.toggleFlight();
    const a=world.districts3d.grips.find(a=>a.kind==="bar");
    run.life.gear=run.life.weapons[0];
    Object.assign(run.p,{x:a.x,y:a.y-2.01,z:a.z,yaw:Math.PI/2,pitch:1.19,ground:false});

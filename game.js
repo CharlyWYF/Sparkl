@@ -474,19 +474,31 @@ function syncDev(){
 function syncCoinRows(){
  const live=run.life.developer&&!run.extraction&&(state==="pause"||state==="dev");
  $("devCoins").closest(".setting-row").hidden=!$("developer").checked;
+ $("devFlight").closest(".setting-row").hidden=!live;
+ $("devFlight").checked=run.flying;
  $("liveCoins").closest(".setting-row").hidden=!live;
  if(live)$("liveCoins").value=run.life.money;
 }
+function setDeveloperFlight(active){
+ if(run.flying!==active)run.toggleFlight();
+ $("devFlight").checked=run.flying;
+ $("flightHint").textContent=run.flying!==active?(active?"请先离开升降台":"请先飞离障碍物，再关闭飞行或开发者模式"):"V / LB 切换，关闭后恢复重力";
+ return run.flying===active;
+}
+$("devFlight").onchange=()=>setDeveloperFlight($("devFlight").checked);
 function applyDeveloper(){
  if(state==="pause"||state==="dev"){
    const l=run.life;
-   if($("developer").checked)l.developerKit(l.money);else l.leaveDeveloper();
+   if($("developer").checked)l.developerKit(l.money);
+   else if(!run.unrestrictedFlight&&run.flying&&!setDeveloperFlight(false))$("developer").checked=true;
+   else l.leaveDeveloper();
    run.inspect=null;syncDev();
  }
  syncCoinRows();
 }
 $("devAccept").onclick=()=>{
  $("devGate").hidden=true;$("devOptions").hidden=false;
+ $("flightHint").textContent="V / LB 切换，关闭后恢复重力";
  $("developer").checked=true;applyDeveloper();$("developer").focus();
 };
 $("devCancel").onclick=$("devDone").onclick=closeDeveloper;

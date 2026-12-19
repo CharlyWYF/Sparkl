@@ -205,7 +205,8 @@
              <div class="setting-row"><div class="settingText"><b>开发者模式</b><small>立即生效，关闭时恢复原背包与余额</small></div><div class="settingControl"><input id="developer" type="checkbox"></div></div>
             <div class="setting-row" hidden><div class="settingText"><b>开发者初始金币</b><small>下次开局生效</small></div><div class="settingControl"><input id="devCoins" aria-label="开发者初始金币" type="number" min="0" step="1" value="390"></div></div>
             <div class="setting-row" hidden><div class="settingText"><b>本局金币</b><small>即时调整，不改变下局初始金币</small></div><div class="settingControl"><input id="liveCoins" aria-label="本局金币" type="number" min="0" step="1"></div></div>
-            <div class="setting-row"><div class="settingText"><b>开发者无敌</b><small>开发者局即时切换，逃生总时限仍有效</small></div><div class="settingControl"><input id="invincible" type="checkbox"></div></div>
+            <div class="setting-row" hidden><div class="settingText"><b>飞行</b><small id="flightHint">V / LB 切换，关闭后恢复重力</small></div><div class="settingControl"><input id="devFlight" aria-label="开发者飞行" type="checkbox"></div></div>
+             <div class="setting-row"><div class="settingText"><b>开发者无敌</b><small>开发者局即时切换，逃生总时限仍有效</small></div><div class="settingControl"><input id="invincible" type="checkbox"></div></div>
  <div class="setting-row"><div class="settingText"><b>无限物品</b><small>使用不消耗，保留所有装备</small></div><div class="settingControl"><input id="infinite" type="checkbox" checked></div></div>
  <div class="devActions"><button id="devDone">返回</button></div></section>
 </dialog>

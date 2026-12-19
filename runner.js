@@ -51,19 +51,20 @@ class Run {
     this.jump=0;this.use=this.punch=false;
     return true;
   }
+  get unrestrictedFlight(){return this.overtime||this.rule==="flight"||this.rule==="free"}
   toggleFlight(){
-    if(this.mode?.type==="lift")return;
-    if(!this.overtime&&!["flight","free"].includes(this.rule)){
-      this.say("自由探索或逃生成功后可飞行");return;
+    if(this.extraction||this.mode?.type==="lift")return;
+    if(!this.unrestrictedFlight&&!this.life.developer){
+      this.say("自由探索、开发者模式或逃生成功后可飞行");return;
     }
     const p=this.p;
-    if(this.flying&&this.w.around(p.x,p.z,.31).some(o=>{
+    if(this.flying&&this.w.around(p.x,p.z,.32).some(o=>{
       if(o.open)return false;
       if(o.type==="slope"){
         const y=slopeY(o,p.x,p.z);
-        return y>p.y+.25&&y<p.y+1.82;
+        return o.blocks?.(p.x,p.y,p.z,1.78)||y>p.y+.001&&y<p.y+1.82;
       }
-      return o.hi>p.y+.25&&o.lo<p.y+1.8;
+      return o.hi>p.y+.001&&o.lo<p.y+1.8;
     })){this.say("请移到空旷处再退出飞行");return}
     this.flying=!this.flying;
     this.mode=this.near=this.glass=null;
@@ -693,10 +694,10 @@ class Run {
       }
       const a=this.rescue;
       // The cabin wall stops a long sprint or spring-boot jump over the step.
-      if(a&&airborne&&!this.mode&&p.y>=y&&p.y<=y+2.6&&Math.abs(p.z-a.z)<2.3&&x0<=a.x+.75&&p.x>a.x+.75){
+      if(a&&airborne&&!this.flying&&!this.mode&&p.y>=y&&p.y<=y+2.6&&Math.abs(p.z-a.z)<2.3&&x0<=a.x+.75&&p.x>a.x+.75){
         p.x=a.x+.75;p.vx=0;
       }
-      if(a&&airborne&&!this.mode&&p.vy<=0&&y0>=y&&p.y<=y&&Math.abs(p.x-a.x)<1.92&&Math.abs(p.z-a.z)<2.34){
+      if(a&&airborne&&!this.flying&&!this.mode&&p.vy<=0&&y0>=y&&p.y<=y&&Math.abs(p.x-a.x)<1.92&&Math.abs(p.z-a.z)<2.34){
         Object.assign(p,{y,vx:0,vy:0,vz:0,ground:true});
         a.boardingCoins=this.life.money;this.extraction=dt;this.event("gate");
       }
