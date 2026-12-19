@@ -2016,3 +2016,6 @@ body.padMode #bag #craftZone .craftSlots .czSlot.filled:focus{
 /* ===== Bag v49: nudge the gamepad hint bar a little lower ===== */
 #bag .bFoot{padding-bottom:0}
 #bag .bagPadHint{transform:translateY(23px)}
+
+#captureHint{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);z-index:6;padding:12px 20px;border-radius:8px;color:#fff;background:#0d1b28ed;border:1px solid #9cc5dc80;pointer-events:auto;white-space:nowrap}
+

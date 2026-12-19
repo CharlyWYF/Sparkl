@@ -245,7 +245,7 @@ function openBag(type="arms",offer=null){
  if(type==="slots"&&!trader)return;
  incoming=offer;chosenDrop=null;
  state="bag";pageKind=type;clearMouse();run.keys={};run.pad={};run.jump=0;run.use=run.punch=false;
- document.exitPointerLock?.();$("map").hidden=true;
+ releaseMouse();$("map").hidden=true;
  materials.clear();inventory();$("bag").showModal();document.body.classList.add("bagOpen");
  ($("bagList").querySelector(".bDragRow")||$("bagList").querySelector("button:enabled")||$("bag")).focus();sound.update(0,0,false,false);
 }
