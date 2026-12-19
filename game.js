@@ -741,6 +741,7 @@ wireBag();
 function useKeyboardMode(){
  if(!padMode)return;
  padMode=false;
+ document.body.classList.remove("padMode");
  if($("bag").open)updateBagClose();
 }
 addEventListener("pointerdown",useKeyboardMode);

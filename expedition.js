@@ -2,12 +2,12 @@
 // Storey data is rolled once per run. Menu time never advances the simulation.
 const stockBook={
  insulated:["绝缘靴","boots",260,"阻隔带电地板"],
- speed:["竞速靴","boots",360,"冲刺和滑跳极速 +18%"],
- spring:["弹簧靴","boots",410,"提高起跳速度和跨越距离"],
+ speed:["竞速靴","boots",360,"提高移速"],
+ spring:["弹簧靴","boots",410,"增加跳跃距离"],
  reflect:["回声甲","armor",480,"减伤 28% · 反弹 2 点激光伤害"],
  plate:["陶瓷甲","armor",290,"激光减伤 25%"],
- long:["远距牵引器","tool",300,"一次 120 m 牵引 · 优先使用"],
- repair:["修复工具","tool",200,"靠近断梯后在背包使用一次"],
+ long:["远距牵引器","tool",300,"一次 120 m 牵引"],
+ repair:["修复工具","tool",200,"靠近断梯使用"],
  arc:["电弧棍","weapon",390,"连锁攻击 5 m 内的守卫"],
  frost:["霜刃","weapon",450,"冻结目标 3 秒"],
  drain:["虹吸镰","weapon",680,"命中修复 6 HP"],

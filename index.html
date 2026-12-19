@@ -10,6 +10,7 @@
 <canvas id="world"></canvas>
 <div id="fx"></div>
 <div id="vignette" aria-hidden="true"></div>
+<div id="bagVeil" aria-hidden="true"></div>
 <div id="warp" aria-hidden="true"><i></i><i></i></div>
 <div id="pauseVeil" aria-hidden="true"></div>
 <div id="menu">
@@ -168,20 +169,25 @@
   <div id="map" hidden><div class="mapFrame"><canvas width="900" height="490"></canvas></div><div class="mapLegend">青色 / 橙色环线　52 / 108 米巴士　　青色箭头　你的位置　·　橙线　滑索　　白点　断桥　　黄线　跃降　　青线　跳板　　绿线　坡道</div></div>
   <div id="limbs"></div>
 </div>
-<dialog id="bag" aria-labelledby="bagTitle">
+<dialog id="bag" aria-label="背包">
   <div class="bHead">
     <div class="bTitle"><small>HIGHWATER　/　KIT</small><h2 id="bagTitle">背包</h2></div>
     <div class="bMeta"><strong id="bagCount"></strong><strong id="balance"></strong><button id="closeBag" class="bClose">返回游戏　B</button></div>
   </div>
+  <div class="bTop"><span id="craftNote" role="status"></span></div>
   <div class="bBody">
     <div id="bagList"></div>
     <aside id="gearStatus" aria-label="当前装备状态"></aside>
   </div>
   <div id="dropZones" aria-hidden="true">
     <div id="dropDiscard"><b>丢弃</b><small>松手丢弃</small></div>
-    <div id="dropEquip"><b>松手装备</b><small>拖到右侧装备界面</small></div>
+    <div id="dropEquip"><b>松手装备</b><small>拖到上方装备区</small></div>
+    <div id="dropBag"><b>移回背包</b><small>松手卸下 · 返回背包</small></div>
   </div>
-  <div class="bFoot"><span id="craftNote" role="status"></span><div class="bOps"><button id="packUse"></button><button id="craft">合成绳索</button></div></div>
+  <div class="bFoot">
+    <div class="bagPadHint" aria-hidden="true"><span><span class="padSlot" data-pad-extra="dpad"></span>选择卡片</span><span><span class="padSlot" data-pad-index="0"></span>装备 / 卸下</span><span><span class="padSlot" data-pad-index="3"></span>加入合成</span><span><span class="padSlot" data-pad-index="2"></span>丢弃</span></div>
+    <div class="bOps"><button id="packUse"></button><button id="craft">合成绳索</button></div>
+  </div>
 </dialog>
 <dialog id="info"><button id="close" aria-label="关闭">×</button>
 <section id="historyPanel" hidden><h2>更新历史</h2>
