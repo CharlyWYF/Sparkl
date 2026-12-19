@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HighWater · HUD 文字提示模块一览</title>
+<style>
+  :root{
+    --bg:#07111c; --panel:#0b1a28; --panel2:#0e2133; --line:rgba(140,200,235,.16);
+    --text:#e7f3fb; --dim:#8fa9bd; --cyan:#8fe3ff; --orange:#ff7a45; --gold:#ffd58a; --ok:#7dffd2;
+    --mono:"SFMono-Regular",ui-monospace,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  body{padding:28px 22px 64px}
+  .wrap{max-width:1120px;margin:0 auto}
+  header h1{margin:0 0 6px;font-size:22px;letter-spacing:.02em}
+  header p{margin:0;color:var(--dim);font-size:13px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 8px}
+  .toolbar input{flex:1 1 260px;min-width:200px;background:var(--panel);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:9px 12px;font:13px var(--mono);outline:none}
+  .toolbar input:focus{border-color:rgba(143,227,255,.55)}
+  .toolbar .stat{color:var(--dim);font-size:12px;font-family:var(--mono)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin:10px 0 22px;color:var(--dim);font-size:12px}
+  .legend b{color:var(--text);font-weight:600}
+  .group-title{margin:30px 0 12px;font-size:13px;letter-spacing:.14em;color:var(--cyan);text-transform:uppercase;display:flex;align-items:center;gap:10px}
+  .group-title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+  .module{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;margin-bottom:12px}
+  .module.hidden{display:none}
+  .module-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+  .module-head h3{margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .module-head h3 code{font:600 11px var(--mono);color:#0a1824;background:var(--cyan);padding:2px 6px;border-radius:5px;letter-spacing:.02em}
+  .module-head p{margin:4px 0 0;color:var(--dim);font-size:12.5px;max-width:760px}
+  .badge{font:600 10.5px var(--mono);letter-spacing:.08em;color:var(--dim);border:1px solid var(--line);border-radius:99px;padding:3px 9px;white-space:nowrap}
+  .badge.warn{color:#ffb59b;border-color:rgba(255,122,69,.4)}
+  .module-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-top:13px;align-items:start}
+  @media(max-width:860px){.module-body{grid-template-columns:1fr}}
+  .controls{display:flex;flex-direction:column;gap:9px;min-width:0}
+  .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+  .field{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .field span{font-size:11px;color:var(--dim);letter-spacing:.04em}
+  .field input,.field select{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:7px;color:var(--text);padding:7px 9px;font:12.5px var(--mono);outline:none}
+  .field input:focus,.field select:focus{border-color:rgba(143,227,255,.55)}
+  .presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .presets em{font-style:normal;font-size:11px;color:var(--dim);margin-right:2px}
+  .presets button{background:transparent;border:1px solid var(--line);border-radius:99px;color:#c5dced;font:11.5px var(--mono);padding:4px 9px;cursor:pointer;transition:.15s}
+  .presets button:hover{border-color:rgba(143,227,255,.6);color:#fff;background:rgba(143,227,255,.08)}
+  .preview{min-width:0}
+  .preview-label{font-size:11px;color:var(--dim);letter-spacing:.04em;margin-bottom:5px}
+  .stage{background:#040c15;border:1px dashed rgba(140,200,235,.22);border-radius:11px;min-height:62px;display:flex;align-items:center;justify-content:center;padding:12px;overflow:hidden}
+  .pv-holder{max-width:100%;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center}
+  .pv-empty{font:11.5px var(--mono);color:#5d7a8f;letter-spacing:.05em}
+  .note{margin-top:8px;font-size:11.5px;color:var(--dim)}
+  .note b{color:#ffb59b;font-weight:600}
+
+  /* ---- 预览还原样式（示意） ---- */
+  .txt{display:inline-block;max-width:100%;white-space:pre-wrap;word-break:break-word}
+  .pv-clock .txt{font:900 28px/1 var(--mono);color:#fff;letter-spacing:.03em;text-shadow:0 0 18px rgba(118,221,255,.25),0 2px 8px rgba(0,0,0,.5)}
+  .pv-tide .txt{font:700 13px/1.3 var(--mono);color:#b9efff;letter-spacing:.1em;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+  .pv-tide.urgent .txt{color:#ffbd82}
+  .pv-fps .txt{font:700 10.5px/1 var(--mono);color:rgba(255,255,255,.5);letter-spacing:.24em}
+  .pv-dest{display:flex;align-items:center;gap:8px}
+  .pv-dest .diamond{font:900 26px/1 var(--mono);color:#ff5929;-webkit-text-stroke:1px #fff;filter:drop-shadow(0 1px 5px #122133)}
+  .pv-dest .txt{font:700 12.5px/1.2 var(--mono);color:#fff;background:rgba(16,35,50,.72);padding:4px 9px;border-radius:99px;letter-spacing:.04em}
+  .pv-brief .txt{font:600 12.5px/1.4 var(--mono);color:#dcecf6;letter-spacing:.09em;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  .pv-warn .txt{font:900 22px/1.2 system-ui,var(--mono);color:#ff6a26;letter-spacing:.12em;text-shadow:0 0 5px rgba(255,179,138,.8),0 0 16px rgba(255,122,54,.75),0 0 34px rgba(255,90,31,.55)}
+  .pv-power .txt{font:700 12.5px/1.3 var(--mono);color:#ffeae2;background:#081826;border-right:3px solid #ff633e;padding:8px 11px;letter-spacing:.04em}
+  .pv-power.ok .txt{color:#fff;background:#07655b;border-right-color:#9affdd}
+  .pv-prompt{max-width:100%}
+  .pv-prompt .txt{font:800 12.5px/1.55 var(--mono);color:#fff;letter-spacing:.05em;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+  .pv-aim .txt{font:800 12.5px/1.3 var(--mono);color:#fff;letter-spacing:.05em;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+  .pv-inspect .txt{font:700 12.5px/1.35 var(--mono);color:#fff;letter-spacing:.04em;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.3);border-left:3px solid #86f6ff;border-radius:10px;padding:8px 13px;backdrop-filter:blur(8px);text-shadow:0 1px 3px rgba(0,0,0,.65)}
+  .pv-damage .txt{font:700 15px system-ui;color:#fff;background:linear-gradient(90deg,transparent,rgba(160,11,6,.82) 25% 75%,transparent);padding:4px 34px;text-shadow:0 1px 4px #350600,0 0 9px red}
+  .pv-capture .txt{font:700 12px system-ui;color:#fff;background:rgba(9,25,41,.9);border:1px solid var(--line);border-radius:8px;padding:7px 12px}
+  .pv-key .txt{display:inline-flex;align-items:center;justify-content:center;min-width:26px;padding:4px 8px;border:1px solid rgba(255,255,255,.45);border-radius:6px;background:rgba(255,255,255,.13);font:900 11.5px/1 var(--mono);color:#fff}
+
+  /* status 组合预览 */
+  .pv-status{gap:14px;background:rgba(11,33,52,.72);padding:8px 16px;border-radius:9px}
+  .st-cell{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
+  .st-cell .tag{font-size:10px;color:var(--dim);letter-spacing:.14em}
+  .st-cell b{font:800 16px/1.1 var(--mono);color:#fff}
+  .st-sep{width:1px;height:30px;background:rgba(255,255,255,.2)}
+  .st-loc{font:700 14px/1.2 system-ui;color:#e9f6ff}
+  .st-sub{font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+
+  /* encounter 组合预览 */
+  .pv-encounter{display:flex;align-items:center;gap:10px;background:#0b2132;border-top:3px solid #ff603b;padding:9px 15px;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  .pv-encounter strong{font:800 14px/1 system-ui;color:#ffb59b;letter-spacing:.08em}
+  .pv-encounter span{font:600 12px/1.3 var(--mono);color:#e8f4fc}
+  .pv-encounter .num{font:900 19px/1 var(--mono);color:#ffd58a;margin-left:4px}
+
+  /* loadout 组合预览 */
+  .pv-loadout{display:flex;gap:14px;align-items:flex-start}
+  .lo-item{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .lo-slot{position:relative;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);display:grid;place-items:center;font:800 13px var(--mono);color:#fff}
+  .lo-slot .cnt{position:absolute;right:-5px;bottom:-5px;background:#0b1a28;border:1px solid var(--line);border-radius:99px;padding:1px 5px;font:800 10px var(--mono);color:#fff}
+  .lo-label{font:600 11px var(--mono);color:#dbeaf5}
+  .lo-key{font:800 10px var(--mono);color:var(--dim)}
+  .lo-slot.gold{background:linear-gradient(135deg,#ffe6a6,#c99a3e);color:#3b2a08}
+  .lo-slot.white{background:linear-gradient(135deg,#fff,#b9c6d0);color:#182a38}
+  .pv-unmounted .txt{font:700 12px var(--mono);color:#ffb59b;background:rgba(255,90,60,.1);border:1px dashed rgba(255,122,69,.5);border-radius:9px;padding:8px 12px}
+  footer{margin-top:34px;color:var(--dim);font-size:12px;line-height:1.8;border-top:1px solid var(--line);padding-top:16px}
+  footer code{font-family:var(--mono);color:#bfe4f7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>HighWater · HUD 文字提示模块一览</h1>
+    <p>每个模块对应游戏内一个 DOM 元素。左侧是样例表单（可直接编辑），右侧即时还原显示效果。空白样例表示该元素为空时隐藏。</p>
+  </header>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="搜索模块名 / 元素 id / 样例文本…" autocomplete="off">
+    <span class="stat" id="stat"></span>
+  </div>
+  <div class="legend">
+    <span><b>数据来源</b></span>
+    <span><code>game.js → hud()</code> 每帧按状态写入</span>
+    <span><code>runner.js → say()</code> 临时提示</span>
+    <span><code>expedition.js → r.event()</code> 事件回调</span>
+  </div>
+
+  <div id="modules"></div>
+
+  <footer>
+    <div><b>说明：</b>右侧预览为近似还原（字体、颜色、布局按游戏内样式简化），用于确认文案与信息种类，不代表实际 HUD 的精确排版。</div>
+    <div><b>纯图形模块（不在此页）：</b><code>#altimeter</code> 高度刻度条、<code>#nav</code> 雷达、<code>#map</code> 全屏地图与图例、<code>#reticle</code> 准星、<code>#vitals</code> 血条/护盾数值、<code>#loadoutCenter</code> 的圆圈图标本身。</div>
+  </footer>
+</div>
+
+<script>
+const MODULES = [
+  /* ============ 顶部状态 ============ */
+  {
+    id:"status", el:"#status", kind:"status", group:"顶部状态", title:"楼层 / 位置状态栏",
+    desc:"顶部居中：楼层标签与数值、地点与当前楼层名；站在垂直站点时改为显示高度。空元素整体隐藏。",
+    fields:[["floorTag","楼层标签"],["floor","楼层值"],["location","地点"],["placeSub","楼层名"]],
+    initial:{floorTag:"楼层",floor:"12F",location:"东岸体育场 · 岬湾港",placeSub:"天台"},
+    presets:[
+      {label:"普通楼层",vals:{floorTag:"楼层",floor:"12F",location:"东岸体育场 · 岬湾港",placeSub:"天台"}},
+      {label:"垂直站点",vals:{floorTag:"高度",floor:"48.0m",location:"天台西侧停机坪",placeSub:""}},
+      {label:"底层",vals:{floorTag:"楼层",floor:"1F",location:"滨海公园 · 北站",placeSub:"入口大厅"}}
+    ]
+  },
+  {
+    id:"clock", el:"#clock", kind:"plain", cls:"pv-clock", group:"顶部状态", title:"主计时 / 规则显示",
+    desc:"右上角最大号数字。逃生模式为剩余倒计时；其他规则分别显示固定文案或接力计时。",
+    fields:[["text","样例文本"]],
+    initial:{text:"02:31"},
+    presets:["02:31","已逃生","接力 01:12.4","巡游","探索"],
+    note:"计时 ≤ 10 秒时依赖其它样式脉冲，文字内容不变。"
+  },
+  {
+    id:"tideClock", el:"#tideClock", kind:"plain", cls:"pv-tide", group:"顶部状态", title:"潮汐阶段提示",
+    desc:"右上角计时下方。前 60 秒进水倒计时；随后显示开始进水与涨潮阶段/倍率。仅逃生规则显示。",
+    fields:[["text","样例文本"]],
+    initial:{text:"街道进水倒计时 00:42"},
+    presets:["街道进水倒计时 00:42","街道开始进水","涨潮 2 / 5　1.2×","涨潮 5 / 5　1.4×"],
+    note:"剩余 ≤ 10 秒时加 <code>.urgent</code> 脉冲变橙。"
+  },
+  {
+    id:"fps", el:"#fps", kind:"plain", cls:"pv-fps", group:"顶部状态", title:"帧率",
+    desc:"右上角最小的辅助信息，由主循环每 0.4 秒刷新一次。",
+    fields:[["text","样例文本"]],
+    initial:{text:"60 FPS"},
+    presets:["60 FPS","144 FPS"]
+  },
+  {
+    id:"destination", el:"#destination", kind:"dest", group:"顶部状态", title:"目标方向与距离",
+    desc:"屏幕边缘朝向目标的菱形标记 + 名称与距离。飞行、已逃生、打开地图时隐藏。",
+    fields:[["text","标签与距离"]],
+    initial:{text:"东岸塔 84 m"},
+    presets:["中央塔 41 m","西湾塔 126 m","东岸塔 84 m","跃上专业救援机 18 m","接力 2 / 5 33 m"]
+  },
+
+  /* ============ 环境 / 事件提示 ============ */
+  {
+    id:"brief", el:"#brief", kind:"plain", cls:"pv-brief", group:"环境 / 事件提示", title:"情境简报",
+    desc:"一行低优先级环境说明：漏电楼层状态、补给站、探索发现标题、外墙追踪、攀爬保护、开发者状态会依次拼接。",
+    fields:[["text","样例文本"]],
+    initial:{text:"全层带电　寻找检修梯"},
+    presets:["全层带电　寻找检修梯","绝缘区 · 注意激光　寻找检修梯","补给站 · 青色商店 / 金色摇奖","外墙追踪　全层带电　寻找检修梯","攀爬保护　全层带电　寻找检修梯","开发 · 无敌　全层带电　寻找检修梯"],
+    note:"为空时隐藏。"
+  },
+  {
+    id:"warn", el:"#warn", kind:"plain", cls:"pv-warn", group:"环境 / 事件提示", title:"高优先级警示",
+    desc:"橙红大字，三选一：连续触水倒计时 / 警报（守卫数、楼层、封锁时长）/ 激光锁定倒计时。",
+    fields:[["text","样例文本"]],
+    initial:{text:"连续触水　6.2 秒后失败"},
+    presets:["连续触水　6.2 秒后失败","警报　4 架　12F / 15F　隔离封锁","警报　3 架　12F　28s","激光锁定　2.4 s　移开或跳跃"]
+  },
+  {
+    id:"encounter", el:"#encounter", kind:"encounter", group:"环境 / 事件提示", title:"遭遇状态条",
+    desc:"出口封锁或限时突围时出现的独立状态条：标题 + 条件说明 + 右侧数字（剩余守卫数或倒计时）。",
+    fields:[["title","标题"],["sub","说明"],["count","尾部数字"]],
+    initial:{title:"出口封锁",sub:"击毁全部守卫后解锁",count:"3 架"},
+    presets:[
+      {label:"出口封锁",vals:{title:"出口封锁",sub:"击毁全部守卫后解锁",count:"3 架"}},
+      {label:"限时突围",vals:{title:"限时突围",sub:"升至 24 m · 超时即死",count:"00:31"}}
+    ]
+  },
+  {
+    id:"powerStatus", el:"#powerStatus", kind:"power", cls:"pv-power", group:"环境 / 事件提示", title:"断电任务进度",
+    desc:"右侧中上部：破坏供电源任务进度，列出剩余楼层；全部关闭后显示完成文案并短暂绿色确认。",
+    fields:[["text","样例文本"]],
+    initial:{text:"电源　1 / 3　·　还差 2 处　11F　16F"},
+    presets:[
+      {label:"进行中",vals:{text:"电源　1 / 3　·　还差 2 处　11F　16F"}},
+      {label:"完成（绿色确认）",vals:{text:"五层安保断电"},cls:"ok"}
+    ],
+    note:"完成瞬间 <code>.confirmed</code> 变绿。"
+  },
+
+  /* ============ 操作 / 互动提示 ============ */
+  {
+    id:"prompt", el:"#prompt", kind:"plain", cls:"pv-prompt", group:"操作 / 互动提示", title:"情境操作提示",
+    desc:"底部居中，当前最该做的操作。覆盖交互键（开箱、商店、摇奖、电源、悬杆、梯子、滑索、跳板、沙坑）、解谜与电路、待领取奖励、绳索与飞行操作说明等。",
+    fields:[["text","样例文本"]],
+    initial:{text:"E　打开补给箱"},
+    presets:["E　打开补给箱","E　进入补给站","E　三连摇奖","空格　跳板起跳","WASD 摆荡 · Z / X 收放 · G 松绳","空格 ↑　C ↓　Shift 加速　滚轮调速　V 步行","左键 / F　射击 · 无限弹药","货梯断电 · 2 / 3","9 秒内点亮三盏灯　● ○ ○","依次启动 2 → 3 → 1　1 / 3"],
+    note:"检视武器时自动隐藏；手柄模式按键部分会替换为手柄图标。"
+  },
+  {
+    id:"aim", el:"#aim", kind:"plain", cls:"pv-aim", group:"操作 / 互动提示", title:"钩索瞄准读数",
+    desc:"手持钩索时显示准星附近可钩目标的距离；瞄到空中巴士时加前缀。无绳索、飞行、绳索模式时隐藏。",
+    fields:[["text","样例文本"]],
+    initial:{text:"G　18.4 m"},
+    presets:["G　18.4 m","G　巴士 26.1 m"]
+  },
+  {
+    id:"inspectInfo", el:"#inspectInfo", kind:"plain", cls:"pv-inspect", group:"操作 / 互动提示", title:"检视武器读数",
+    desc:"按住检视时显示手持武器详情：隐藏款前缀、名称、威力、范围、无限弹药标记与收起键。",
+    fields:[["text","样例文本"]],
+    initial:{text:"大隐藏 · 沙鹰　·　威力 10　范围 10 m　∞　R 收起"},
+    presets:["大隐藏 · 沙鹰　·　威力 10　范围 10 m　∞　R 收起","小隐藏 · 镰刀　·　威力 14　范围 2.8 m　R 收起","教尺　·　威力 8　范围 2.4 m　R 收起"]
+  },
+  {
+    id:"damagePop", el:"#damagePop", kind:"plain", cls:"pv-damage", group:"操作 / 互动提示", title:"受伤飘字",
+    desc:"屏幕中部偏下：本次扣血数值与原因，约 1 秒后淡出（伴随红屏 #damageFx）。",
+    fields:[["text","样例文本"]],
+    initial:{text:"−18　电击"},
+    presets:["−18　电击","−35　激光","−12　坠落","−40　守卫攻击"]
+  },
+  {
+    id:"captureHint", el:"#captureHint", kind:"plain", cls:"pv-capture", group:"操作 / 互动提示", title:"鼠标捕获提示",
+    desc:"游戏进行中鼠标捕获丢失时出现的恢复按钮。",
+    fields:[["text","样例文本"]],
+    initial:{text:"点击恢复鼠标控制"},
+    presets:["点击恢复鼠标控制"]
+  },
+
+  /* ============ 装备 / 按键 ============ */
+  {
+    id:"loadoutCenter", el:"#loadoutCenter", kind:"loadout", group:"装备 / 按键", title:"底部三个快捷位",
+    desc:"底部居中的药品 / 手持武器 / 钩索三个圆圈，各自带数量与按键提示；圆圈背景色随物品类型变化（白 / 金 / 渐变）。",
+    fields:[["med","药品数量"],["medKey","药品键"],["gear","手持武器"],["gearKey","攻击键"],["rope","钩索数量"],["ropeKey","钩索键"]],
+    initial:{med:"12",medKey:"H",gear:"沙鹰 ∞",gearKey:"F",rope:"2",ropeKey:"G"},
+    presets:[
+      {label:"普通",vals:{med:"12",medKey:"H",gear:"镰刀",gearKey:"F",rope:"2",ropeKey:"G"}},
+      {label:"沙鹰 + 金圈",vals:{med:"3",medKey:"H",gear:"沙鹰 ∞",gearKey:"F",rope:"1",ropeKey:"G"}},
+      {label:"空手",vals:{med:"0",medKey:"H",gear:"徒手",gearKey:"F",rope:"0",ropeKey:"G"}}
+    ]
+  },
+  {
+    id:"navHint", el:"#navHint", kind:"key", group:"装备 / 按键", title:"地图按键提示",
+    desc:"雷达小地图下方：`M　城市地图`；手柄模式替换为地图键图标。",
+    fields:[["text","样例文本"]],
+    initial:{text:"M　城市地图"},
+    presets:["M　城市地图","B"]
+  },
+  {
+    id:"bagCornerKey", el:"#bagCornerKey", kind:"key", group:"装备 / 按键", title:"背包按键提示",
+    desc:"右下角背包图标与“背包”文字下方：键盘为 B 键帽，手柄为背包键图标。",
+    fields:[["text","样例文本"]],
+    initial:{text:"B"},
+    presets:["B"]
+  },
+  {
+    id:"say", el:"say() → run.toast", kind:"unmounted", group:"装备 / 按键", title:"临时短提示（当前无载体）",
+    desc:"runner.js / kit.js / game.js 中 44 处 say() 调用：已包扎、护盾已吸收激光、绳索不足、守卫清除、限时突围完成等。原本借用 #action 显示，删除 #action 后已无任何显示位置。",
+    fields:[["text","样例文本"]],
+    initial:{text:"已包扎"},
+    presets:["已包扎","未持有急救包","生命值已满","绳索不足 · 打开背包合成","护盾已吸收激光","闪避成功 · 徒手反击 ×3","守卫清除 · 出口已开放","限时突围完成 · +24 金币","已保留背包 · 奖励留在箱中"],
+    badge:"无显示载体",
+    badgeWarn:true,
+    note:"<b>当前不可见</b>：run.toast 仍会写入，但页面没有元素读取它。"
+  }
+];
+
+const GROUPS = ["顶部状态","环境 / 事件提示","操作 / 互动提示","装备 / 按键"];
+const mount = document.getElementById("modules");
+const state = {};
+
+function esc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+}
+
+function makePreview(m,v){
+  if(m.kind==="status"){
+    const any=(v.floorTag||v.floor||v.location||v.placeSub||"").toString().trim();
+    if(!any)return '<div class="pv-empty">空 → 元素隐藏</div>';
+    return '<div class="pv pv-status">'
+      +'<div class="st-cell"><span class="tag">'+esc(v.floorTag||"楼层")+'</span><b>'+esc(v.floor||"—")+'</b></div>'
+      +'<span class="st-sep"></span>'
+      +'<div class="st-cell"><span class="tag">位置</span><div><div class="st-loc">'+esc(v.location||"")+'</div>'
+      +(v.placeSub?'<div class="st-sub">'+esc(v.placeSub)+'</div>':'')+'</div></div></div>';
+  }
+  if(m.kind==="encounter"){
+    const any=(v.title||v.sub||v.count||"").toString().trim();
+    if(!any)return '<div class="pv-empty">空 → 元素隐藏</div>';
+    return '<div class="pv pv-encounter"><strong>'+esc(v.title||"")+'</strong><span>'+esc(v.sub||"")+'</span><b class="num">'+esc(v.count||"")+'</b></div>';
+  }
+  if(m.kind==="loadout"){
+    const slot=(cls,mark,cnt,label,key)=>'<div class="lo-item"><div class="lo-slot '+cls+'">'+esc(mark)+(cnt!==''?'<span class="cnt">'+esc(cnt)+'</span>':'')+'</div><span class="lo-label">'+esc(label)+'</span><span class="lo-key">'+esc(key)+'</span></div>';
+    const gearMark=(v.gear||"").indexOf("沙鹰")>=0?"鹰":((v.gear||"").replace(/\s*∞$/,"").slice(0,1)||"手");
+    const gearCls=(v.gear||"").indexOf("沙鹰")>=0?"gold":((v.gear||"").indexOf("徒手")>=0?"":"white");
+    return '<div class="pv pv-loadout">'
+      +slot(v.med&&v.med!=="0"?"white":"",'药',v.med||"0","药品",v.medKey||"")
+      +slot(gearCls,gearMark,(v.gear||"").indexOf("∞")>=0?"∞":'',(v.gear||"徒手"),v.gearKey||"")
+      +slot(v.rope&&v.rope!=="0"?"gold":"",'绳',v.rope||"0","钩索",v.ropeKey||"")
+      +'</div>';
+  }
+  const t=(v.text||"").trim();
+  if(!t)return '<div class="pv-empty">空 → 元素隐藏</div>';
+  if(m.kind==="dest"){
+    return '<div class="pv pv-dest"><span class="diamond">◇</span><span class="txt">'+esc(t)+'</span></div>';
+  }
+  if(m.kind==="key"){
+    return '<div class="pv pv-key"><span class="txt">'+esc(t)+'</span></div>';
+  }
+  if(m.kind==="unmounted"){
+    return '<div class="pv pv-unmounted"><span class="txt">'+esc(t)+'</span></div>';
+  }
+  const extra=(state[m.id]&&state[m.id]._cls)==="ok"?" ok":"";
+  return '<div class="pv '+m.cls+extra+'"><span class="txt">'+esc(t)+'</span></div>';
+}
+
+function render(){
+  mount.innerHTML="";
+  for(const g of GROUPS){
+    const items=MODULES.filter(m=>m.group===g);
+    const gt=document.createElement("div");
+    gt.className="group-title";gt.dataset.group=g;
+    gt.textContent=g+" · "+items.length;
+    mount.appendChild(gt);
+    for(const m of items){
+      state[m.id]=state[m.id]||{};
+      if(!m._init){m._init=true;Object.assign(state[m.id],JSON.parse(JSON.stringify(m.initial)));}
+      const row=document.createElement("section");
+      row.className="module";
+      row.dataset.id=m.id;
+      row.dataset.search=(m.title+" "+m.el+" "+m.desc+" "+m.presets.map(p=>typeof p==="string"?p:JSON.stringify(p.vals)).join(" ")).toLowerCase();
+      const badge=m.badge?'<span class="badge'+(m.badgeWarn?" warn":"")+'">'+esc(m.badge)+'</span>':"";
+      row.innerHTML=
+        '<div class="module-head"><div><h3>'+esc(m.title)+' <code>'+esc(m.el)+'</code></h3><p>'+esc(m.desc)+'</p></div>'+badge+'</div>'
+        +'<div class="module-body"><div class="controls">'
+        +'<div class="fields"></div>'
+        +'<div class="presets"><em>预设</em></div>'
+        +(m.note?'<div class="note">'+m.note+'</div>':'')
+        +'</div>'
+        +'<div class="preview"><div class="preview-label">预览 · 元素显示效果</div><div class="stage"><div class="pv-holder"></div></div></div></div>';
+      const fieldsEl=row.querySelector(".fields");
+      for(const [key,label] of m.fields){
+        const lab=document.createElement("label");
+        lab.className="field";
+        const span=document.createElement("span");span.textContent=label;
+        const inp=document.createElement("input");
+        inp.type="text";inp.value=state[m.id][key]||"";inp.dataset.key=key;inp.autocomplete="off";
+        inp.addEventListener("input",()=>{
+          state[m.id][key]=inp.value;
+          if(m.id==="powerStatus")state[m.id]._cls="";
+          update(m,row);
+        });
+        lab.appendChild(span);lab.appendChild(inp);fieldsEl.appendChild(lab);
+      }
+      const presetsEl=row.querySelector(".presets");
+      (m.presets||[]).forEach(p=>{
+        const btn=document.createElement("button");
+        btn.type="button";
+        const isStr=typeof p==="string";
+        btn.textContent=isStr?p:p.label;
+        btn.title=isStr?p:p.vals.text||p.label;
+        btn.addEventListener("click",()=>{
+          if(isStr){state[m.id][m.fields[0][0]]=p;}
+          else{state[m.id]._cls=p.cls||"";Object.assign(state[m.id],p.vals);}
+          row.querySelectorAll(".field input").forEach(inp=>{inp.value=state[m.id][inp.dataset.key]||"";});
+          update(m,row);
+        });
+        presetsEl.appendChild(btn);
+      });
+      mount.appendChild(row);
+      update(m,row);
+    }
+  }
+  applyFilter();
+}
+
+function update(m,row){
+  row.querySelector(".pv-holder").innerHTML=makePreview(m,state[m.id]);
+}
+
+const q=document.getElementById("q");
+const stat=document.getElementById("stat");
+function applyFilter(){
+  const term=q.value.trim().toLowerCase();
+  let shown=0;
+  document.querySelectorAll(".module").forEach(row=>{
+    const hit=!term||row.dataset.search.indexOf(term)>=0||row.textContent.toLowerCase().indexOf(term)>=0;
+    row.classList.toggle("hidden",!hit);
+    if(hit)shown++;
+  });
+  document.querySelectorAll(".group-title").forEach(gt=>{
+    const g=gt.dataset.group;
+    const any=[...document.querySelectorAll('.module[data-id]')].some(r=>{
+      const m=MODULES.find(x=>x.id===r.dataset.id);
+      return m&&m.group===g&&!r.classList.contains("hidden");
+    });
+    gt.style.display=any?"":"none";
+  });
+  stat.textContent=term?("匹配 "+shown+" / "+MODULES.length+" 个模块"):(MODULES.length+" 个文字模块 · "+GROUPS.length+" 组");
+}
+q.addEventListener("input",applyFilter);
+
+render();
+</script>
+</body>
+</html>

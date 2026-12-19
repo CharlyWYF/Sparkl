@@ -13,7 +13,7 @@ const {pathToFileURL}=require('url');
  const snap=async name=>page.screenshot({path:"tests/"+name+".jpg",type:"jpeg",quality:91,timeout:60000});
  console.log(await page.evaluate(()=>{const gl=renderer.getContext();return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL)}));
  const assert=require("node:assert/strict");
- await page.keyboard.press("F2");await page.click("#devCancel");
+ await page.keyboard.press("F2");await page.uncheck("#developer");await page.click("#devDone");
  assert(await page.evaluate(()=>{
    const trial=new Run(world);
    for(const rule of ["escape","relay"]){
@@ -29,7 +29,7 @@ const {pathToFileURL}=require('url');
    return true;
  }));
  await page.click("#settings");
- await page.click("#devOpen");await page.click("#devAccept");await page.check("#invincible");
+ await page.click("#devOpen");await page.check("#invincible");
  await page.fill("#devCoins","2400");
  const back=async()=>{await page.click("#closeSettings");await page.waitForSelector("#settingsOverlay",{state:"hidden"})};
  await page.click("#devDone");await back();
@@ -80,7 +80,7 @@ const {pathToFileURL}=require('url');
  await page.keyboard.press("f");await page.waitForFunction(()=>debris.pieces.length===10,null,{timeout:3000});
  await page.waitForTimeout(450);await snap("books");
  assert.deepEqual(await page.evaluate(()=>[run.life.money,run.life.limit]),[390,24]);
- await page.keyboard.press("F2");await page.click("#devAccept");
+ await page.keyboard.press("F2");
  await page.waitForFunction(()=>run.life.developer&&run.life.infinite);
  assert(await page.evaluate(()=>{
    const l=run.life,w=l.weapons[0],n=l.packs;
