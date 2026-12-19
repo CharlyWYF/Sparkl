@@ -1214,4 +1214,808 @@ dialog{border-radius:18px}
   #bag .bDragGhost .bDragCard{animation:none}
 }
 
+/* ===== Bag v5: right panel uses the same drag cards; drag back to unequip ===== */
+#gearStatus .eqRows{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start}
+#gearStatus .bRow{min-height:62px}
+#gearStatus .bMain b{font-size:14px}
+#gearStatus .bMain small{font-size:11px}
+#bag .bDragRow:focus-visible{outline:2px solid rgba(150,232,255,.92);outline-offset:2px;box-shadow:inset 0 0 0 1px rgba(150,232,255,.5),0 0 18px rgba(90,200,255,.24)}
+
+/* Drop-back zone aligned to the left bag list while dragging an equipped card */
+#dropBag{position:fixed;opacity:0;visibility:hidden;pointer-events:none;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;border-radius:22px;background:radial-gradient(ellipse at 50% 38%,rgba(150,255,214,.12),rgba(28,80,70,.1) 72%);box-shadow:inset 0 0 0 1.5px rgba(150,240,210,.34),inset 0 0 46px rgba(80,220,180,.07);transition:opacity .18s ease,box-shadow .16s ease,background .16s ease}
+#dropBag::after{content:"";position:absolute;inset:9px;border-radius:16px;border:1px dashed rgba(160,240,215,.28);pointer-events:none}
+#dropBag b{font:400 clamp(19px,2vw,28px)/1 var(--mono);letter-spacing:.2em;text-indent:.2em;color:#c9ffe9;text-shadow:0 0 12px rgba(100,230,180,.62),0 0 30px rgba(60,190,150,.36)}
+#dropBag small{font:700 11px var(--mono);letter-spacing:.24em;color:rgba(190,244,220,.6)}
+#bag.isDragging.canBack #dropBag{opacity:.6;visibility:visible}
+#dropBag.hot{opacity:1!important;background:radial-gradient(ellipse at 50% 38%,rgba(150,255,214,.26),rgba(28,80,70,.18) 72%);box-shadow:inset 0 0 0 2px rgba(170,255,225,.9),inset 0 0 64px rgba(80,220,180,.2),0 0 44px rgba(80,220,180,.14)}
+#dropBag.hot b{color:#fff;text-shadow:0 0 14px rgba(150,255,220,.95),0 0 36px rgba(70,200,160,.6)}
+#dropBag.hot::after{border-color:rgba(190,255,230,.7)}
+#bag .bDragGhost.willBack .bDragCard{box-shadow:0 20px 44px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.26),0 0 0 1.5px rgba(150,240,210,.92),0 0 30px rgba(90,220,170,.4);background:linear-gradient(150deg,rgba(30,82,70,.97),rgba(14,44,38,.97))}
+#bagList.unequipBurst{animation:unequipBurst .56s ease-out}
+@keyframes unequipBurst{0%{box-shadow:inset 0 0 0 2px rgba(150,240,210,.85),0 0 44px rgba(90,220,170,.3);filter:brightness(1.16)}100%{box-shadow:none;filter:brightness(1)}}
+
+/* Gamepad hints pinned under the bag, styled like the settings footer */
+#bag .bFoot{flex-direction:column;gap:7px}
+.bagPadHint{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px clamp(12px,1.6vw,22px);color:rgba(214,233,242,.72);font:600 11.5px/1.4 var(--mono);letter-spacing:.04em}
+.bagPadHint>span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.bagPadHint .padSlot{margin:0}
+.bagPadHint .padGlyph.icon.inline{height:1.7em;vertical-align:0;margin:0}
+@media(max-width:640px),(max-height:520px){
+  .bagPadHint{font-size:10px;gap:4px 10px}
+  .bagPadHint .padGlyph.icon.inline{height:1.45em}
+}
+@media(prefers-reduced-motion:reduce){
+  #bagList.unequipBurst{animation:none;box-shadow:inset 0 0 0 1px rgba(150,240,210,.4)}
+}
+
+/* ===== Bag v6: roomier split, narrower outlined cards, larger icon wells ===== */
+/* Wider gap between the inventory column and the equipped-loadout column */
+#bag .bBody{gap:clamp(40px,5vw,90px)}
+@media(max-width:1120px){
+  #bag .bBody{gap:clamp(26px,3.4vw,48px)}
+}
+
+/* Cards read as distinct tiles: narrower, centered, white hairline outline */
+#bagList.bagMode .bRows,#gearStatus .eqRows{gap:11px}
+#bag .bRow{width:100%;max-width:300px;margin-inline:auto;box-sizing:border-box;padding:12px 13px;border-radius:15px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 0 1px 0 rgba(255,255,255,.08)}
+#bag .bRow:hover{background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.36),inset 0 1px 0 rgba(255,255,255,.14)}
+#bag .bDragRow.worn{box-shadow:inset 0 0 0 1px rgba(255,196,150,.55),inset 0 1px 0 rgba(255,255,255,.12)}
+#gearStatus .bRow{min-height:70px}
+@media(max-width:900px){
+  #bag .bRow{max-width:none}
+}
+
+/* Larger icon wells on every bag card */
+#bag .bIco{width:64px;height:64px;border-radius:16px;background:rgba(255,255,255,.11)}
+#bag .bIco svg{width:38px;height:38px}
+
+/* Uniformly larger card text */
+#bag .bMain b{font-size:16.5px}
+#bag .bMain small{font-size:13px}
+#gearStatus .bMain b{font-size:16.5px}
+#gearStatus .bMain small{font-size:13px}
+
+/* ===== Bag v7: fixed-aspect cards, narrower frame, square craft slots ===== */
+#bag{
+  --bagCardW:268px;
+  --bagCardH:118px;
+  --bagGridGap:24px;
+  --bagColGap:110px;
+  --bagLeftW:calc(var(--bagCardW)*2 + var(--bagGridGap));
+  --bagFrameW:calc(var(--bagLeftW) + var(--bagColGap) + var(--bagCardW));
+}
+#bag .bHead,#bag .bFoot{width:var(--bagFrameW)}
+#bag .bBody{width:var(--bagFrameW);grid-template-columns:var(--bagLeftW) var(--bagCardW);gap:var(--bagColGap)}
+#bagList.bagMode{grid-template-columns:repeat(2,var(--bagCardW));gap:var(--bagGridGap)}
+#bagList.bagMode .bRows{gap:10px}
+
+/* every card is a fixed-size tile */
+#bag .bRow{width:var(--bagCardW);height:var(--bagCardH);max-width:none;margin:0;padding:12px;flex-wrap:nowrap;box-sizing:border-box}
+#bag .bMain b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bag .bMain small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+#gearStatus .bRow{height:var(--bagCardH);min-height:0}
+
+/* craft box: slightly narrower, square fragments */
+#bag .craftZone{max-width:calc(var(--bagCardW) - 20px);margin-inline:auto}
+#bag .czSlot{aspect-ratio:1;min-height:0}
+
+@media(max-width:780px){
+  #bag .bHead,#bag .bFoot,#bag .bBody{width:min(710px,94vw)}
+  #bag .bBody{grid-template-columns:1fr;gap:18px}
+  #bagList.bagMode{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #bag .bRow{width:auto;height:auto;max-width:none;flex-wrap:wrap}
+  #gearStatus .bRow{min-height:70px;height:auto}
+}
+
+/* ===== Bag v8: fixed-width cards must not be clipped by stale right padding ===== */
+#bagList{padding-right:0}
+#bag .bRows{padding-right:0}
+#gearStatus{padding-right:0;box-sizing:border-box}
+#bag .eqScroll{padding-right:0}
+#bag #craftZone{max-width:100%}
+
+/* ===== Bag v9: cards tile into a real grid instead of one stacked column ===== */
+/* sections stack vertically; the whole list scrolls; cards wrap 2 per row */
+#bagList.bagMode{grid-template-columns:1fr;gap:20px;align-content:start;height:100%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+#bagList.bagMode .bSec{min-height:auto}
+#bagList.bagMode .bRows{display:grid;grid-template-columns:repeat(2,var(--bagCardW));gap:var(--bagGridGap);overflow:visible;flex:none;align-content:start}
+@media(max-width:780px){
+  #bagList.bagMode .bRows{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #bag .bRow{width:100%}
+}
+
+/* ===== Bag v10: sections side-by-side in wider columns, tighter cards ===== */
+#bag{
+  --bagCardW:200px;
+  --bagCardH:76px;
+  --bagGearW:262px;
+  --bagGearH:104px;
+  --bagSecW:236px;
+  --bagGridGap:22px;
+  --bagColGap:110px;
+  --bagLeftW:calc(var(--bagCardW)*4 + var(--bagGridGap)*3);
+  --bagFrameW:calc(var(--bagLeftW) + var(--bagColGap) + var(--bagGearW));
+}
+#bag .bHead,#bag .bFoot,#bag .bBody{width:var(--bagFrameW)}
+#bag .bBody{grid-template-columns:var(--bagLeftW) var(--bagGearW);gap:var(--bagColGap)}
+/* each section owns one wider column; cards stack inside it */
+#bagList.bagMode{grid-template-columns:repeat(2,var(--bagSecW));gap:var(--bagGridGap);align-content:stretch;height:100%;overflow:hidden}
+#bagList.bagMode .bSec{min-height:0}
+#bagList.bagMode .bRows{display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1 1 auto;min-height:0;align-content:start}
+/* tighter cards: less inner padding, smaller icon well */
+#bag .bRow{width:var(--bagCardW);height:var(--bagCardH);max-width:none;margin:0;padding:6px 12px;flex-wrap:nowrap;box-sizing:border-box}
+#gearStatus .bRow{height:var(--bagCardH);min-height:0}
+#bag .bIco{width:44px;height:44px;border-radius:12px}
+#bag .bIco svg{width:26px;height:26px}
+@media(max-width:780px){
+  #bag .bHead,#bag .bFoot,#bag .bBody{width:min(710px,94vw)}
+  #bag .bBody{grid-template-columns:1fr;gap:18px}
+  #bagList.bagMode{grid-template-columns:repeat(2,minmax(0,1fr));overflow-y:auto}
+  #bagList.bagMode .bRows{overflow:visible}
+  #bag .bRow{width:100%;height:auto;max-width:none}
+  #gearStatus .bRow{height:auto;min-height:70px}
+}
+
+/* ===== Bag v14: labeled equipment slots with subtle empty placeholders ===== */
+#gearStatus .eqRows{gap:14px}
+#gearStatus .eqSlot{display:flex;flex-direction:column;gap:6px}
+#gearStatus .eqSlotLabel{
+  font:700 10.5px/1.2 var(--mono);letter-spacing:.2em;text-transform:uppercase;
+  color:rgba(214,233,242,.5);padding-left:3px;
+}
+#gearStatus .eqSlotEmpty{
+  border:1px dashed rgba(255,255,255,.22);
+  background:rgba(255,255,255,.02);
+  box-shadow:none;
+  opacity:.7;
+}
+#gearStatus .eqSlotEmpty .bIco{background:rgba(255,255,255,.06)}
+#gearStatus .eqSlotEmpty .bMain b{color:rgba(214,233,242,.62);font-weight:600}
+#gearStatus .eqSlotEmpty .bMain small{color:rgba(214,233,242,.38)}
+
+/* ===== Bag v16: equipped cards read as "active" with a warm accent ===== */
+/* Warm left rail + amber-tinted plate + amber icon well = equipped; backpack cards stay neutral glass */
+#gearStatus .eqSlot > .bRow:not(.eqSlotEmpty){
+  background:linear-gradient(100deg,rgba(255,176,120,.15),rgba(255,255,255,.05) 60%);
+  box-shadow:inset 3px 0 0 rgba(255,182,132,.9),inset 0 0 0 1px rgba(255,190,150,.4),inset 0 1px 0 rgba(255,255,255,.12);
+}
+#gearStatus .eqSlot > .bRow:not(.eqSlotEmpty):hover{
+  background:linear-gradient(100deg,rgba(255,176,120,.22),rgba(255,255,255,.08) 60%);
+  box-shadow:inset 3px 0 0 rgba(255,182,132,1),inset 0 0 0 1px rgba(255,190,150,.62),inset 0 1px 0 rgba(255,255,255,.16);
+}
+#gearStatus .eqSlot > .bRow:not(.eqSlotEmpty) .bIco{
+  background:rgba(255,176,120,.2);
+  box-shadow:inset 0 0 0 1px rgba(255,190,150,.34);
+}
+#gearStatus .eqSlot > .bRow:not(.eqSlotEmpty) .eqSlotLabel{
+  color:rgba(255,196,158,.85);
+}
+/* 手持等空槽的占位不算已装备，保持中性（上面 :not 已排除 eqSlotEmpty） */
+
+/* ===== Bag v18: one size up for the equipped-loadout cards ===== */
+#gearStatus .bRow{width:var(--bagGearW);height:var(--bagGearH);min-height:0;padding:11px 16px;box-sizing:border-box}
+#gearStatus .bIco{width:60px;height:60px;border-radius:15px;flex:0 0 auto}
+#gearStatus .bIco svg{width:36px;height:36px}
+#gearStatus .bMain b{font-size:20px}
+#gearStatus .bMain small{font-size:14px}
+#gearStatus .eqSlotLabel{font-size:12px;letter-spacing:.22em}
+#gearStatus .eqRows{gap:16px}
+@media(max-width:780px){
+  #gearStatus .bRow{width:100%;height:auto;min-height:84px;padding:10px 14px}
+  #gearStatus .bIco{width:52px;height:52px}
+  #gearStatus .bIco svg{width:31px;height:31px}
+  #gearStatus .bMain b{font-size:18px}
+}
+
+/* ===== Bag v21: 4-column grid — hand weapons span 2, armor 1, boots 1 ===== */
+#bagList.bagMode{
+  grid-template-columns:repeat(4,var(--bagCardW));
+  gap:var(--bagGridGap);
+  align-content:start;
+  height:100%;
+  overflow-y:auto;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.28) transparent;
+}
+/* 手持占两列，护甲/靴子各一列；板块内部各自纵向滚动 */
+#bagList.bagMode .bSec{min-height:0;min-width:0}
+#bagList.bagMode .bSec:first-child{grid-column:span 2}
+#bagList.bagMode .bRows{
+  display:grid;
+  grid-template-columns:repeat(2,var(--bagCardW));
+  grid-auto-flow:row;
+  gap:10px;
+  overflow-y:auto;
+  flex:1 1 auto;
+  min-height:0;
+  align-content:start;
+}
+/* 护甲/靴子板块只有一列卡片宽 */
+#bagList.bagMode .bSec:not(:first-child) .bRows{grid-template-columns:var(--bagCardW)}
+#bagList.bagMode .bRows .bRow{width:100%;margin:0}
+@media(max-width:1100px){
+  #bagList.bagMode{grid-template-columns:repeat(2,var(--bagCardW))}
+  #bagList.bagMode .bSec:first-child{grid-column:span 2}
+  #bagList.bagMode .bRows{grid-template-columns:repeat(2,var(--bagCardW))}
+  #bagList.bagMode .bSec:not(:first-child) .bRows{grid-template-columns:var(--bagCardW)}
+}
+@media(max-width:780px){
+  #bagList.bagMode{grid-template-columns:minmax(0,1fr)}
+  #bagList.bagMode .bSec:first-child{grid-column:span 1}
+  #bagList.bagMode .bRows,#bagList.bagMode .bSec:not(:first-child) .bRows{grid-template-columns:minmax(0,1fr);overflow:visible}
+  #bagList.bagMode .bRow{width:100%}
+}
+
+/* ===== Bag v23: equipment band on top, backpack grid below ===== */
+#bag{
+  --bagCardW:200px;
+  --bagCardH:76px;
+  --bagGearH:104px;
+  --bagGridGap:22px;
+  --bagFrameW:calc(var(--bagCardW)*4 + var(--bagGridGap)*3);
+}
+#bag .bHead,#bag .bFoot,#bag .bBody{width:var(--bagFrameW)}
+#bag .bBody{
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr);
+  gap:18px;
+}
+/* equipment = top band, backpack = lower band */
+#gearStatus{grid-area:1/1;min-height:0;overflow:visible;padding:0;gap:12px}
+#bagList{grid-area:2/1;min-height:0}
+/* hand weapon wide on the left, armor + boots to its right */
+#gearStatus .eqScroll{overflow:visible;flex:0 0 auto;padding:0;gap:10px}
+#gearStatus .eqLoadout{
+  display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;
+  overflow:visible;flex:0 0 auto;
+}
+#gearStatus .eqLoadout .eqSlot{min-width:0}
+#gearStatus .eqLoadout .bRow{width:100%;height:var(--bagGearH)}
+#gearStatus .eqSlotLabel{font-size:11.5px}
+/* tools row + craft box pinned bottom-right of the equipment band */
+#gearStatus .eqTools{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;
+  overflow:visible;flex:0 0 auto;
+}
+#gearStatus .eqTools .bRow{width:100%;height:var(--bagGearH)}
+#bag #craftZone{width:340px;max-width:100%;margin-left:auto}
+@media(max-width:920px){
+  #bag .bHead,#bag .bFoot,#bag .bBody{width:min(866px,94vw)}
+  #bagList.bagMode{grid-template-columns:repeat(2,var(--bagCardW))}
+  #bagList.bagMode .bSec:first-child{grid-column:span 2}
+}
+@media(max-width:700px){
+  #gearStatus .eqLoadout{grid-template-columns:1fr 1fr}
+  #gearStatus .eqLoadout .eqSlot:first-child{grid-column:1/-1}
+  #bagList.bagMode{grid-template-columns:minmax(0,1fr)}
+  #bagList.bagMode .bSec:first-child{grid-column:span 1}
+  #bagList.bagMode .bRows{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #bag #craftZone{width:100%}
+}
+
+/* ===== Bag v24: pin the craft zone to the bottom-right of the whole bag ===== */
+#bag #craftZone{
+  position:absolute;
+  right:clamp(20px,3vw,52px);
+  bottom:clamp(88px,12vh,136px);
+  width:clamp(300px,26vw,380px);
+  max-width:none;
+  margin-left:0;
+  z-index:6;
+}
+@media(max-width:700px){
+  #bag #craftZone{right:16px;bottom:100px;width:min(340px,82vw)}
+}
+
+/* ===== Bag v25: tools become the 5th column alongside hand/armor/boots ===== */
+#bag{--bagFrameW:calc(var(--bagCardW)*5 + var(--bagGridGap)*4)}
+#bag .bHead,#bag .bFoot,#bag .bBody{width:var(--bagFrameW)}
+#bagList.bagMode{grid-template-columns:repeat(5,var(--bagCardW))}
+/* 手持仍跨 2 列；护甲/靴子/工具各 1 列（:not(:first-child) 单列规则已在 v21） */
+@media(max-width:1100px){
+  #bag .bHead,#bag .bFoot,#bag .bBody{width:min(1088px,94vw)}
+  #bagList.bagMode{grid-template-columns:repeat(2,var(--bagCardW))}
+  #bagList.bagMode .bSec:first-child{grid-column:span 2}
+}
+@media(max-width:700px){
+  #bag .bHead,#bag .bFoot,#bag .bBody{width:min(710px,94vw)}
+}
+
+/* ===== Bag v26: 5-column loadout aligned with the backpack grid, craft in column 5 ===== */
+#gearStatus .eqLoadout{
+  grid-template-columns:repeat(5,var(--bagCardW));
+  gap:var(--bagGridGap);
+}
+#gearStatus .eqLoadout .eqSlot:first-child{grid-column:span 2}
+#gearStatus .eqLoadout .eqSlot{min-width:0}
+/* craft cell sits in the 5th column, matching the tools column below */
+#gearStatus .eqCraft .eqSlotLabel{font-size:11.5px}
+#bag #craftZone{
+  position:static;right:auto;bottom:auto;width:100%;max-width:none;
+  margin:0;z-index:auto;
+  display:flex;flex-direction:column;gap:6px;
+  height:var(--bagGearH);box-sizing:border-box;padding:9px 11px;border-radius:13px;
+}
+#bag #craftZone .czSlots{gap:6px;flex:1 1 auto;min-height:0}
+#bag #craftZone #craftGo{padding:6px 8px;font-size:11px}
+#bag #craftZone .czSlot{min-height:0;height:100%;padding:3px 2px;gap:1px}
+#bag #craftZone .czSlot .czIco svg{width:17px;height:17px}
+#bag #craftZone .czSlot b{font-size:9px}
+@media(max-width:1100px){
+  #gearStatus .eqLoadout{grid-template-columns:repeat(2,var(--bagCardW));gap:var(--bagGridGap)}
+  #gearStatus .eqLoadout .eqSlot:first-child{grid-column:span 2}
+}
+@media(max-width:700px){
+  #gearStatus .eqLoadout{grid-template-columns:minmax(0,1fr)}
+  #gearStatus .eqLoadout .eqSlot:first-child{grid-column:span 1}
+  #bag #craftZone{height:auto}
+}
+
+/* ===== Bag v27: craft card matches neighbor equipment cards; drop 3 weapons to auto-craft ===== */
+#bag #craftZone.craftCard{
+  width:100%;height:var(--bagGearH);min-height:0;
+  flex-direction:row;align-items:center;gap:12px;
+  padding:11px 16px;border-radius:13px;
+  background:linear-gradient(100deg,rgba(255,176,120,.15),rgba(255,255,255,.05) 60%);
+  box-shadow:inset 3px 0 0 rgba(255,182,132,.9),inset 0 0 0 1px rgba(255,190,150,.4),inset 0 1px 0 rgba(255,255,255,.12);
+  transition:background .14s,box-shadow .14s;
+}
+#bag #craftZone.craftCard:hover{
+  background:linear-gradient(100deg,rgba(255,176,120,.22),rgba(255,255,255,.08) 60%);
+  box-shadow:inset 3px 0 0 rgba(255,182,132,1),inset 0 0 0 1px rgba(255,190,150,.62),inset 0 1px 0 rgba(255,255,255,.16);
+}
+#bag #craftZone.craftCard .bIco{
+  width:60px;height:60px;border-radius:15px;flex:0 0 auto;
+  background:rgba(255,176,120,.2);box-shadow:inset 0 0 0 1px rgba(255,190,150,.34);
+}
+#bag #craftZone.craftCard .bIco svg{width:36px;height:36px}
+#bag #craftZone .craftSlots{
+  flex:1 1 auto;min-width:0;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  align-items:center;gap:7px;
+}
+#bag #craftZone .craftSlots .czSlot{
+  width:100%;height:auto;aspect-ratio:1;min-height:0;
+  display:flex;align-items:center;justify-content:center;
+  padding:4px;border:0;border-radius:11px;box-sizing:border-box;overflow:hidden;
+  background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);
+}
+#bag #craftZone .craftSlots .czSlot>i{font:400 20px/1 var(--mono);font-style:normal;color:rgba(255,255,255,.3)}
+#bag #craftZone .craftSlots .czSlot .czIco{display:flex;align-items:center;justify-content:center;color:#ffd7bd}
+#bag #craftZone .craftSlots .czSlot .czIco svg{width:26px;height:26px}
+#bag #craftZone .craftSlots .czSlot.filled{
+  background:rgba(255,176,120,.2);box-shadow:inset 0 0 0 1px rgba(255,190,150,.5);
+  cursor:pointer;animation:czPop .2s ease-out;transition:background .12s,box-shadow .12s;
+}
+#bag #craftZone .craftSlots .czSlot.filled:hover{
+  background:rgba(255,176,120,.32);box-shadow:inset 0 0 0 1px rgba(255,205,170,.78);
+}
+/* drag feedback on the card itself */
+#bag #craftZone.dropReady{box-shadow:inset 3px 0 0 rgba(255,182,132,.9),inset 0 0 0 1.5px rgba(255,204,170,.6),0 0 22px rgba(255,120,60,.14)}
+#bag #craftZone.hot{
+  background:linear-gradient(100deg,rgba(255,176,120,.3),rgba(255,255,255,.09) 60%);
+  box-shadow:inset 3px 0 0 #ffb684,inset 0 0 0 2px rgba(255,204,170,.95),0 0 34px rgba(255,120,60,.34);
+}
+#bag #craftZone.craftBurst{animation:craftBurst .55s ease-out}
+@media(max-width:700px){
+  #bag #craftZone.craftCard{height:auto}
+  #bag #craftZone .craftSlots .czSlot{max-height:64px}
+}
+
+/* ===== Bag v28: one shared card style (no .eqSlot wrapper, no per-card labels) ===== */
+/* Every real loadout card — equipped gear AND the craft card — uses one warm "active" plate */
+#gearStatus .eqLoadout > .bRow:not(.eqSlotEmpty){
+  background:linear-gradient(100deg,rgba(255,176,120,.15),rgba(255,255,255,.05) 60%);
+  box-shadow:inset 3px 0 0 rgba(255,182,132,.9),inset 0 0 0 1px rgba(255,190,150,.4),inset 0 1px 0 rgba(255,255,255,.12);
+}
+#gearStatus .eqLoadout > .bRow:not(.eqSlotEmpty):hover{
+  background:linear-gradient(100deg,rgba(255,176,120,.22),rgba(255,255,255,.08) 60%);
+  box-shadow:inset 3px 0 0 rgba(255,182,132,1),inset 0 0 0 1px rgba(255,190,150,.62),inset 0 1px 0 rgba(255,255,255,.16);
+}
+#gearStatus .eqLoadout > .bRow:not(.eqSlotEmpty) .bIco{
+  background:rgba(255,176,120,.2);
+  box-shadow:inset 0 0 0 1px rgba(255,190,150,.34);
+}
+/* hand weapon still spans the first two columns; craft is a normal fifth cell */
+#gearStatus .eqLoadout > .bRow:first-child{grid-column:span 2}
+@media(max-width:1100px){
+  #gearStatus .eqLoadout > .bRow:first-child{grid-column:span 2}
+}
+@media(max-width:700px){
+  #gearStatus .eqLoadout > .bRow:first-child{grid-column:span 1}
+}
+
+/* ===== Bag v29: floating kit window, bolder/wider dashes, quick open/close motion ===== */
+/* Keep the game HUD visible around the panel: no full-screen wash, no backdrop blur. */
+#bag{
+  position:fixed;inset:12vh 0 14vh;margin:auto;
+  width:calc(var(--bagFrameW) + 44px);
+  height:auto;max-width:94vw;max-height:74vh;
+  padding:14px 22px 10px;
+  border:1px solid rgba(160,205,230,.32);
+  border-top:3px solid var(--fire);
+  border-radius:20px;
+  background:linear-gradient(150deg,rgba(12,31,46,.965),rgba(5,16,26,.985));
+  box-shadow:0 30px 90px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.14);
+  backdrop-filter:none;
+  overflow:hidden;
+}
+#bag::backdrop{background:rgba(3,10,17,.18);backdrop-filter:none}
+#bag .bHead,#bag .bBody,#bag .bFoot{width:100%}
+#bag .bHead{padding:6px 0 8px}
+#bag .bFoot{padding:6px 0 4px}
+#bag .bBody{gap:14px}
+
+/* Dashed frames: 2px strokes with explicit 15px dash / 11px gap on all four edges */
+#dropEquip::after,#dropBag::after,#gearStatus .eqSlotEmpty::after{
+  --dashLen:15px;--dashGap:11px;--dashW:2px;
+  border:0;
+  background-image:
+    repeating-linear-gradient(90deg,currentColor 0 var(--dashLen),transparent var(--dashLen) calc(var(--dashLen) + var(--dashGap))),
+    repeating-linear-gradient(90deg,currentColor 0 var(--dashLen),transparent var(--dashLen) calc(var(--dashLen) + var(--dashGap))),
+    repeating-linear-gradient(0deg,currentColor 0 var(--dashLen),transparent var(--dashLen) calc(var(--dashLen) + var(--dashGap))),
+    repeating-linear-gradient(0deg,currentColor 0 var(--dashLen),transparent var(--dashLen) calc(var(--dashLen) + var(--dashGap)));
+  background-size:100% var(--dashW),100% var(--dashW),var(--dashW) 100%,var(--dashW) 100%;
+  background-position:left top,left bottom,left top,right top;
+  background-repeat:repeat-x,repeat-x,repeat-y,repeat-y;
+}
+#dropEquip::after{color:rgba(150,228,255,.4)}
+#dropBag::after{color:rgba(160,240,215,.4)}
+#dropEquip.hot::after{color:rgba(200,244,255,.9)}
+#dropBag.hot::after{color:rgba(200,255,232,.88)}
+#dropDiscard::after{width:2px;background:repeating-linear-gradient(180deg,rgba(255,138,108,.62) 0 15px,transparent 15px 26px)}
+#gearStatus .eqSlotEmpty{position:relative;border:0;background:rgba(255,255,255,.02)}
+#gearStatus .eqSlotEmpty::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;color:rgba(255,255,255,.36)}
+
+/* Snappy, restrained motion: 180ms in / 140ms out */
+#bag[open]{animation:bagIn .18s cubic-bezier(.16,1,.3,1) both}
+#bag[open]::backdrop{animation:bagBackIn .18s ease-out both}
+#bag.closing{pointer-events:none;animation:bagOut .14s cubic-bezier(.4,0,.9,.3) both}
+#bag.closing::backdrop{animation:bagBackOut .14s ease-in both}
+/* Opacity-only: a transform on the dialog would make it the containing block for
+   fixed drag helpers, shifting the ghost card and drop zones once the window is floating. */
+@keyframes bagIn{from{opacity:0}to{opacity:1}}
+@keyframes bagOut{from{opacity:1}to{opacity:0}}
+@keyframes bagBackIn{from{background:rgba(3,10,17,0)}to{background:rgba(3,10,17,.18)}}
+@keyframes bagBackOut{from{background:rgba(3,10,17,.18)}to{background:rgba(3,10,17,0)}}
+@media(prefers-reduced-motion:reduce){
+  #bag[open],#bag.closing,#bag[open]::backdrop,#bag.closing::backdrop{animation-duration:.01s!important}
+}
+
+/* ===== Bag v30: drop the "HIGHWATER / KIT" eyebrow and the bag title ===== */
+/* Title element stays in the DOM for existing scripts; just take it out of sight. */
+#bag .bHead .bTitle{display:none}
+#bag .bHead{justify-content:flex-end}
+
+/* ===== Bag v31: equip hint is scoped to the matching slot, quieter finish ===== */
+/* Overlay now sits on one slot card instead of the whole loadout band. */
+#dropEquip{
+  gap:0;
+  border-radius:13px;
+  background:linear-gradient(100deg,rgba(140,228,255,.10),rgba(255,255,255,.02));
+  box-shadow:inset 0 0 0 1px rgba(150,230,255,.36),inset 0 0 24px rgba(90,200,255,.05);
+  transition:opacity .14s ease,box-shadow .14s ease,background .14s ease;
+}
+#dropEquip::after{inset:4px;border-radius:10px;color:rgba(160,232,255,.26)}
+#dropEquip b{font:700 11px/1 var(--mono);letter-spacing:.16em;color:rgba(220,244,255,.8);text-shadow:none}
+#dropEquip small{display:none}
+#bag.isDragging.canEquip #dropEquip{opacity:.78}
+#dropEquip.hot{
+  opacity:1!important;
+  background:linear-gradient(100deg,rgba(150,230,255,.17),rgba(255,255,255,.05));
+  box-shadow:inset 0 0 0 1.5px rgba(178,240,255,.72),0 0 18px rgba(90,200,255,.1);
+}
+#dropEquip.hot b{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+#dropEquip.hot::after{color:rgba(200,244,255,.58)}
+
+/* ===== Bag v32: white translucent HUD panel, faded edges, world-only blur ===== */
+/* The dialog itself is a bare frame; the frosted surface lives in a masked pseudo so
+   fixed drag helpers stay unclipped. No decorative borders, edges dissolve like #status. */
+#bag{
+  padding:12px 22px 10px;
+  border:0;
+  background:none;
+  box-shadow:none;
+  backdrop-filter:none;
+}
+#bag::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  border-radius:20px;
+  background:linear-gradient(150deg,rgba(255,255,255,.2),rgba(255,255,255,.075) 58%,rgba(255,255,255,.12));
+  backdrop-filter:blur(10px) saturate(1.06);
+  box-shadow:0 18px 60px rgba(2,10,18,.42),inset 0 1px 0 rgba(255,255,255,.22);
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%),linear-gradient(180deg,transparent 0,#000 9%,#000 91%,transparent 100%);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%),linear-gradient(180deg,transparent 0,#000 9%,#000 91%,transparent 100%);
+  mask-composite:intersect;
+}
+#bag::backdrop{background:transparent;backdrop-filter:none}
+#bag .bHead{padding:2px 0 8px}
+#bag .bMeta{gap:0}
+#bag #bagCount,#bag #balance{display:none}
+/* Blur only the rendered world; HUD layers stay sharp and undimmed. */
+#world,#fx{transition:filter .18s ease}
+body.bagOpen #world{filter:blur(7px) saturate(.86)}
+body.bagOpen #fx{filter:blur(4px)}
+@media(prefers-reduced-motion:reduce){
+  #world,#fx{transition:none}
+}
+
+/* ===== Bag v33: full-screen dark veil below the HUD, crisp white elements above it ===== */
+/* Sits above the world/fx but below #hud, so the frosted panel gains contrast
+   while HUD readouts stay sharp and undimmed. */
+#bagVeil{
+  position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(3,10,17,.34),rgba(3,10,17,.62));
+  opacity:0;visibility:hidden;
+  transition:opacity .18s ease,visibility 0s linear .18s;
+}
+body.bagOpen #bagVeil{opacity:1;visibility:visible;transition:opacity .18s ease}
+@media(prefers-reduced-motion:reduce){
+  #bagVeil{transition:none}
+}
+
+/* ===== Bag v34: stronger dim + blur; fixed-position drag helpers stay viewport-anchored ===== */
+#bagVeil{background:linear-gradient(180deg,rgba(3,10,17,.62),rgba(3,10,17,.86))}
+body.bagOpen #world{filter:blur(14px) saturate(.7) brightness(.72)}
+body.bagOpen #fx{filter:blur(8px)}
+
+/* ===== Bag v35: drop the frosted window shape; cards float on the veil ===== */
+/* The dark veil now supplies contrast, so remove the white translucent rectangle. */
+#bag::before{display:none}
+
+/* ===== Bag v36: hide the close button/header; click empty space to exit ===== */
+/* DOM kept for existing scripts; just reclaim the vertical space. */
+#bag .bHead{display:none}
+#bag{padding-top:6px}
+
+/* ===== Bag v37: focus rings, card fit, craft title, even borders, hide bottom HUD ===== */
+/* 1. No stray focus outline on containers/dialog; keep the keyboard card ring. */
+#bag:focus,#bag:focus-visible,#bag .bBody:focus,#bag .bBody:focus-visible,
+#bagList:focus,#bagList:focus-visible,#gearStatus:focus,#gearStatus:focus-visible,
+#bag .bSec:focus,#bag .bRows:focus{outline:none;box-shadow:none}
+/* 2. Slightly narrower cards; bagMode columns have no gutter so the last card is not clipped. */
+#bag{--bagCardW:186px}
+#bagList.bagMode .bRows{padding:0}
+#bagList.bagMode .bRow{width:100%;max-width:none}
+/* 3+. Craft title + even 2px border on every equipped/craft card (all four edges equal). */
+#bag #craftZone.craftCard .craftBody{display:flex;flex-direction:column;gap:5px;flex:1 1 auto;min-width:0}
+#bag #craftZone.craftCard .craftTitle{
+  font:800 12px/1.2 var(--mono);letter-spacing:.08em;color:#ffd9bd;
+  text-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#bag #craftZone.craftCard{flex-direction:row;align-items:center;gap:10px}
+#gearStatus .eqLoadout > .bRow:not(.eqSlotEmpty),
+#bag #craftZone.craftCard{
+  box-shadow:inset 0 0 0 2px rgba(255,190,150,.62),inset 0 1px 0 rgba(255,255,255,.12);
+}
+#gearStatus .eqLoadout > .bRow:not(.eqSlotEmpty):hover,
+#bag #craftZone.craftCard:hover{
+  box-shadow:inset 0 0 0 2px rgba(255,205,170,.9),inset 0 1px 0 rgba(255,255,255,.16);
+}
+#bag #craftZone.dropReady{
+  box-shadow:inset 0 0 0 2px rgba(255,204,170,.85),0 0 22px rgba(255,120,60,.14);
+}
+#bag #craftZone.hot{
+  box-shadow:inset 0 0 0 2.5px rgba(255,214,180,1),0 0 34px rgba(255,120,60,.34);
+}
+/* 6. HUD whitelist: only minimap (#navWrap), altimeter (#altimeter) and
+      bottom-left vitals (#vitals) stay; every other direct HUD child is hidden. */
+body.bagOpen #hud > *:not(:is(#navWrap,#altimeter,#vitals)){visibility:hidden!important}
+
+/* ===== Bag v38: section card tracks shrink with their internal scrollbars ===== */
+/* Each section's .bRows scrolls on its own. When the scrollbar appears it eats into the
+   186px column, so a fixed 186px track overflowed and clipped the card's right edge.
+   Cap tracks at the card width but let them shrink to the visible column instead. */
+#bagList.bagMode .bRows{grid-template-columns:repeat(2,minmax(0,var(--bagCardW)))}
+#bagList.bagMode .bSec:not(:first-child) .bRows{grid-template-columns:minmax(0,var(--bagCardW))}
+#bagList.bagMode .bRows .bRow{width:100%;max-width:none;min-width:0}
+@media(max-width:780px){
+  #bagList.bagMode .bRows,
+  #bagList.bagMode .bSec:not(:first-child) .bRows{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ===== Bag v39: rope count badge at the craft icon's bottom-right corner ===== */
+#bag #craftZone.craftCard .bIco.craftIco{position:relative}
+#bag #craftZone.craftCard .craftCount{
+  position:absolute;right:-4px;bottom:-4px;
+  min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:9px;
+  font:800 11px/1 var(--mono);font-style:normal;letter-spacing:.02em;
+  color:#fff1e4;background:rgba(46,25,15,.9);
+  box-shadow:inset 0 0 0 1px rgba(255,190,150,.6),0 2px 6px rgba(0,0,0,.4);
+  pointer-events:none;
+}
+
+/* ===== Bag v40: double the craft rope count badge ===== */
+#bag #craftZone.craftCard .craftCount{
+  right:-6px;bottom:-6px;
+  min-width:30px;height:30px;padding:0 7px;border-radius:15px;
+  font-size:19px;line-height:1;
+  box-shadow:inset 0 0 0 1.5px rgba(255,190,150,.6),0 3px 9px rgba(0,0,0,.4);
+}
+
+/* ===== Bag v41: neutral white active states everywhere; orange only as the craft flash ===== */
+/* Equipped cards, filled craft slots and the craft card itself read white, not warm. */
+#gearStatus .eqLoadout > .bRow:not(.eqSlotEmpty),
+#bag #craftZone.craftCard{
+  background:rgba(255,255,255,.07);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.5),inset 0 1px 0 rgba(255,255,255,.14);
+}
+#gearStatus .eqLoadout > .bRow:not(.eqSlotEmpty):hover,
+#bag #craftZone.craftCard:hover{
+  background:rgba(255,255,255,.12);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.78),inset 0 1px 0 rgba(255,255,255,.2);
+}
+#gearStatus .eqLoadout > .bRow:not(.eqSlotEmpty) .bIco,
+#bag #craftZone.craftCard .bIco{
+  background:rgba(255,255,255,.11);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);
+}
+#bag #craftZone.craftCard .craftTitle{color:rgba(234,245,255,.88)}
+#bag #craftZone .craftSlots .czSlot .czIco{color:#eaf5ff}
+#bag #craftZone .craftSlots .czSlot.filled{
+  background:rgba(255,255,255,.12);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.42);
+}
+#bag #craftZone .craftSlots .czSlot.filled:hover{
+  background:rgba(255,255,255,.2);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.72);
+}
+#bag .bDragRow.worn{box-shadow:inset 0 0 0 1px rgba(255,255,255,.42),inset 0 1px 0 rgba(255,255,255,.12)}
+#bag #craftZone.craftCard .craftCount{
+  color:#f4fbff;background:rgba(8,22,34,.92);
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),0 3px 9px rgba(0,0,0,.4);
+}
+
+/* Craft success: the card flashes orange, the count pops +1, then both settle back to white. */
+#bag #craftZone.craftCard.crafted{animation:craftFlash 1s ease-out}
+@keyframes craftFlash{
+  0%{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+  16%{background:linear-gradient(100deg,rgba(255,146,80,.46),rgba(255,198,144,.18) 75%);box-shadow:inset 0 0 0 2px rgba(255,178,118,.98),0 0 34px rgba(255,118,48,.42)}
+  58%{background:linear-gradient(100deg,rgba(255,146,80,.3),rgba(255,198,144,.12) 75%);box-shadow:inset 0 0 0 2px rgba(255,178,118,.76),0 0 22px rgba(255,118,48,.24)}
+  100%{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+}
+#bag #craftZone.craftCard.crafted .bIco{animation:craftIcoFlash 1s ease-out}
+@keyframes craftIcoFlash{
+  0%{background:rgba(255,255,255,.11);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+  16%{background:rgba(255,146,80,.42);box-shadow:inset 0 0 0 1px rgba(255,194,144,.92),0 0 26px rgba(255,118,48,.5)}
+  58%{background:rgba(255,146,80,.28);box-shadow:inset 0 0 0 1px rgba(255,194,144,.7),0 0 18px rgba(255,118,48,.28)}
+  100%{background:rgba(255,255,255,.11);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+}
+#bag #craftZone.craftCard.crafted .craftCount{animation:craftCountPop 1s ease-out;transform-origin:70% 70%}
+@keyframes craftCountPop{
+  0%{transform:scale(1);background:rgba(8,22,34,.92);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),0 3px 9px rgba(0,0,0,.4)}
+  18%{transform:scale(1.3);background:rgba(255,142,74,.98);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,216,182,.95),0 0 22px rgba(255,118,48,.62)}
+  58%{transform:scale(1.1);background:rgba(255,142,74,.88);box-shadow:inset 0 0 0 1.5px rgba(255,216,182,.8),0 0 14px rgba(255,118,48,.36)}
+  100%{transform:scale(1);background:rgba(8,22,34,.92);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),0 3px 9px rgba(0,0,0,.4)}
+}
+@media(prefers-reduced-motion:reduce){
+  #bag #craftZone.craftCard.crafted,
+  #bag #craftZone.craftCard.crafted .bIco,
+  #bag #craftZone.craftCard.crafted .craftCount{animation:none}
+}
+
+/* ===== Bag v42: bigger craft title; visible focus ring while a gamepad drives the bag ===== */
+#bag #craftZone.craftCard .craftTitle{font-size:15px;letter-spacing:.05em}
+body.padMode #bag .bDragRow:focus{
+  outline:2px solid rgba(150,232,255,.95);outline-offset:2px;
+  box-shadow:inset 0 0 0 1px rgba(150,232,255,.55),0 0 18px rgba(90,200,255,.28);
+}
+
+/* ===== Bag v43: status hint moves to a top HUD capsule ===== */
+#bag .bTop{
+  display:flex;justify-content:center;align-items:center;
+  width:100%;padding:2px 0 10px;
+}
+#bag #craftNote{
+  flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  max-width:min(100%,680px);padding:8px 24px;box-sizing:border-box;
+  border-radius:999px;text-align:center;
+  font:700 16px/1.35 var(--mono);letter-spacing:.045em;
+  color:rgba(238,249,255,.95);
+  background:linear-gradient(180deg,rgba(255,255,255,.19),rgba(255,255,255,.07));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.34),inset 0 0 0 1px rgba(255,255,255,.27),0 8px 22px rgba(0,0,0,.3);
+  backdrop-filter:blur(10px) saturate(1.1);
+  text-shadow:0 1px 4px rgba(0,0,0,.45);
+  animation:noteCapsuleIn .24s cubic-bezier(.2,.9,.3,1) both;
+}
+#bag #craftNote:empty{display:none}
+#bag #craftNote svg{width:15px;height:15px;flex:0 0 auto}
+@keyframes noteCapsuleIn{
+  from{opacity:0;transform:translateY(-4px) scale(.97)}
+  to{opacity:1;transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  #bag #craftNote{animation:none}
+}
+
+/* ===== Bag v44: note capsule unfolds from the center, then collapses after ~1s ===== */
+#bag #craftNote{animation:none}
+#bag #craftNote.show{animation:noteExpand .34s cubic-bezier(.16,.86,.28,1) backwards}
+#bag #craftNote.leaving{animation:noteCollapse .22s cubic-bezier(.4,0,.8,.4) forwards}
+@keyframes noteExpand{
+  0%{opacity:0;clip-path:inset(0 50% 0 50% round 999px);transform:translateY(-3px) scale(.94)}
+  45%{opacity:1}
+  100%{opacity:1;clip-path:inset(0 0 0 0 round 999px);transform:none}
+}
+@keyframes noteCollapse{
+  0%{opacity:1;clip-path:inset(0 0 0 0 round 999px);transform:none}
+  100%{opacity:0;clip-path:inset(0 50% 0 50% round 999px);transform:translateY(-2px) scale(.96)}
+}
+@media(prefers-reduced-motion:reduce){
+  #bag #craftNote.show,#bag #craftNote.leaving{animation:none}
+}
+
+/* ===== Bag v45: pad focus lifts the card with a slight zoom and a thick white glowing ring ===== */
+body.padMode #bag .bDragRow{
+  transition:transform .14s cubic-bezier(.2,.9,.3,1),box-shadow .14s ease,background .14s ease;
+  transform-origin:center;
+}
+body.padMode #bag .bDragRow:focus{
+  outline:3px solid rgba(255,255,255,.97);outline-offset:2px;
+  transform:scale(1.065);z-index:3;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.9),
+             0 0 22px rgba(210,240,255,.72),
+             0 0 48px rgba(130,205,255,.42);
+}
+
+/* ===== Bag v46: reserve room in the scroll viewports so the focus zoom/outline/glow is never clipped ===== */
+/* The bag dialog is a bare transparent frame, so letting effects spill past its box is safe. */
+#bag{overflow:visible}
+/* Expand the list and each section viewport outward with matching padding so card
+   positions stay identical while the clipped region extends 16px/12px around them. */
+#bagList.bagMode{
+  height:auto;
+  padding:10px 16px 12px;
+  margin:-10px -16px -12px;
+}
+#bagList.bagMode .bRows{
+  padding:12px 16px;
+  margin:-12px -16px;
+}
+body.padMode #bag .bDragRow:focus{
+  outline:3px solid rgba(255,255,255,.98);outline-offset:2px;
+  transform:scale(1.055);z-index:3;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.9),
+             inset 0 0 16px rgba(255,255,255,.22),
+             0 0 10px rgba(235,248,255,.78),
+             0 0 22px rgba(140,205,255,.4);
+}
+@media(max-width:780px){
+  body.padMode #bag .bDragRow:focus{transform:scale(1.025)}
+}
+
+/* ===== Bag v47: fixed hint slot so the capsule never nudges the bag layout ===== */
+/* The capsule is taken out of flow, centered in a reserved-height .bTop, and its
+   expand/collapse uses transform + clip-path only, so .bBody/.bFoot never move. */
+#bag .bTop{position:relative;height:46px;padding:0;overflow:visible}
+#bag #craftNote{
+  position:absolute;left:50%;top:50%;translate:-50% -50%;
+  width:max-content;margin:0;
+}
+
+/* ===== Bag v48: gamepad focus ring for filled slots inside the craft card ===== */
+body.padMode #bag #craftZone .craftSlots .czSlot.filled{
+  transition:background .12s,box-shadow .12s,transform .14s cubic-bezier(.2,.9,.3,1);
+}
+body.padMode #bag #craftZone .craftSlots .czSlot.filled:focus{
+  position:relative;z-index:3;transform:scale(1.06);
+  outline:3px solid rgba(255,255,255,.98);outline-offset:2px;
+  background:rgba(255,255,255,.16);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.92),
+             inset 0 0 14px rgba(255,255,255,.2),
+             0 0 10px rgba(235,248,255,.78),
+             0 0 22px rgba(140,205,255,.4);
+}
+@media(max-width:780px){
+  body.padMode #bag #craftZone .craftSlots .czSlot.filled:focus{transform:scale(1.03)}
+}
+
+/* ===== Bag v49: nudge the gamepad hint bar a little lower ===== */
+#bag .bFoot{padding-bottom:0}
+#bag .bagPadHint{transform:translateY(23px)}
+
 #captureHint{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);z-index:6;padding:12px 20px;border-radius:8px;color:#fff;background:#0d1b28ed;border:1px solid #9cc5dc80;pointer-events:auto;white-space:nowrap}
+
