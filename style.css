@@ -1213,3 +1213,5 @@ dialog{border-radius:18px}
 @media(prefers-reduced-motion:reduce){
   #bag .bDragGhost .bDragCard{animation:none}
 }
+
+#captureHint{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);z-index:6;padding:12px 20px;border-radius:8px;color:#fff;background:#0d1b28ed;border:1px solid #9cc5dc80;pointer-events:auto;white-space:nowrap}

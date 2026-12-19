@@ -37,6 +37,19 @@ const {pathToFileURL}=require('url');
  const before=await page.evaluate(()=>[run.p.yaw,run.p.pitch]);
  await page.click('#go');await page.waitForTimeout(350);
  assert.deepEqual(await page.evaluate(()=>[run.p.yaw,run.p.pitch]),before);
+ await page.keyboard.press("Escape");
+ await page.waitForFunction(()=>state==="pause"&&!document.pointerLockElement);
+ // Reproduce browsers that reject Esc as a fresh engagement gesture.
+ await page.evaluate(()=>{
+   const request=canvas.requestPointerLock.bind(canvas);
+   canvas.requestPointerLock=(options)=>window.allowMouseCapture?request(options):
+     Promise.reject(new DOMException("A click is needed","NotAllowedError"));
+   $("captureHint").addEventListener("click",()=>{window.allowMouseCapture=true},{capture:true,once:true});
+ });
+ await page.keyboard.press("Escape");
+ await page.waitForFunction(()=>state==="play"&&!$("captureHint").hidden&&!document.pointerLockElement);
+ await page.click("#captureHint");
+ await page.waitForFunction(()=>state==="play"&&document.pointerLockElement===canvas&&$("captureHint").hidden);
  await page.keyboard.press("p");await page.waitForTimeout(250);
  await page.evaluate(()=>{canvas.requestPointerLock=undefined});
  await page.click("#go");

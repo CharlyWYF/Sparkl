@@ -453,7 +453,7 @@ function openDeveloper(){
  if(panel.open||run.extraction||!["menu","pause","play"].includes(state))return;
  panelFrom=state;
  if(state==="play"){
-   state="dev";clearMouse();document.exitPointerLock?.();run.keys={};run.pad={};run.jump=0;run.use=run.punch=false;
+   state="dev";clearMouse();releaseMouse();run.keys={};run.pad={};run.jump=0;run.use=run.punch=false;
  }
  const confirmed=!!run.life.assisted||(state==="menu"&&$("developer").checked);
  $("devOptions").hidden=!confirmed;$("devGate").hidden=confirmed;
@@ -672,7 +672,7 @@ function start(fresh=false,fromPad=false){
 }
 function stop(k){
  disarmRestart();
- state=k;clearMouse();document.exitPointerLock?.();run.keys={};dirty=true;
+ state=k;clearMouse();releaseMouse();run.keys={};dirty=true;
  $("tour").hidden=true;
  $("fx").style.background="none";
  const pause=k==="pause",won=k==="win";
@@ -730,12 +730,30 @@ $("restart").onclick=e=>{
 addEventListener("pointerdown",e=>{
  if(restartArmed&&!e.target.closest?.("#restart"))disarmRestart();
 },true);
-let lockStamp=-Infinity;
+let lockStamp=-Infinity, releasePending=false, mouseCaptureWanted=false;
+function showCaptureHint(){
+ $("captureHint").hidden=state!=="play"||!mouseCaptureWanted||
+   !canvas.requestPointerLock||document.pointerLockElement===canvas;
+}
+function releaseMouse(){
+ mouseCaptureWanted=false;
+ if(document.pointerLockElement===canvas){
+   releasePending=true;
+   document.exitPointerLock();
+ }
+ showCaptureHint();
+}
 document.addEventListener("pointerlockchange",()=>{
  clearMouse();
- if(document.pointerLockElement===canvas)lockStamp=performance.now();
- if(document.pointerLockElement===canvas&&state!=="play")document.exitPointerLock();
- if(!document.pointerLockElement&&state==="play")stop("pause");
+ if(document.pointerLockElement===canvas){
+   lockStamp=performance.now();
+   if(state!=="play")releaseMouse();
+ }else{
+   const releasedByGame=releasePending;
+   releasePending=false;
+   if(state==="play"&&!releasedByGame)stop("pause");
+ }
+ showCaptureHint();
 });
 wireBag();
 function useKeyboardMode(){
@@ -809,10 +827,10 @@ addEventListener("keydown",e=>{
    if(e.code==="Enter"){e.preventDefault();start()}
    else if(state==="menu"&&e.code==="ArrowLeft")changeView(-1);
    else if(state==="menu"&&e.code==="ArrowRight")changeView(1);
-   else if(state==="pause"&&keyHeld("pause",e.code))start();
+   else if(state==="pause"&&keyHeld("pause",e.code)){e.preventDefault();start()}
    return;
  }
- if(keyHeld("pause",e.code)){stop("pause");return}
+ if(keyHeld("pause",e.code)){e.preventDefault();stop("pause");return}
  if(e.code==="Space"||e.code.startsWith("Arrow")||e.code.startsWith("Control"))e.preventDefault();
  const mapped=keyCode(e.code);if(mapped)run.press(mapped);
 });
@@ -829,20 +847,30 @@ function clearMouse(){
  try{mouseButtons.clear()}catch{}
 }
 async function lockMouse(){
- if(!canvas.requestPointerLock)return;
+ mouseCaptureWanted=true;
+ showCaptureHint();
+ if(!canvas.requestPointerLock||releasePending||document.pointerLockElement===canvas)return;
  lockStamp=performance.now();
  try{
    await canvas.requestPointerLock({unadjustedMovement:true});
  }catch{
    // Browsers that cannot provide raw input may still allow ordinary lock.
-   if(state==="play"&&!document.pointerLockElement){
+   if(state==="play"&&mouseCaptureWanted&&!document.pointerLockElement){
      try{await canvas.requestPointerLock()}catch{} // Drag controls remain available.
    }
  }
 }
 const mouseButtons=new Set();
+canvas.addEventListener("click",()=>{
+ if(state==="play"&&document.pointerLockElement!==canvas)lockMouse();
+});
+$("captureHint").onclick=()=>{if(state==="play")lockMouse()};
 canvas.onmousedown=e=>{
  if(state!=="play")return;
+ if(document.pointerLockElement!==canvas&&canvas.requestPointerLock&&e.button===0){
+   e.preventDefault();
+   return;
+ }
  if(document.pointerLockElement!==canvas)drag={x:e.clientX,y:e.clientY};
  if(e.button<0||e.button>4)return;
  e.preventDefault();
