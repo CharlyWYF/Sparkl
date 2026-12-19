@@ -25,10 +25,12 @@ const {pathToFileURL}=require('url');
    a.gradient=true;a.colors=auroras[0];l.random=()=>1;
  });
  const equip=async name=>page.evaluate(name=>{run.life.gear=run.life.weapons.find(a=>a.name===name);run.inspect=null;run.p.hit=0},name);
+ assert.equal(await page.evaluate(()=>sound.eagleReady),true);
+ assert(await page.evaluate(()=>sound.eagleClips.every(c=>c.buffer.duration>c.offset+.15&&c.offset<.12)));
  await equip("沙鹰");await page.waitForTimeout(400);await page.keyboard.press("r");
  await page.waitForTimeout(1320);await snap("eagle");
  await page.keyboard.press("f");
- assert(await page.evaluate(()=>!!run.life.shot&&!run.inspect));
+ assert(await page.evaluate(()=>!!run.life.shot&&!run.inspect&&sound.shotIndex===1));
  await page.waitForTimeout(420);await snap("eagle-aim");
  await page.keyboard.press("b");await page.waitForSelector("#bag[open]");await snap("collection");
  await page.keyboard.press("b");await page.waitForFunction(()=>state==="play");
@@ -40,7 +42,22 @@ const {pathToFileURL}=require('url');
  assert(await page.evaluate(()=>!run.inspect));
  await equip("短刃");await page.waitForTimeout(340);await page.keyboard.press("r");await page.waitForTimeout(630);await snap("steel");
  await page.keyboard.press("r");await page.waitForTimeout(75);assert(await page.evaluate(()=>!run.inspect));
- for(const name of await page.evaluate(()=>run.life.weapons.map(a=>a.name))){
+ for(const [name,image] of [["虹吸镰","sickle"],["法槌","gavel"],["教尺","ruler"],["光鞭","whip"]]){
+   await equip(name);await page.waitForTimeout(340);await snap(image);
+ }
+ await page.evaluate(()=>{
+   const b=world.ranking[0];
+   run.reset(b,"free");const l=run.life;l.gear=l.eagleWeapon();
+   Object.assign(run.p,{x:b.x,y:0,z:b.z,yaw:0,pitch:-1,ground:true});
+   const wall=world.solid(b.x,1,b.z-2,3,2,.2);
+   run.p.pitch=0;l.shoot();window.targetHole=l.holes?.[0];
+ });
+ await page.waitForTimeout(180);assert(await page.evaluate(()=>!!window.targetHole));
+ await snap("impact");
+ await page.evaluate(()=>{run.time+=10.1});
+ await page.waitForFunction(()=>!run.life.holes?.length);
+ await page.evaluate(()=>run.life.developerKit());
+ for(const name of await page.evaluate(()=>[...new Set(run.life.weapons.map(a=>a.name))])){
    await equip(name);await page.keyboard.press("r");await page.waitForTimeout(80);
  }
  await page.evaluate(()=>{run.inspect=null;const buttons=Array.from({length:16},(_,i)=>({pressed:i===11}));

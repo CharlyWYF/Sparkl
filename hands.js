@@ -123,6 +123,30 @@ function makeHands(renderer,cam,worldLight){
    };
    return m;
  }
+ // Bead-blasted alloy: broad highlights and fixed, object-space grain.
+ // Keep the sharp screen reflection used for polished blades off this finish.
+ function satinMetal(color,metalness,roughness,tint){
+   const m=new THREE.MeshStandardMaterial({color,metalness,roughness});
+   m.customProgramCacheKey=()=>"satin-alloy";
+   m.onBeforeCompile=shader=>{
+     Object.assign(shader.uniforms,{paintA,paintMode,tint:{value:tint}});
+     shader.vertexShader="varying vec3 alloyPos;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+       "#include <begin_vertex>\n alloyPos=position;");
+     shader.fragmentShader="varying vec3 alloyPos;uniform vec3 paintA;uniform float paintMode,tint;\n"+
+       shader.fragmentShader.replace("#include <color_fragment>",`
+         #include <color_fragment>
+         vec3 p=fract(floor(alloyPos*1420.)*vec3(.1031,.1030,.0973));
+         p+=dot(p,p.yzx+33.33);
+         float grain=(fract((p.x+p.y)*p.z)-.5)*(1.-smoothstep(.00045,.002,length(fwidth(alloyPos))));
+         diffuseColor.rgb=mix(diffuseColor.rgb,paintA,tint*paintMode)*(.99+.17*grain);
+       `).replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+.085*grain,.4,.84);")
+       .replace("#include <opaque_fragment>",`
+         float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+         outgoingLight+=diffuseColor.rgb*(.13+.14*rim)+vec3(.026,.033,.041)*rim;
+         #include <opaque_fragment>`);
+   };
+   return m;
+ }
  const steel=finish(0xaac2d5,.82,.39),nickel=finish(0xebf6ff,.94,.2),blued=finish(0x40566b,.77,.43);
  const ice=finish(0x74cffe,.21,.21,.49),plasma=finish(0xfa8358,.23,.29,.56);
  const alloys=[finish(0x50697c,.67,.38),steel,finish(0xd8a967,.78,.33),finish(0xda542c,.73,.34)];
@@ -147,7 +171,9 @@ function makeHands(renderer,cam,worldLight){
      // Side-profile extrusions give the slide, receiver and grip separate
      // bevels, with a luminous folding crest keyed to the inspection pose.
      root.position.set(-.014,-.009,-.045);
-     const gilt=finish(0xffc455,.86,.21),gold=glow(0xffcd59);
+     const steel=satinMetal(0xa8b1b7,.72,.55,.57);
+     const blued=satinMetal(0x485460,.62,.62,.08);
+     const gilt=satinMetal(0xe0b068,.76,.46,0),gold=glow(0xffcd59);
      function profile(coords,w,m){
        const sh=new THREE.Shape();
        coords.forEach(([z,h],i)=>i?sh.lineTo(-z,h):sh.moveTo(-z,h));sh.closePath();
@@ -178,7 +204,18 @@ function makeHands(renderer,cam,worldLight){
      for(const s of [-1,1])put(.017*s,.164,.021,.014,.018,.018,blued);
      put(0,.132,-.298,.016,.016,.006,rubber,0,ball);
      put(0,.132,-.298,.96,.96,.95,gilt,0,ring);
-     const flash=put(0,.132,-.335,.04,.04,.083,glow(0xffe19e),0,ball);
+     const canvas=document.createElement("canvas");canvas.width=canvas.height=256;
+     const c=canvas.getContext("2d"),seed=randomSequence(732);
+     c.translate(128,128);c.globalCompositeOperation="lighter";
+     const plume=c.createRadialGradient(0,0,1,0,0,120);
+     for(const [stop,color] of [[0,"#ffffff"],[.13,"#fff6bb"],[.31,"#ffb12a94"],[.69,"#ed540f35"],[1,"#c8300000"]])plume.addColorStop(stop,color);
+     c.fillStyle=plume;c.fillRect(-128,-128,256,256);
+     for(let j=0;j<44;j++){
+       c.rotate(seed()*Math.PI*2);c.beginPath();c.moveTo(2,-3-seed()*12);
+       c.lineTo(38+seed()*87,0);c.lineTo(0,4+seed()*8);c.closePath();c.fill();
+     }
+     const flash=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+     flash.position.set(0,.132,-.366);root.add(flash);
      const crest=new THREE.Group();root.add(crest);crest.position.set(.035,.185,-.13);
      const radiant=new THREE.MeshBasicMaterial({color:0xffc256,transparent:true,depthWrite:false,side:THREE.DoubleSide});
      for(const side of [-1,1])for(let j=0;j<6;j++){
@@ -203,7 +240,11 @@ function makeHands(renderer,cam,worldLight){
        crest.position.y=.184+open*.088;crest.rotation.y=-1.45-.17*Math.sin(t*4);
        mark.rotation.y=t*3;seal.rotation.x=Math.sin(3*t)*.54;radiant.opacity=.93*open;motes.rotation.z=t*1.34;motes.material.opacity=open;
        slide.position.z=.031*Math.max(0,1-dtShot/.14);
-       flash.visible=dtShot<.075;
+       flash.visible=dtShot<.087;
+       if(flash.visible){
+         flash.scale.setScalar(.29+dtShot*1.16);
+         flash.material.rotation=dtShot*18;flash.material.opacity=Math.max(0,1-dtShot/.087);
+       }
      };
      return root;
    }
@@ -218,28 +259,121 @@ function makeHands(renderer,cam,worldLight){
      return root;
    }
    root.position.set(-.025,-.014,-.057);
+   const cylinder=new THREE.CylinderGeometry(1,1,1,24);
+   const tube=(x,y,z,r,h,mat,rot=0)=>put(x,y,z,r,h,r,mat,rot,cylinder);
+   const wood=satinMetal(0x854122,.07,.65,0),brass=satinMetal(0xe3b061,.68,.43,0);
+   if(name==="教尺"){
+     put(0,.093,0,.052,.474,.011,wood);
+     for(let i=0;i<=45;i++)put(-.02,-.131+i*.01,.006,i%5?.009:.022,.0016,.0015,brass);
+     put(.01,.301,0,.27,.27,.27,brass,0,ring);
+     return root;
+   }
+   if(name==="虹吸镰"){
+     tube(0,-.018,0,.021,.234,wood);
+     tube(0,.101,0,.022,.048,trim);
+     for(const y of [-.122,.064,.128])tube(0,y,0,.023,.009,nickel);
+     const neck=new THREE.CatmullRomCurve3([V(0,.113,0),V(.018,.19,0),V(.024,.23,0),V(.023,.266,0)]);
+     root.add(new THREE.Mesh(new THREE.TubeGeometry(neck,12,.011,10,false),blued));
+     const hook=new THREE.Shape();
+     hook.moveTo(.045,.249);hook.lineTo(.046,.295);
+     hook.bezierCurveTo(-.043,.393,-.26,.354,-.32,.201);
+     hook.bezierCurveTo(-.217,.303,-.057,.287,.016,.246);hook.closePath();
+     const blade=new THREE.Mesh(new THREE.ExtrudeGeometry(hook,{depth:.009,bevelThickness:.002,bevelSize:.002,bevelSegments:3}),[steel,jade]);
+     blade.position.z=-.005;root.add(blade);
+     const edge=new THREE.CubicBezierCurve3(V(-.32,.201,0),V(-.217,.303,0),V(-.057,.287,0),V(.016,.246,0));
+     root.add(new THREE.Mesh(new THREE.TubeGeometry(edge,26,.0056,7,false),jade));
+     for(const h of [.259,.282])put(.023,h,.006,.005,.005,.005,nickel,0,ball);
+     root.userData.edge=[V(.023,.248,0),V(-.319,.203,0)];root.userData.flare=0x87ffb5;
+     return root;
+   }
+   if(name==="法槌"){
+     tube(0,.058,0,.016,.355,wood);
+     for(const h of [-.11,.08,.183])tube(0,h,0,.019,.014,brass);
+     const cross=Math.PI/2;
+     tube(0,.233,0,.057,.167,wood,cross);
+     tube(0,.233,0,.059,.054,brass,cross);
+     for(const s of [-1,1]){
+       tube(s*.084,.233,0,.063,.023,wood,cross);
+       tube(s*.065,.233,0,.059,.006,brass,cross);
+     }
+     return root;
+   }
+   if(name==="震荡锤"){
+     tube(0,.05,0,.023,.35,blued);
+     for(let i=0;i<9;i++)tube(0,.076-i*.021,0,.025,.017,rubber);
+     put(0,.251,0,.117,.116,.112,trim);
+     for(const s of [-1,1]){
+       const spring=[];
+       for(let i=0;i<=96;i++){
+         const t=i*Math.PI/8;
+         spring.push(V(s*(.055+.091*i/96),.251+.041*Math.sin(t),.041*Math.cos(t)));
+       }
+       root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spring),96,.0055,6,false),nickel));
+       tube(.098*s,.251,0,.019,.094,hot,Math.PI/2);
+       put(.161*s,.251,0,.037,.141,.13,blued);
+       put(.181*s,.251,0,.008,.122,.113,trim);
+     }
+     return root;
+   }
+   if(name.includes("鞭")){
+     const electric=name==="光鞭",cord=satinMetal(electric?0x163745:0x492e25,.18,.54,0);
+     tube(0,0,0,.02,.24,cord);
+     for(let j=-5;j<=5;j++)tube(0,.021*j,0,.021,.005,electric?steel:wood);
+     for(const s of [-1,1])tube(0,.12*s,0,.024,.024,electric?blue:brass);
+     const chain=new THREE.Group();stage.add(chain);chain.visible=false;
+     const strands=[],nodes=[],old=[],delta=V(),anchor=V(),up=V(0,1,0);
+     for(let j=0;j<=24;j++){
+       nodes.push(V());old.push(V());
+       if(!j)continue;
+       const mat=j%5===0?(electric?blue:brass):cord;
+       const link=new THREE.Mesh(cylinder,mat);chain.add(link);strands.push(link);
+     }
+     root.userData.chain=chain;
+     root.userData.flex=(dt,punch,clock)=>{
+       anchor.set(0,.125,0).applyMatrix4(root.matrixWorld);
+       if(!chain.visible||nodes[0].distanceTo(anchor)>.32){
+         nodes.forEach((v,j)=>{v.copy(anchor).add(V(.008*j,-.0011*j*j,-.018*j));old[j].copy(v)});
+         chain.visible=true;
+       }
+       const steps=Math.max(1,Math.ceil(Math.min(.055,dt)*120)),h=Math.min(.055,dt)/steps;
+       for(let n=0;n<steps;n++){
+         nodes[0].copy(anchor);
+         for(let j=1;j<=24;j++){
+           const v=nodes[j],kick=punch*(.7+j/18);
+           delta.subVectors(v,old[j]).multiplyScalar(Math.exp(-h*3.4));old[j].copy(v);
+           v.add(delta);v.y+=(-6+kick*8)*h*h;v.z-=kick*72*h*h;
+           v.x+=h*h*(.91*Math.sin(clock*4-j*.15)-kick*21);v.z=Math.min(v.z,-.16);
+         }
+         // The first links follow the stiff neck before the lash hangs freely.
+         for(let j=1;j<=6;j++){
+           const v=nodes[j],force=(7-j)*.054;
+           v.x+=force*(anchor.x-.0033*j*j-v.x);
+           v.y+=force*(anchor.y+.033*j-.002*j*j-v.y);
+           v.z+=force*(anchor.z-.012*j-v.z);
+         }
+         for(let iter=0;iter<9;iter++)for(let j=1;j<=24;j++){
+           delta.subVectors(nodes[j],nodes[j-1]);
+           const len=delta.length()||1;
+           delta.multiplyScalar((len-.034)/len*(j===1?1:.5));
+           nodes[j].sub(delta);if(j>1)nodes[j-1].add(delta);
+         }
+       }
+       strands.forEach((m,i)=>{
+         delta.subVectors(nodes[i+1],nodes[i]);m.position.copy(nodes[i]).lerp(nodes[i+1],.5);
+         const r=.009-i*.00022;m.scale.set(r,delta.length()+.004,r);
+         m.quaternion.setFromUnitVectors(up,delta.normalize());
+       });
+     };
+     return root;
+   }
    rod(0,0,.034,.225,rubber);
    for(let i=0;i<6;i++)rod(0,-.106+.034*i,.038,.006,i%2?trim:fabric);
    rod(0,.101,.043,.028,trim);
-   if(name==="法槌"||name==="震荡锤"){
-     rod(0,.186,.024,.18,trim);
-     put(0,.267,0,.164,.075,.084,rubber);
-     for(const s of [-1,1]){
-       put(s*.066,.267,0,.034,.105,.104,trim);
-       put(s*.083,.267,0,.01,.09,.088,name==="法槌"?fabric:hot);
-     }
-   }else if(name==="扳手"){
+   if(name==="扳手"){
      put(0,.205,0,.044,.212,.021,steel);
      put(0,.191,.013,.019,.148,.007,rubber);
      for(const s of [-1,1])rod(s*.032,.322,.027,.079,steel,s*.48);
      put(.0,.283,.018,1,1,1,trim,0,ring);
-   }else if(name==="教尺"){
-     put(0,.221,0,.056,.32,.012,alloys[2]);
-     for(let j=0;j<31;j++)put(-.019,.077+j*.0097,.0066,j%5?.011:.022,.002,.002,fabric);
-   }else if(name.includes("鞭")){
-     const curve=new THREE.CatmullRomCurve3([V(0,.1,0),V(-.024,.22,0),V(.115,.26,-.05),V(.2,.14,-.22),V(.19,-.16,-.32)]);
-     root.add(new THREE.Mesh(new THREE.TubeGeometry(curve,36,.008,6,false),name==="光鞭"?blue:trim));
-     for(let j=2;j<12;j++){const p=curve.getPoint(j/12);put(p.x,p.y,p.z,.012,.012,.012,steel,0,ball)}
    }else if(name==="电弧棍"){
      rod(0,.21,.034,.24,steel);
      for(let j=0;j<5;j++)rod(0,.146+j*.043,.039,.014,blue);
@@ -267,14 +401,6 @@ function makeHands(renderer,cam,worldLight){
        for(const u of [-1,1])put(.04*u,.103,.022*s,.0045,.0045,.0026,nickel,0,ball);
      }
      if(name==="脉冲刃")for(let i=0;i<6;i++)put(.022,.14+i*.034,.007,.018,.017,.017,trim,.55);
-     if(name==="虹吸镰"){
-       const hook=new THREE.Shape();
-       hook.moveTo(0,0);hook.quadraticCurveTo(-.126,.036,-.201,-.13);
-       hook.quadraticCurveTo(-.133,-.045,-.009,-.05);hook.closePath();
-       const m=new THREE.Mesh(new THREE.ExtrudeGeometry(hook,{depth:.013,bevelThickness:.002,bevelSize:.002,bevelSegments:2}),[steel,jade]);
-       m.position.set(.01,.32,-.007);root.add(m);
-       root.userData.edge[1].set(-.191,.19,0);
-     }
      if(name==="霜刃")for(const s of [-1,1])rod(.038*s,.135,.013,.088,nickel,-s*.48);
    }
    if(q>0)for(let j=0;j<q;j++)put(.0,.086-j*.011,.022,.028,.005,.004,q===3?hot:blue);
@@ -294,7 +420,7 @@ function makeHands(renderer,cam,worldLight){
    exertion=mix(exertion,force,1-Math.exp(-dt*10));
    const equipped=run.life.gear,show=equipped&&!climb&&mode!=="line"&&mode!=="pull"&&mode!=="hang";
    const weapon=show?model(equipped):null;
-   if(held!==weapon){if(held)hands[1].remove(held);if(weapon)hands[1].add(weapon);held=weapon}
+   if(held!==weapon){if(held?.userData.chain)held.userData.chain.visible=false;if(held)hands[1].remove(held);if(weapon)hands[1].add(weapon);held=weapon}
    for(const arm of grips)arm.visible=swing;
    if(exertion<.035&&!p.hit&&!show&&!swing)return;
    const t=run.inspect?run.time-run.inspect.start:0;
@@ -321,13 +447,14 @@ function makeHands(renderer,cam,worldLight){
        const hand=run.barPoint(a,angle);
        // The hand camera has the same projection as the city while hanging.
        // Place knuckles on the rendered rail, even when looking backwards.
-       const side=m.handSide??= ((a.axis?Math.cos(p.yaw):Math.sin(p.yaw))>=0?1:-1);
+       const side=(a.axis?Math.cos(p.yaw):Math.sin(p.yaw))>=0?1:-1;
        const offset=s*side*.235;
        palm.position.set(hand.x+(a.axis?offset:0),hand.y-.038,hand.z+(a.axis?0:offset)).applyMatrix4(cam.matrixWorldInverse);
        palm.rotation.set(1.22,a.axis?(side>0?0:Math.PI):(side>0?-Math.PI/2:Math.PI/2),0,"YXZ");
        palm.quaternion.premultiply(inverse);
        wrist.set(.02,-.04,.06).applyQuaternion(palm.quaternion).add(palm.position);
-       elbow.set(s*.23,-.31,-.045);
+       // Keep shoulders parallel to the grip axis as the camera turns.
+       elbow.set(p.x+(a.axis?offset:0),p.y+1.27,p.z+(a.axis?0:offset)).applyMatrix4(cam.matrixWorldInverse);
        line.subVectors(wrist,elbow);
        const arm=grips[i];
        arm.position.copy(elbow).lerp(wrist,.5);
@@ -351,8 +478,9 @@ function makeHands(renderer,cam,worldLight){
        }
        const blade=weapon.userData.edge,glove=weapon.position.z===0;
        const sweep=blade?punch*1.39:punch*.94;
-       palm.rotation.set(mix(-.42+punch*.55,-.14+.17*Math.sin(t*3.4),lift),
-         mix(-.31,-.24+.52*flip,lift),mix(.19+sweep,glove?.77:.98+.14*Math.cos(t*3.2)+.5*flourish,lift),"YXZ");
+       palm.rotation.set(mix(-.42+punch*.55,-.24+.11*Math.sin(t*3.4),lift),
+         mix(-.31,-.24+.52*flip,lift),mix(.19+sweep,glove?.6:.41+.08*Math.cos(t*3.2)+.15*flourish,lift),"YXZ");
+       if(weapon.userData.flex){palm.position.x-=punch*.22;palm.position.z-=punch*.19;palm.rotation.x-=punch*1.18;palm.rotation.z+=punch*.87}
        if(lift){
          palm.position.lerp(V(glove?.045:.149,glove?-.035:-.116+.012*Math.sin(t*4),glove?-.298:-.38),lift);
        }
@@ -363,7 +491,12 @@ function makeHands(renderer,cam,worldLight){
    });
    sleeve.visible=!!show;
    if(show){
-     const right=hands[1];right.updateMatrixWorld();
+     const right=hands[1],step=Math.min(speed/7,1)*(1-.72*lift);
+     right.position.x+=step*.021*Math.sin(p.bob);
+     right.position.y+=step*.012*Math.cos(2*p.bob);
+     right.rotation.z+=step*.042*Math.sin(p.bob);
+     right.updateMatrixWorld();
+     weapon.userData.flex?.(dt,Math.sin(Math.min(1,p.hit/.28)*Math.PI),run.time);
      paintMode.value=equipped.gradient?1:(equipped.colors?.length ? .83 : 0);
      const colors=equipped.colors||[0xffffff];
      paintA.value.setHex(colors[0]);paintB.value.setHex(colors[1]??colors[0]);paintC.value.setHex(colors[2]??colors[0]);
@@ -372,7 +505,7 @@ function makeHands(renderer,cam,worldLight){
      else if(weapon.position.z===0)paintAxis.value.set(0,5,-9);
      else paintAxis.value.set(0,equipped.name==="短刃"?3.3:2.55,0);
      wrist.set(.026,-.052,.082).applyMatrix4(right.matrixWorld);
-     elbow.set(.34,-.445,-.09);
+     elbow.set(.34-.04*lift,-.445,-.09-.08*lift);
      line.subVectors(elbow,wrist);
      sleeve.position.copy(wrist).lerp(elbow,.496);
      sleeve.scale.set(1,line.length()*1.025,1);sleeve.quaternion.setFromUnitVectors(axis,line.normalize());

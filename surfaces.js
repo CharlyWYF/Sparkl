@@ -287,7 +287,7 @@ function citySurfaces(scene,light,w){
    flush();
  }
  // Curved lane and shared pedestrian forecourt at the arena.
- const road=t=>135.23-25.5*Math.pow(Math.abs(t),3.15);
+ const road=arenaRoad;
  grid("STONE",0xc8d0d4,1,1,(s,t)=>[75+64*s,.068,151*t-76]);
  for(const [offset,width,h,c] of [[0,8.7,.095,0x3c4954],[-3.94,.13,.105,white],[3.94,.13,.105,white],[-4.44,.23,.112,0xffad24]]){
    grid("STONE",c,120,1,(s,t)=>[road(2*s-1)+offset+width*(t-.5),h,s*164-82]);

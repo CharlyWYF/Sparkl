@@ -448,7 +448,9 @@ input[type=checkbox]:focus,#bag input[type=checkbox]:focus,#settingsOverlay inpu
 #map{top:50%;background:#07192af7}
 #map canvas{width:100%;height:100%}
 #hud.cinema>*{visibility:hidden}
-#hud.cinema::after{content:attr(data-evac);text-shadow:0 2px 6px #000,0 0 9px #000;position:absolute;inset:0;display:grid;place-items:end center;border-block:8vh solid #040809;font-size:13px;padding-bottom:14px}
+#hud.cinema::before,#hud.cinema::after{position:absolute;left:0;width:100%;height:var(--matte,12vh);background:#030508;content:"";pointer-events:none}
+#hud.cinema::before{top:0}
+#hud.cinema::after{bottom:0;content:attr(data-evac);display:grid;place-items:center;color:#e7edf3;font:600 clamp(12px,1.25vw,18px) var(--mono);letter-spacing:.14em;overflow:hidden;white-space:nowrap}
 #bag{width:min(870px,95vw);max-height:94vh;background:linear-gradient(145deg,#132a3cfa,#081323fc);padding:23px 30px;border:1px solid #9ac5db61;border-top:4px solid #f45928}
 #bag h2{font-size:26px;padding:0}
 #bag .supplies{display:flex;align-items:center;gap:10px 24px;flex-wrap:wrap;padding:8px 14px;margin:12px 0}
@@ -845,3 +847,21 @@ dialog{border-radius:18px}
 #tideClock{position:absolute;right:2.2%;top:calc(2.6% + 89px);border:0;background:#0a1c31ac;padding:5px 10px;border-radius:8px;font-size:13px}
 #hud.inspecting #action{left:50%;right:auto;transform:translateX(-50%);max-width:85vw;bottom:30%}
 #hud.inspecting #loadoutCenter{opacity:.25}
+
+.setting-row[hidden]{display:none!important}
+#settingsOverlay :is(#devCoins,#liveCoins){width:min(230px,38vw);text-align:right}
+
+#bag .bMain b,#bag .bMain small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.48}
+#bag .bRow{height:auto;flex-wrap:wrap;row-gap:8px}
+#bag .bMain{min-width:92px}
+#bag .bActs{margin-left:auto;flex-wrap:wrap}
+.prismTag,.eagleTag{display:inline-block;vertical-align:middle;margin-left:6px}
+.prismTag{width:21px;height:8px;border-radius:4px;background:linear-gradient(100deg,#54ffe3,#8685ff,#ff72c6,#ffc045)}
+.eagleTag{color:#ffd36d;font-style:normal;text-shadow:0 1px 7px #ffb03280}
+#devPanel{width:min(620px,94vw);padding:28px;background:#0c1b28f7;border-radius:16px}
+#devOptions .setting-row{min-height:62px}
+.devActions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
+.devActions button{background:#314357;border-radius:7px;padding:12px 22px;color:white}
+.devActions button:last-child{background:#e94d24}
+#devPanel input[type=number]{width:min(210px,40vw)}
+#devPanel :focus-visible{outline:2px solid #79ebff;outline-offset:3px}

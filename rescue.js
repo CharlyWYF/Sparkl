@@ -250,10 +250,17 @@ function rescueFlight(scene,light){
    if(!t)return;
    const {x,y,z}=craft.position;
    const pull=ease((t-.45)/3.6),wide=parade?pull:0;
-   const r=(tier===0?9.7:13.8)+pull*6+wide*18;
-   const orbit=.98-t*.24;
+   // Start tight on the canopy, then pull back while shortening the lens.
+   // The long-lens push at the end holds the lead ship against the skyline.
+   const close=ease(t/1.18),reveal=ease((t-1.03)/2.17),finish=ease((t-3.82)/1.38);
+   const aspect=Math.min(1,cam.aspect/1.62);
+   const r=((tier===0?10.7:15.6)+pull*8.6+wide*20+finish*6)/aspect;
+   const orbit=1.11-.31*close-.68*reveal-.26*finish;
+   cam.fov=51-9*close+reveal*(parade?22:13)-finish*9;
+   cam.updateProjectionMatrix();
    cam.position.set(x+2.92+Math.sin(orbit)*r,y+3.3+pull*2.8,z-Math.cos(orbit)*r);
-   cam.lookAt(x+2.92,y+1.3+wide*4,z);
+   cam.lookAt(x+2.92,y+1.43+wide*4,z+1.25*(1-pull));
+   cam.rotateZ(-.025*Math.sin(Math.PI*reveal));
    cam.updateMatrixWorld();
    if(parade)for(let i=0;i<2;i++){
      const sign=i?1:-1,wing=wingmen[i],fighter=fighters[i];

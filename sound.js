@@ -5,6 +5,7 @@ class Sound {
    if(!this.ctx){
      const a=this.ctx=new AudioContext();
      this.master=a.createGain();this.master.gain.value=this.enabled?.32:0;this.master.connect(a.destination);
+     this.eagleReady=this.loadEagle(a).catch(()=>false);
      this.noise=a.createBuffer(1,a.sampleRate*2,a.sampleRate);
      const d=this.noise.getChannelData(0);
      for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
@@ -26,6 +27,37 @@ class Sound {
    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(amount,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
    node.connect(g).connect(this.master);src.start(t);src.stop(t+duration+.01);
  }
+ async loadEagle(ctx){
+   const clips=await Promise.all(eagleAudio.map(async encoded=>{
+     const bytes=Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0));
+     const buffer=await ctx.decodeAudioData(bytes.buffer);
+     const first=buffer.getChannelData(0).findIndex(v=>Math.abs(v)>.035);
+     return {buffer,offset:Math.max(0,first/buffer.sampleRate-.003)};
+   }));
+   const eq=ctx.createBiquadFilter();
+   eq.type="lowshelf";eq.frequency.value=175;eq.gain.value=2.8;
+   eq.connect(this.master);
+   this.eagleBus=eq;this.eagleClips=clips;this.shotIndex=0;
+   return true;
+ }
+ fireEagle(){
+   if(!this.enabled)return;
+   const ctx=this.ctx,now=ctx.currentTime;
+   const play=(index,delay,volume,rate)=>{
+     const {buffer,offset}=this.eagleClips[index];
+     const src=ctx.createBufferSource(),gain=ctx.createGain();
+     src.buffer=buffer;src.playbackRate.value=rate;
+     const end=now+delay+(buffer.duration-offset)/rate;
+     gain.gain.setValueAtTime(volume,now+delay);
+     gain.gain.setValueAtTime(volume,end-.065);
+     gain.gain.linearRampToValueAtTime(0,end);
+     src.connect(gain).connect(this.eagleBus);
+     src.start(now+delay,offset);
+   };
+   const index=this.shotIndex++%2;
+   play(index,0,index?1.44:1.7,.955+Math.random()*.045);
+   play(2,.078,.29,.97+Math.random()*.065);
+ }
  event(k){
    if(k==="flyby"){
      for(const delay of [0,.31]){
@@ -34,6 +66,7 @@ class Sound {
        this.tone(277,54,1.15,.18,"triangle",delay+.75);
      }
    }else if(k==="rare"){[392,587,784,1175].forEach((f,i)=>this.tone(f,f,.46,.22,"sine",i*.1))}
+   else if(k==="eagle"&&this.eagleClips)this.fireEagle();
    else if(k==="eagle"){this.tone(115,32,.32,.88,"triangle");this.tone(5600,230,.26,.98,"noise");this.tone(480,80,.42,.32,"noise",.065)}
    else if(k==="royal"){[523,659,784,1046,1318].forEach((f,i)=>this.tone(f,f*.995,.93,.16,"sine",.42+i*.087))}
    else if(k==="inspect"){

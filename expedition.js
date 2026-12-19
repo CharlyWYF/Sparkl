@@ -6,7 +6,7 @@ const stockBook={
  spring:["弹簧靴","boots",410,"提高起跳速度和跨越距离"],
  reflect:["回声甲","armor",480,"减伤 28% · 反弹 2 点激光伤害"],
  plate:["陶瓷甲","armor",290,"激光减伤 25%"],
- long:["远距牵引器","tool",300,"一次 180 m 牵引 · 优先使用"],
+ long:["远距牵引器","tool",300,"一次 120 m 牵引 · 优先使用"],
  repair:["修复工具","tool",200,"靠近断梯后在背包使用一次"],
  arc:["电弧棍","weapon",390,"连锁攻击 5 m 内的守卫"],
  frost:["霜刃","weapon",450,"冻结目标 3 秒"],
@@ -14,7 +14,7 @@ const stockBook={
  pulse:["震荡锤","weapon",800,"命中击晕附近守卫"],
  shield:["能量护盾","shield",120,"抵挡一次激光 · 不叠加"],
  med:["急救包","med",70,"恢复 50 HP"],
- kit:["牵引组件","kit",150,"含三件材料 · 背包合成 120 m 绳索"]
+ kit:["牵引组件","kit",150,"含三件材料 · 背包合成 80 m 绳索"]
 };
 const weaponNames=["光刃","指虎","教尺","软鞭","冲击手套","法槌","脉冲刃","扳手","拳套","短刃","光鞭"];
 const enamel=[0x81afdd,0x267d9c,0xc94c36,0x8a77d8,0x4aa887,0xe6b855,0xdb6792,0xbdcdd7,0x444d65,0x4070dc,0x6fbad0,0xe88139];
@@ -31,9 +31,13 @@ class Expedition {
    this.money=390;this.equipment=[];this.armor=this.boots=null;this.kits=0;this.limit=24;
    this.sectors=new Map();this.stores=new Map();this.nextShock=0;
  }
- developerKit(){
+ developerKit(coins=this.money){
    if(this.developer)return;
-   this.developer=true;this.limit=96;
+   this.savedPack={};
+   for(const k of ["money","armor","boots","gear","equipment","weapons","shield","packs","ropes","kits","limit"])this.savedPack[k]=this[k];
+   this.equipment=[];this.armor=this.boots=this.gear=null;
+   this.developer=this.assisted=this.infinite=true;this.limit=Infinity;
+   if(Number.isSafeInteger(coins)&&coins>=0)this.money=coins;
    this.weapons=weaponNames.map((_,k)=>this.normal("weapon",k));
    for(const key of Object.keys(stockBook)){
      const a=catalog(key);
@@ -47,6 +51,11 @@ class Expedition {
    this.weapons.push(this.eagleWeapon());
    for(const a of this.weapons)a.rewarded=true;
    this.shield=true;this.packs=10;this.ropes=5;this.kits=3;
+ }
+ leaveDeveloper(){
+   if(!this.developer)return;
+   Object.assign(this,this.savedPack);
+   this.savedPack=null;this.invincible=this.developer=this.infinite=false;
  }
  get used(){return this.weapons.length+this.equipment.length+this.packs+this.ropes+this.kits+Number(this.shield)}
  get long(){return this.equipment.find(o=>o.effect==="long")}
@@ -113,6 +122,7 @@ class Expedition {
  }
  sellPrice(a){return a.eagle?0:a.kind==="med"?50:a.paid?Math.floor(a.paid*.8):a.value||0}
  discard(a){
+   if(this.infinite)return false;
    if(a.eagle)return false;
    const counter={med:"packs",rope:"ropes",kit:"kits",shield:"shield"}[a.kind];
    if(counter){
@@ -141,7 +151,7 @@ class Expedition {
    const p=this.r.p;
    const o=[...this.failed].find(s=>dist(s,p)<5.5&&p.y>=s.base-3&&p.y<=(s.stair?s.base+5:s.y+2));
    if(!o||!this.equipment.includes(a)||a.effect!=="repair")return false;
-   this.repair(o);this.equipment.splice(this.equipment.indexOf(a),1);return true;
+   this.repair(o);if(!this.infinite)this.equipment.splice(this.equipment.indexOf(a),1);return true;
  }
  shop(b,f){
    const key=b.index*128+f;

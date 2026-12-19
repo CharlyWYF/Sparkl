@@ -1,6 +1,7 @@
 "use strict";
 // Coordinates are in metres. Each street ends on another street. Where two
 // terraces step past each other, intersect the shared spine at two different T's.
+function arenaRoad(t){return 135.23-25.5*Math.pow(Math.abs(t),3.15)}
 function streetPlan(w){
  const roads=[],walks=[],crossings=[],parks=[],trees=[],seats=[],pierPaths=[];
  const street=(width,...points)=>roads.push({width,points});
@@ -119,7 +120,8 @@ function streetPlan(w){
  }
  // Keep plantings clear of terminals, tower entrances, runners and all paths.
  const segments=[];
- for(const {width,points} of roads.concat(walks))for(let k=1;k<points.length;k++){
+ const arenaLane={width:9.4,points:Array.from({length:121},(_,i)=>[arenaRoad(i/60-1),i*164/120-82])};
+ for(const {width,points} of roads.concat(walks,arenaLane))for(let k=1;k<points.length;k++){
    const [x,z]=points[k-1],[u,v]=points[k],dx=u-x,dz=v-z;
    segments.push({x,z,dx,dz,d2:dx*dx+dz*dz,r:width*.5,
      l:Math.min(x,u)-10,h:Math.max(x,u)+10,n:Math.min(z,v)-10,s:Math.max(z,v)+10});
@@ -127,12 +129,15 @@ function streetPlan(w){
  function clear(x,z,r){
    if(z>quay(x)-8-r||z<ridge(x)+r)return false;
    for(const [u,v,a,b] of lots)if(Math.abs(u-x)<a+r&&Math.abs(v-z)<b+r)return false;
+   return offRoad(x,z,r)&&!parks.some(p=>Math.hypot(x-p.x,z-p.z)<6+r);
+ }
+ function offRoad(x,z,r){
    for(const s of segments){
      if(x<s.l||x>s.h||z<s.n||z>s.s)continue;
      const t=clamp(((x-s.x)*s.dx+(z-s.z)*s.dz)/(s.d2||1),0,1);
      if((x-s.x-t*s.dx)**2+(z-s.z-t*s.dz)**2<(r+s.r)**2)return false;
    }
-   return !parks.some(p=>Math.hypot(x-p.x,z-p.z)<6+r);
+   return true;
  }
  const random=randomSequence(730);
  for(const p of parks)for(const side of [-1,1])for(let k=-2;k<=2;k++){
@@ -154,7 +159,55 @@ function streetPlan(w){
    if(trees.every(t=>(t.x-x)**2+(t.z-z)**2>26))
      trees.push({x,z,h:4+random()*3.7,tall:k%5===1});
  }
- return {roads,walks,pierPaths,lots,parks,trees,seats,crossings};
+ // Reserve the entire crown, not just the trunk. Include overhanging wing
+ // slabs, light arms and entrance clearances in the placement test.
+ const reserved=[],parking=[];
+ function free(x,z,rx,rz,h){
+   const r=Math.max(rx,rz);
+   if(w.around(x,z,r+.2).some(o=>o.hi>.04&&o.lo<h+.18&&o.l<x+rx+.15&&o.r>x-rx-.15&&o.n<z+rz+.15&&o.s>z-rz-.15))return false;
+   if(reserved.some(a=>Math.abs(a.x-x)<a.rx+rx+.38&&Math.abs(a.z-z)<a.rz+rz+.38))return false;
+   for(const b of w.buildings){
+     const u=x-b.x,v=z-b.z;
+     if(Math.abs(u)>25||Math.abs(v)>25)continue;
+     if(Math.abs(u)<12+rx&&Math.abs(v)<12+rz)return false;
+     if(h>5&&Math.abs(u-14)<1.7+rx&&Math.abs(v-10)<.3+rz)return false;
+     if(Math.abs(u-1.21)<rx+1.2&&Math.abs(v-16)<rz+1.2)return false;
+   }
+   return !seats.some(s=>Math.abs(s.x-x)<rx+1.5&&Math.abs(s.z-z)<rz+.64);
+ }
+ const grove=trees.splice(0);
+ for(const t of grove){
+   const r=t.h*(t.tall?.14:.69);
+   if(!clear(t.x,t.z,r))continue;
+   if(!free(t.x,t.z,r,r,t.h*(t.tall?1.6:1.09)))continue;
+   trees.push(t);reserved.push({...t,rx:r,rz:r});
+ }
+ // Sample both curbs. All four corners stay outside every lane and walkway.
+ const curb=randomSequence(581);
+ for(const {points,width} of roads)for(let i=1;i<points.length;i++){
+   const [u,v]=points[i-1],dx=points[i][0]-u,dz=points[i][1]-v,len=Math.hypot(dx,dz);
+   if(len<.01)continue;
+   const a=dx/len,b=dz/len,short=len<9;
+   for(const s of [-1,1])for(let d=short?len/2:5.3+curb()*3;d<len-(short?0:4.6);d+=8+curb()*4){
+     if(curb()<(short?.77:.17))continue;
+     const car=curb()<.54,offset=width/2+(car?1.82:1.65);
+     const x=u+a*d-s*b*offset,z=v+b*d+s*a*offset;
+     if(crossings.some(([X,Z])=>Math.hypot(X-x,Z-z)<6))continue;
+     if(car){
+       const rx=2.55*Math.abs(a)+1.09*Math.abs(b),rz=2.55*Math.abs(b)+1.09*Math.abs(a);
+       if(!free(x,z,rx,rz,1.75)||![-2.45,-1.22,0,1.22,2.45].every(t=>clear(x+t*a,z+t*b,1.32)))continue;
+       const angle=Math.atan2(b*s,a*s);
+       parking.push({x,z,angle,rx,rz,paint:Math.floor(curb()*6)});
+       reserved.push({x,z,rx:rx+.8,rz:rz+.8});
+     }else{
+       const rx=2.62*Math.abs(a)+1.27*Math.abs(b),rz=2.62*Math.abs(b)+1.27*Math.abs(a);
+       if(![-2.45,-1.2,0,1.2,2.45].every(t=>clear(x+t*a,z+t*b,1.27))||!free(x,z,rx,rz,5.5))continue;
+       trees.push({x,z,h:4.1+curb()*.85,street:true,angle:Math.atan2(b,a)});
+       reserved.push({x,z,rx,rz});
+     }
+   }
+ }
+ return {roads,walks,pierPaths,lots,parks,trees,seats,crossings,parking,offRoad};
 }
 
 // Bake road markings and turf once, so junctions have one surface even from
@@ -221,6 +274,12 @@ function streetCanvas(plan,chart=false){
    for(let k=-n;k<=n;k++)c.fillRect(-1.02,k*.83-.21,2.04,.42);
    c.restore();
  }
+ for(const {x,z,angle} of plan.parking){
+   c.save();c.translate(x,z);c.rotate(angle);
+   c.fillStyle="#525c64";c.fillRect(-3.11,-1.39,6.22,2.78);
+   c.strokeStyle="#e3e4db";c.lineWidth=.09;c.strokeRect(-3,-1.29,6,2.58);
+   c.fillStyle="#1d2b34";c.fillRect(-2.36,-.92,4.72,1.84);c.restore();
+ }
  for(const {x,z,h,tall} of trees){
    const r=h*(tall?.29:.55),shade=c.createRadialGradient(x,z,0,x,z,r);
    shade.addColorStop(0,"#152c25a0");shade.addColorStop(1,"#22342d00");disc(x,z,r,shade);
@@ -242,6 +301,15 @@ function streetGround(light,w,box,commit){
    box(x+1,-5,(shore-350)/2,2,10,350+shore-.98,0x676f76);
  }
  commit(ground);
+ for(const {x,z,angle} of plan.parking){
+   const a=Math.cos(angle),b=Math.sin(angle);
+   for(const s of [-1,1])for(const k of [-1,1]){
+     for(const [v,r,d,color] of [[.9,.368,.264,0x16212d],[1.038,.252,.02,0x8b99a4],[1.054,.165,.02,0x283c49]])
+       box(x+1.58*k*a-s*v*b,.376,z+1.58*k*b+s*v*a,r,d,r,color,Math.PI/2,-angle);
+   }
+ }
+ commit(light.basic,new THREE.CylinderGeometry(1,1,1,16));
+ for(const space of plan.parking)parkedCar(w,space,box);
  // Slatted timber pavilions alternate with low flower terraces. Both leave
  // the through path open. Their solid surfaces can be vaulted or climbed.
  const random=randomSequence(899);
@@ -276,4 +344,30 @@ function streetGround(light,w,box,commit){
    for(const k of [-1,1])box(x+k*.92,.23,z,.09,.46,.58,0x32404b);
    w.solid(x,.45,z,2.4,.9,.65,"prop");
  }
+}
+
+function parkedCar(w,{x,z,angle,paint,rx,rz},box){
+ const body=[0xe8ecee,0x224474,0x9caab3,0x25303d,0xa93728,0xf0eada][paint];
+ const dark=0x182330,glass=0x101725,alloy=0x697782;
+ const a=Math.cos(angle),b=Math.sin(angle);
+ const part=(u,y,v,l,h,d,c,pitch=0)=>box(x+u*a-v*b,y,z+u*b+v*a,l,h,d,c,0,-angle,pitch);
+ part(0,.47,0,4.7,.31,1.83,dark);
+ part(0,.76,0,4.94,.46,1.96,body);
+ part(-.21,1.19,0,2.56,.48,1.72,glass);
+ part(-.22,1.47,0,2.55,.095,1.76,body);
+ part(1.42,1.19,0,.98,.087,1.71,glass,-.56);
+ part(-1.77,1.21,0,.83,.1,1.72,glass,.72);
+ part(2.47,.65,0,.04,.21,1.24,dark);
+ part(-2.48,.82,0,.055,.078,1.74,0xb61917);
+ for(const s of [-1,1]){
+   part(2.48,.863,s*.65,.05,.09,.56,0xffffea);
+   part(.94,1.11,s*.97,.28,.115,.22,body);
+   part(-.37,1.2,s*.869,.103,.5,.035,dark);
+   part(-.1,.53,s*.99,2.3,.042,.035,0x58c6d4);
+   for(const k of [-1,1]){
+     part(k*.81-.22,.89,s*.99,.27,.055,.04,alloy);
+   }
+ }
+ w.solid(x,.5,z,rx*2,1,rz*2,"prop");
+ w.solid(x-.19*a,1.26,z-.19*b,3.32*Math.abs(a)+1.75*Math.abs(b),.52,3.32*Math.abs(b)+1.75*Math.abs(a),"prop");
 }

@@ -32,9 +32,9 @@ function construct(scene,light,w){
    if(fragile){pane={};(fragile.pieces??=[]).push(pane)}
    batch.push({x,y,z,a,b,c,col,rx,ry,rz,pane});
  }
- function commit(material=light.basic){
+ function commit(material=light.basic,geometry=cube){
    if(!batch.length)return new THREE.Group();
-   const mesh=new THREE.InstancedMesh(cube,material,batch.length);
+   const mesh=new THREE.InstancedMesh(geometry,material,batch.length);
    for(let i=0;i<batch.length;i++){
      const {x,y,z,a,b,c,col,rx,ry,rz,pane}=batch[i];
      mat.makeRotationFromEuler(new THREE.Euler(rx,ry,rz,"YXZ")).scale(V(a,b,c)).setPosition(x,y,z);
@@ -71,22 +71,15 @@ function construct(scene,light,w){
    }
  }
  // Embankment, avenue markings, street lights and planted islands
- streetGround(light,w,box,commit);
- harborScene(scene,light,w,box,beam,label);
- for(const {i,j,x,z} of w.buildings){
+ for(const {x,z} of w.buildings){
    box(x+13,2.82,z+10,.115,5.6,.115,metal);
    box(x+14.1,5.55,z+10,2.32,.11,.17,metal);
    box(x+15,5.47,z+10,.92,.08,.28,white);
    w.solid(x+13,2.82,z+10,.16,5.6,.16);
-   if((i+j)%2===0||w.at(i,j).zone===2){
-     const tx=x-12.6,tz=z+9;
-     box(tx,.33,tz,1.65,.58,2,white);box(tx,2.1,tz,.25,3.4,.25,0x745646);
-     w.solid(tx,2.1,tz,.34,4.2,.34);
-     for(let q=0;q<23;q++)box(tx+random()*2.4-1.2,3.7+random()*2,tz+random()*2.4-1.2,1.2,.76,1.14,
-       [0x86ab55,0x547943,0x91b949,0x396348][q%4],random(),random(),random());
-   }
  }
  commit();
+ streetGround(light,w,box,commit);
+ harborScene(scene,light,w,box,beam,label);
  landscape(box,beam,label,commit,w);
  for(const data of w.districts3d.forms)box(...data);
  for(const r of w.districts3d.ramps)slope(r,true);

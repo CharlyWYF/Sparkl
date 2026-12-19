@@ -14,7 +14,7 @@
 <div id="menu">
   <header>
     <div class="brand"><svg viewBox="0 0 60 40"><path fill="#ff501e" d="M0 36 23 4h11L11 36zm17 0L40 4h11L28 36zm17 0 13-18 11 18z"/></svg>HIGHWATER</div>
-    <button id="bulletin"><b>v2.2.0</b><span>凌空摆荡</span><svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></button>
+    <button id="bulletin"><b>v2.3.0</b><span>空中环线</span><svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></button>
   </header>
   <main>
     <div class="kicker" id="kicker">第一人称城市跑酷</div>
@@ -151,7 +151,7 @@
   <div id="vitals"><div class="vitalRow coinRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7ZM15 9h-6v6h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b class="coinNum" id="coinNum">0</b><div id="gear"><span>B　背包</span></div></div><div class="vitalRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l7.5 2.8v5.9c0 4.9-3.15 9.05-7.5 10.3-4.35-1.25-7.5-5.4-7.5-10.3V5.3L12 2.5z" fill="currentColor"/></svg><div id="armorLine"></div><b class="vitalNum" id="shieldNum">0</b></div><div class="vitalRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="currentColor"/></svg><div id="health"><i></i></div><b class="vitalNum" id="hpNum">100</b></div></div><div id="loadoutCenter"></div><div id="loadout"></div><div id="brief"></div><div id="altimeter"><canvas id="altCanvas"></canvas></div>
     <div id="action"></div><div id="encounter" role="status"></div><div id="powerStatus"></div><div id="damageFx"></div><div id="damagePop"></div><div id="tideClock"></div>
   <div id="navWrap"><div id="nav"><canvas id="radar" width="320" height="320"></canvas></div><div id="navHint"></div></div>
-  <div id="map" hidden><div class="mapFrame"><canvas width="900" height="490"></canvas></div><div class="mapLegend">青色箭头　你的位置　·　橙线　滑索　　白点　断桥　　黄线　跃降　　青线　跳板　　绿线　坡道</div></div>
+  <div id="map" hidden><div class="mapFrame"><canvas width="900" height="490"></canvas></div><div class="mapLegend">青色 / 橙色环线　52 / 108 米巴士　　青色箭头　你的位置　·　橙线　滑索　　白点　断桥　　黄线　跃降　　青线　跳板　　绿线　坡道</div></div>
   <div id="limbs"></div>
 </div>
 <dialog id="bag" aria-labelledby="bagTitle">
@@ -164,9 +164,13 @@
 </dialog>
 <dialog id="info"><button id="close" aria-label="关闭">×</button>
 <section id="historyPanel" hidden><h2>更新历史</h2>
+<h3>2.3.0　空中环线</h3>
+<p>街道进水后，青色 52 米与橙色 108 米巴士上线。按 M 查看环线。每辆车每局只能钩一次。合成绳射程 80 米，商店牵引器 120 米。</p>
+<p>WASD 或左摇杆摆荡，Z / X 或十字键上下收放绳索，空格跃出。F2 或按住地图键再按检视键打开开发者面板。</p>
+<p>新增路边停车位与绿化带。重做镰刀、法槌、震荡锤、教尺和软鞭。沙鹰使用实录音效和磨砂金属外观，弹孔保留 10 秒。</p>
 <h3>2.2.0　凌空摆荡</h3>
 <p>撤离机型由登机时的金币决定，背包物品不计。800 枚换专业救援机，1600 枚换阿帕奇，2400 枚解锁护航编队和战斗机飞越。</p>
-<p>新菜单、暂停剖面、键鼠与手柄改键。横杆按当前视角蓄力，书架可击散。设置 → 游戏可开启开发者背包，并单独切换无敌。</p>
+<p>新菜单、暂停剖面、键鼠与手柄改键。横杆按当前视角蓄力，书架可击散。设置 → 游戏可开启无限容量的开发者背包，自定义初始金币，暂停时可修改余额和切换无敌。</p>
 <h3>2.1.0　断电突围</h3>
 <p>游戏设置自动保存在本浏览器。梯子只上行，按空格可脱离。受到伤害时会显示扣血量和原因。开箱后未领取的物品会留在原处，以蓝色方块标记。</p>
 <p>箱内武器有 5% 概率为大隐藏沙鹰，领取奖励 500 金币，伤害 10，射程 10 米，无限弹药。沙鹰当局绑定，不能出售、丢弃或合成。其他武器有 10% 概率为小隐藏渐变款，领取奖励 300 金币。</p>
@@ -190,8 +194,20 @@
 <div><kbd>空格</kbd>在彩色跳板上定向起跳</div><div><kbd>M</kbd>按住查看城区路线</div>
 <div><kbd>抓沿后</kbd>A / D 横移，W 撑起，S 松手</div><div><kbd>V</kbd>切换飞行，空格升、C 降，滚轮调速</div><div><kbd>Esc / P</kbd>暂停　调整设置</div><div><kbd>方向键</kbd>辅助转向</div>
 </div>
-<p>向前起跳，斜向贴墙，按空格蹬离。无需按住疾跑。能量护盾自动挡一次激光，最多持有一枚。背包里勾选三件装备合成绳索，瞄准 120 米内的建筑按 G 牵引。电梯井内按 E 在上方最近楼层出井，空格脱离。橙红箭头指示坡道与跳板，黄色箭头指向沙坑。消防梯和井道可能中断，封闭楼层需要绕行。按住 C 钻管道。按住空格攀住墙沿，E 抓悬杆，W/S 摆动后按空格飞跃。滑索途中可跳下。</p>
+<p>向前起跳，斜向贴墙，按空格蹬离。无需按住疾跑。能量护盾自动挡一次激光，最多持有一枚。背包里勾选三件装备合成绳索，瞄准 80 米内的建筑或巴士按 G 牵引，商店牵引器射程 120 米。按 Z / X 收放绳索，WASD 摆荡，空格跃出。电梯井内按 E 在上方最近楼层出井，空格脱离。橙红箭头指示坡道与跳板，黄色箭头指向沙坑。消防梯和井道可能中断，封闭楼层需要绕行。按住 C 钻管道。按住空格攀住墙沿，E 抓悬杆，W/S 摆动后按空格飞跃。滑索途中可跳下。</p>
 </section>
+</dialog>
+<dialog id="devPanel" aria-labelledby="devTitle">
+ <h2 id="devTitle">开发者模式</h2>
+ <section id="devGate"><p>确认打开开发者面板并启用开发者模式？本局将不再记录接力成绩。</p>
+ <div class="devActions"><button id="devCancel">取消</button><button id="devAccept">确认开启</button></div></section>
+ <section id="devOptions" hidden>
+             <div class="setting-row"><div class="settingText"><b>开发者模式</b><small>立即生效，关闭时恢复原背包与余额</small></div><div class="settingControl"><input id="developer" type="checkbox"></div></div>
+            <div class="setting-row" hidden><div class="settingText"><b>开发者初始金币</b><small>下次开局生效</small></div><div class="settingControl"><input id="devCoins" aria-label="开发者初始金币" type="number" min="0" step="1" value="390"></div></div>
+            <div class="setting-row" hidden><div class="settingText"><b>本局金币</b><small>即时调整，不改变下局初始金币</small></div><div class="settingControl"><input id="liveCoins" aria-label="本局金币" type="number" min="0" step="1"></div></div>
+            <div class="setting-row"><div class="settingText"><b>开发者无敌</b><small>开发者局即时切换，逃生总时限仍有效</small></div><div class="settingControl"><input id="invincible" type="checkbox"></div></div>
+ <div class="setting-row"><div class="settingText"><b>无限物品</b><small>使用不消耗，保留所有装备</small></div><div class="settingControl"><input id="infinite" type="checkbox" checked></div></div>
+ <div class="devActions"><button id="devDone">返回</button></div></section>
 </dialog>
 <dialog id="settingsOverlay" aria-labelledby="settingsTitle">
   <div class="settingsFrame">
@@ -207,8 +223,7 @@
             <div class="groupTitle">潮汐逃生</div>
             <div class="setting-row"><div class="settingText"><b>逃生时限</b><small>含开局 60 秒</small></div><div class="settingControl"><input id="minutes" class="rangeNum" aria-label="分钟" type="number" min="1" max="999" value="10"> 分</div></div>
             <div class="setting-row"><div class="settingText"><b>附加秒数</b></div><div class="settingControl"><input id="seconds" class="rangeNum" aria-label="秒" type="number" min="0" max="59" value="0"> 秒</div></div>
-            <div class="setting-row"><div class="settingText"><b>开发者模式</b><small>下一局全装备，不计接力纪录</small></div><div class="settingControl"><input id="developer" type="checkbox"></div></div>
-            <div class="setting-row"><div class="settingText"><b>开发者无敌</b><small>开发者局即时切换，逃生总时限仍有效</small></div><div class="settingControl"><input id="invincible" type="checkbox"></div></div>
+            <div class="setting-row"><div class="settingText"><b>开发者面板</b><small>可在游戏中随时唤出</small></div><div class="settingControl"><button id="devOpen">打开</button></div></div>
             <div class="setting-row"><div class="settingText"><b>操作指南</b></div><div class="settingControl"><button id="settingsGuide">打开</button></div></div>
           </section>
           <section class="settingsPage" data-page="controls" hidden>
@@ -243,5 +258,5 @@
 <script src="vendor/three.min.js"></script><script src="vendor/cannon-es.js"></script><script src="breakage.js"></script><script src="grid.js"></script><script src="vendor/pad-icons.js"></script>
 <script src="blocks.js"></script><script src="identity.js"></script><script src="plans.js"></script><script src="city.js"></script><script src="expedition.js"></script><script src="runner.js"></script>
 <script src="atmosphere.js"></script><script src="light.js"></script><script src="skyline.js"></script><script src="details.js"></script><script src="crowns.js"></script><script src="exhibits.js"></script><script src="surfaces.js"></script><script src="streets.js"></script><script src="harbor.js"></script><script src="architecture.js"></script>
-<script src="sound.js"></script><script src="hands.js"></script><script src="motion.js"></script><script src="active.js"></script><script src="rescue.js"></script><script src="kit.js"></script><script src="game.js"></script>
+<script src="vendor/eagle-audio.js"></script><script src="sound.js"></script><script src="hands.js"></script><script src="motion.js"></script><script src="active.js"></script><script src="rescue.js"></script><script src="kit.js"></script><script src="game.js"></script>
 </body></html>

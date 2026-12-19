@@ -1,6 +1,133 @@
 "use strict";
 // Keep moving traffic in its own rendering pass collection. It is excluded
 // from the infrequent static sun-shadow bake.
+// Closed flight lanes with a conservative swept-volume clearance profile.
+// The three-metre margin encloses the complete car at any heading or pitch.
+function airLanes(w){
+ const solids=[];
+ const zone=(x,z,rx,rz,h)=>solids.push({x,z,rx,rz,h});
+ for(const b of w.buildings){
+   let radius=b.buildingSite?19:16;
+   for(const wing of b.wings)radius=Math.max(radius,11.5+wing.depth);
+   if(b.place?.reach)zone(b.x,b.z+b.place.sign*(b.place.r+b.place.reach/2),4,b.place.reach/2+3,b.place.y+4);
+   zone(b.x,b.z,radius,radius,b.h+Math.max(b.place?21:b.buildingSite?18:8,b.profile.cut+1));
+ }
+ for(const l of w.links)if(l.line||l.ramp||l.deck){
+   const {a,b}=l;
+   zone((a.x+b.x)/2,(a.z+b.z)/2,Math.abs(b.x-a.x)/2+3,Math.abs(b.z-a.z)/2+3,
+        l.line||l.ramp?Math.max(a.h,b.h)+5:l.level*4+3);
+ }
+ for(const c of w.districts3d.campuses)zone(c.x,c.z,13,13,c.high+3);
+ zone(0,0,143,140,42);
+ // Route in the horizontal plane, using a clearance raster at each altitude.
+ const lanes=[],busRoutes=[];
+ function circuit(cx,cz,rx,rz,h,r){
+   const W=321,H=135,N=W*H;
+   const closed=new Uint8Array(N),prev=new Int32Array(N),queue=new Int32Array(N);
+   const point=k=>({x:k%W*4-640,z:Math.floor(k/W)*4-212,y:h});
+   const cell=(x,z)=>Math.round((x+640)/4)+W*Math.round((z+212)/4);
+   for(const b of solids){
+     if(b.h<h-2.5)continue;
+     const dx=b.rx+r+5.4,dz=b.rz+r+5.4;
+     for(let j=Math.max(0,Math.ceil((b.z-dz+212)/4));j<=Math.min(H-1,Math.floor((b.z+dz+212)/4));j++)
+       closed.fill(1,j*W+Math.max(0,Math.ceil((b.x-dx+640)/4)),j*W+Math.min(W,Math.floor((b.x+dx+640)/4)+1));
+   }
+   // Only snap waypoints to the connected airspace above the harbour.
+   let tail=1;
+   queue[0]=N-1;prev[N-1]=1;
+   for(let head=0;head<tail;head++){
+     const k=queue[head];
+     for(const d of [1,-1,W,-W]){
+       const v=k+d;
+       if(v<0||v>=N||prev[v]||closed[v]||Math.abs(v%W-k%W)>1)continue;
+       prev[v]=1;queue[tail++]=v;
+     }
+   }
+   for(let k=0;k<N;k++)if(!prev[k])closed[k]=1;
+   const near=(x,z)=>{
+     let score=Infinity,key=-1;
+     for(let k=0;k<N;k++)if(!closed[k]){
+       const d=(k%W*4-640-x)**2+(Math.floor(k/W)*4-212-z)**2;
+       if(d<score){score=d;key=k}
+     }
+     return key;
+   };
+   const nodes=Array.from({length:12},(_,i)=>near(cx+rx*Math.cos(i*Math.PI/6),cz+rz*Math.sin(i*Math.PI/6)));
+   const path=[];
+   if(h===52){
+     // Follow the outer faces of the waterfront towers. A sloped horizontal
+     // offset gives the loop a rounded turn before each projecting headland.
+     const shore=solids.filter(b=>b.h>=h-2.5);
+     for(let i=0;i<360;i++){
+       const t=i*Math.PI/180,x=cx+rx*Math.cos(t);
+       let edge=30;
+       for(const b of shore)edge=Math.max(edge,b.z+b.rz+16-Math.max(0,Math.abs(x-b.x)-b.rx-16)*.78);
+       path.push({x,z:edge+36*(1+Math.sin(t)),y:h});
+     }
+   }
+   for(let i=0;h!==52&&i<nodes.length;i++){
+     const start=nodes[i],end=nodes[(i+1)%nodes.length];
+     prev.fill(-1);prev[start]=start;queue[0]=start;
+     let head=0,tail=1;
+     while(head<tail&&prev[end]<0){
+       const k=queue[head++];
+       for(const d of [1,-1,W,-W,1+W,-1-W,1-W,W-1]){
+         const v=k+d;
+         if(v<0||v>=N||closed[v]||prev[v]>=0||Math.abs(v%W-k%W)>1)continue;
+         prev[v]=k;queue[tail++]=v;
+       }
+     }
+     if(prev[end]<0)throw Error("Disconnected air lane "+[cx,cz,h]);
+     const leg=[];
+     for(let v=end;v!==start;v=prev[v])leg.push(point(v));
+     path.push(...leg.reverse());
+   }
+   // Round the turns, testing every new position against the inflated map.
+   for(let round=0;round<28;round++){
+     const smooth=path.map((p,i)=>{
+       const a=path[(i+path.length-1)%path.length],b=path[(i+1)%path.length];
+       const x=(a.x+2*p.x+b.x)/4,z=(a.z+2*p.z+b.z)/4;
+       return closed[cell(x,z)]||Math.hypot(x-a.x,z-a.z)>6||Math.hypot(x-b.x,z-b.z)>6?p:{x,z,y:h};
+     });
+     path.splice(0,path.length,...smooth);
+   }
+   let length=0;
+   for(let i=0;i<path.length;i++){
+     const p=path[i],q=path[(i+1)%path.length];
+     p.start=length;p.len=Math.hypot(q.x-p.x,q.z-p.z);length+=p.len;
+   }
+   return {pts:path,length,h};
+ }
+ for(let j=0;j<17;j++){
+   const rx=112+24*(j%5),rz=53+10*(j%7);
+   lanes.push(circuit(Math.sin(j*2.39996)*(588-rx),-153+rz+j*47%127,rx,rz,63+9*(j%10),3.5));
+ }
+ for(const upper of [false,true])for(let i=0;i<3;i++)
+   busRoutes.push(circuit((i-1)*386+(upper?38:-8),upper?-26:27,upper?172:180,upper?129:144,upper?108:52,7));
+ return {lanes,solids,busRoutes};
+}
+function busesAt(w,t,duration,used){
+ if(!w.airTraffic||t<60||t>=duration)return [];
+ const phase=(t-60)/(duration-60),buses=[];
+ for(const [index,lane] of w.airTraffic.busRoutes.entries())for(let side=0;side<2;side++){
+   const id=index*2+side,dir=index%2?-1:1;
+   const d=(dir*phase+side*.5+index*.139)*lane.length;
+   const p=flightPoint(lane,d),a=flightPoint(lane,d-dir*2),b=flightPoint(lane,d+dir*2);
+   buses.push({...p,id,used:used.has(id),yaw:-Math.atan2(b.z-a.z,b.x-a.x)});
+ }
+ return buses;
+}
+function flightPoint(lane,d){
+ const {pts,length}=lane;
+ d=((d%length)+length)%length;
+ let lo=0,hi=pts.length;
+ while(hi-lo>1){
+   const mid=(lo+hi)>>1;
+   if(pts[mid].start<=d)lo=mid;else hi=mid;
+ }
+ const a=pts[lo],b=pts[(lo+1)%pts.length],u=(d-a.start)/a.len;
+ return {x:mix(a.x,b.x,u),y:mix(a.y,b.y,u),z:mix(a.z,b.z,u)};
+}
 function animatedCity(scene,w,light){
  const root=new THREE.Group();scene.add(root);
  const box=new THREE.BoxGeometry(),metal=0x34485e,white=0xf4f6fe,cyan=0x7dfaff;
@@ -28,6 +155,7 @@ function animatedCity(scene,w,light){
    for(const s of [-1,1])o.add(0,-1.04,s*.56,.135,.135,.38,0x243440);
    swings.push({g,o});
  }
+ const network=w.airTraffic=airLanes(w);
  for(let i=0;i<85;i++){
    const o=model(),drone=i%4===1;
    if(drone){
@@ -52,10 +180,29 @@ function animatedCity(scene,w,light){
        for(const t of [-1,1])o.add(t*1.55,-.27,.88*s,1.16,.42,.32,metal);
      }
    }
-   const axis=i%2,dir=i%4<2?1:-1,track=([101,-102,103,-104,16,-16,48,-48])[Math.floor(i/2)%8];
-   cars.push({o,drone,axis,dir,track:track+(rand()-.5)*4,base:track>75||track< -75?34+rand()*40:88+rand()*67,
-     v:(drone?4.3:15)+rand()*8,t:rand()*476});
+   const j=i%17,lane=network.lanes[j];
+   cars.push({o,drone,lane,speed:(j%2?1:-1)*(12+j%6*2),
+     start:lane.length*(Math.floor(i/17)+rand()*.45)/5});
  }
+ const buses=Array.from({length:12},(_,i)=>{
+   const o=model(),color=i<6?0x029fa7:0xe87b19;
+   o.add(0,0,0,10.4,2.45,3,white);
+   o.add(0,.16,0,10.56,1.38,3.09,0x142b46);
+   o.add(0,-.86,0,10.55,.48,3.14,color);
+   o.add(0,1.29,0,9.94,.21,2.96,color);
+   o.add(0,-1.25,0,8.5,.32,2.34,metal);
+   o.add(0,-1.48,0,1.3,.24,1.3,0xffbb25);
+   for(const s of [-1,1]){
+     for(let j=-4;j<=4;j++)o.add(j*1.08,.17,s*1.57,.084,1.42,.07,metal);
+     for(const j of [-1,1]){
+       o.add(j*3.3,-1.15,s*1.37,2.4,.67,.7,metal);
+       o.add(j*3.3,-1.5,s*1.37,1.96,.06,.55,cyan);
+     }
+     o.add(5.31,-.5,s*.92,.1,.19,.93,white);
+     o.add(-5.31,-.5,s*.92,.1,.19,.93,RED);
+   }
+   return o;
+ });
  const instances=new THREE.InstancedMesh(box,light.basic,parts.length);
  instances.frustumCulled=false;instances.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  parts.forEach((c,i)=>instances.setColorAt(i,rgb.setRGB((c>>16)/255,((c>>8)&255)/255,(c&255)/255)));
@@ -140,9 +287,17 @@ function animatedCity(scene,w,light){
      move(o,g.x,g.y+1.04,g.z,g.axis?-Math.PI/2:0,a);
    }
    for(const a of cars){
-     const x=((t*a.v+a.t)%476-238)*a.dir;
-     const y=a.base+Math.sin(t*1.22+a.t)*(a.drone?1.64:.42);
-     move(a.o,a.axis?a.track:x,y,a.axis?x:a.track,(a.dir>0?0:Math.PI)-(a.axis?Math.PI/2:0),.035*Math.sin(t+a.t));
+     const d=a.start+t*a.speed,p=flightPoint(a.lane,d);
+     const delta=Math.sign(a.speed)*3;
+     const prev=flightPoint(a.lane,d-delta),next=flightPoint(a.lane,d+delta);
+     const yaw=-Math.atan2(next.z-prev.z,next.x-prev.x);
+     const pitch=Math.atan2(next.y-prev.y,6)*(a.drone?.15:.68);
+     move(a.o,p.x,p.y+Math.sin(t*1.22+a.start)*(a.drone?1.1:.32),p.z,yaw,pitch);
+   }
+   for(const [i,o] of buses.entries()){
+     const bus=run.buses?.[i];
+     if(bus)move(o,bus.x,bus.y,bus.z,bus.yaw);
+     else move(o,0,-1500,0,0);
    }
    instances.instanceMatrix.needsUpdate=true;
    glow.uniforms.power.value=.014+.25*night+.065*light.basic.uniforms.rain.value;

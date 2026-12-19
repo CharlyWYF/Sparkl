@@ -11,18 +11,38 @@ function harborScene(scene,light,w,box,beam,label){
    }
  }
  function quad(a,b,c,d,col,lum){tri(a,b,c,col,lum);tri(a,c,d,col,lum)}
- function pine(x,y,z,size,tall=false,compact=false){
-   const h=size*(tall?1.6:1),r=size*(tall?.113:.49);
+ function pine(x,y,z,size,tall=false,compact=false,street=false,angle=0){
+   const h=size*(tall?1.6:1),r=size*(street?.18:tall?.113:.49);
    const tone=[0x305748,0x46674c,0x284c40,0x6a804d][Math.floor(random()*4)];
    // Clustered crowns near the coast. Distant slopes use the light silhouette.
    if(y===0){
      const tree=randomSequence(Math.floor((x+997)*571+z*37));
+     if(!compact){
+       const span=r*1.42;
+       if(!w.streets.offRoad(x,z,span)||w.around(x,z,span).some(o=>o.hi>.05&&o.lo<h*1.1))return;
+     }
+     if(street){
+       const dx=Math.cos(angle),dz=Math.sin(angle);
+       box(x,.14,z,5.08,.28,1.64,0xc3ccce,0,-angle);
+       box(x,.288,z,4.85,.034,1.42,0x364933,0,-angle);
+       for(let j=-4;j<=4;j++){
+         const u=x+dx*.54*j,v=z+dz*.54*j;
+         const ht=j===0?.28:.42+tree()*.32;
+         box(u,ht/2+.28,v,.56,ht,1.16,j%2?0x548359:0x426e4a,0,-angle);
+         w.solid(u,.31,v,.54*Math.abs(dx)+1.38*Math.abs(dz),.62,.54*Math.abs(dz)+1.38*Math.abs(dx),"prop");
+       }
+     }
+     const trunk=street?.72:.46;
+     w.solid(x,h*trunk/2,z,.29,h*trunk,.29,"tree");
      const clusters=tall?2:compact?4:6;
      for(let k=0;k<clusters;k++){
        const a=k*2.4,offset=k&& !tall?.55*r:0;
        const cx=x+offset*Math.cos(a),cz=z+offset*Math.sin(a);
-       const cy=y+h*(tall?.43+.21*k:k?.57+tree()*.15:.81);
-       const radius=r*(tall?1-k*.17:.51+tree()*.22),depth=h*(tall?.31:.23);
+       const cy=y+h*(street?(k?.72+tree()*.064:.855):tall?.43+.21*k:k?.57+tree()*.15:.81);
+       const radius=r*(tall?1-k*.17:.51+tree()*.22),depth=h*(street?.158:tall?.31:.23);
+       // Two overlapping sections follow the crown without a ground-level wall.
+       w.solid(cx,cy,cz,radius*1.75,depth*1.15,radius*1.75,"foliage");
+       w.solid(cx,cy,cz,radius*1.07,depth*1.86,radius*1.07,"foliage");
        const ring=(i,j)=>{
          const u=i*Math.PI/4,v=j*Math.PI/4;
          const jitter=1+.154*Math.sin(i%8*43+j*5+k*37);
@@ -32,7 +52,7 @@ function harborScene(scene,light,w,box,beam,label){
          quad(ring(i,j),ring(i+1,j),ring(i+1,j+1),ring(i,j+1),tone,(1.32-.18*j)*(.87+.25*tree()));
        if(k&& !tall)beam(V(x,h*.23,z),V(cx,cy,cz),.11,0x574834);
      }
-     box(x,h*.23,z,.18,.46*h,.18,0x514338);return;
+     box(x,h*trunk/2,z,.24,h*trunk,.24,0x514338);return;
    }
    const point=(i,t,r)=>V(x+Math.sin(i*1.0472)*r,y+t*h,z+Math.cos(i*1.0472)*r);
    for(let i=0;i<6;i++){
@@ -84,9 +104,8 @@ function harborScene(scene,light,w,box,beam,label){
      }
    }
  }
- for(const {x,z,h,tall} of w.streets.trees){
-   pine(x,0,z,h,tall,true);
-   w.solid(x,h*.23,z,.2,h*.46,.2);
+ for(const {x,z,h,tall,street,angle} of w.streets.trees){
+   pine(x,0,z,h,tall,true,street,angle);
  }
  // A distant island ridge runs parallel to the shipping channel.
  for(let x=-980;x<980;x+=10)for(let z=650;z<990;z+=10){

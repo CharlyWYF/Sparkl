@@ -129,7 +129,7 @@ for(const k of [5,6,7,8,9,10,11,4,3,2,1,0]){
  visits.push([tower.x-([7.5,6.75,7.45,6.94,7.96][k]??3)*a.dir,y,tower.z+1.1,Math.PI]);
 }
 const settingsKey="highwater.settings.v1";
-const prefs=[...document.querySelectorAll("#settingsOverlay input[id],#settingsOverlay select[id]")];
+const prefs=[...document.querySelectorAll("#devCoins,#invincible,#infinite,#settingsOverlay input[id],#settingsOverlay select[id]")];
 function saveSettings(){
  const data={audio:sound.enabled};
  for(const el of prefs)data[el.id]=el.type==="checkbox"?el.checked:el.value;
@@ -143,6 +143,7 @@ try{
    const v=saved[el.id];
    if(el.type==="checkbox"){if(typeof v==="boolean")el.checked=v}
    else if(el.options){if([...el.options].some(o=>o.value===v))el.value=v}
+   else if(el.id==="devCoins"){if(Number.isSafeInteger(+v)&&+v>=0&&typeof v==="string"&&v.trim())el.value=v}
    else if(typeof v==="string"&&v.trim()&&Number.isFinite(+v))el.value=clamp(el.type==="number"?Math.trunc(+v):+v,+el.min,+el.max);
  }
  if(typeof saved.audio==="boolean")sound.enabled=saved.audio;
@@ -283,7 +284,7 @@ for(const [id,label] of settingsPages){
 }
 function settingsRows(){
  const page=settingsBody.querySelector(".settingsPage:not([hidden])");
- return page?[...page.querySelectorAll(".setting-row")]:[];
+ return page?[...page.querySelectorAll(".setting-row:not([hidden])")]:[];
 }
 // Every row exposes a list of focusable cells. Bind rows have two columns
 // (keyboard, gamepad); ordinary rows have a single value control. settingsCol
@@ -345,11 +346,11 @@ function settingsActivate(){
  else if(el.classList?.contains("bindBtn"))beginRebind(el.dataset.action);
  else if(el.tagName==="BUTTON"||el.type==="checkbox")el.click();
 }
-const FIXED_MOVE_KEYS=new Set(["forward","back","left","right"]);
+
 function renderBindings(){
  const box=$("bindRows");box.textContent="";
  for(const a of KEY_ACTIONS){
-  if(FIXED_MOVE_KEYS.has(a.id))continue;
+
   const row=document.createElement("div");row.className="setting-row bind-row";
   const text=document.createElement("div");text.className="settingText";text.innerHTML="<b>"+a.label+"</b>";
   const key=document.createElement("button");key.className="bindBtn";key.type="button";key.dataset.key=a.id;
@@ -359,7 +360,7 @@ function renderBindings(){
   if(padAction){
    pad.dataset.action=a.id;pad.innerHTML=padGlyph(padBindings[a.id]);pad.title=padName(padBindings[a.id]);pad.onclick=()=>beginRebind(a.id);
   }else{
-   pad.disabled=true;pad.classList.add("empty");pad.innerHTML='<span class="glyph">—</span>';pad.title="不适用";
+   pad.disabled=true;pad.classList.add("empty");pad.innerHTML=a.id.startsWith("look")?"右摇杆 "+keyShort[a.key]:a.id==="developer"?padActionGlyph("map","inline")+" + "+padActionGlyph("inspect","inline"):padActionGlyph(a.id==="shorten"?"forward":"back","inline");pad.title="随关联动作改键";
   }
   row.append(text,key,pad);box.append(row);
  }
@@ -411,7 +412,7 @@ function openSettings(){
  const d=$("settingsOverlay");
  if(d.open)return;
  clearTimeout(settingsCloseTimer);
- syncSfxToggle();
+ syncSfxToggle();syncCoinRows();
  d.classList.remove("closing");
  d.showModal();renderBindings();showSettingsPage(settingsPages[0][0]);
 }
@@ -446,8 +447,81 @@ for(const [id,digits] of [["sens",2],["padSens",2],["fov",0]]){
 for(const id of ["minutes","seconds"])$(id).onchange=()=>{
  const t=roundSeconds();$("minutes").value=Math.floor(t/60);$("seconds").value=t%60;choose(selected);
 };
-function syncGod(){run.life.invincible=run.life.developer&&$("invincible").checked}
-$("invincible").onchange=syncGod;
+const panel=$("devPanel");
+let panelFrom=null;
+function openDeveloper(){
+ if(panel.open||run.extraction||!["menu","pause","play"].includes(state))return;
+ panelFrom=state;
+ if(state==="play"){
+   state="dev";clearMouse();document.exitPointerLock?.();run.keys={};run.pad={};run.jump=0;run.use=run.punch=false;
+ }
+ $("devOptions").hidden=true;$("devGate").hidden=false;
+ panel.showModal();$("devCancel").focus();
+}
+function closeDeveloper(){
+ panel.close();
+ if(panelFrom==="play"){
+   state="play";last=sample=performance.now();acc=frames=0;
+   if(!padMode)lockMouse();
+ }
+ panelFrom=null;
+}
+function syncDev(){
+ const l=run.life;
+ l.invincible=!!l.developer&&$("invincible").checked;
+ l.infinite=!!l.developer&&$("infinite").checked;
+}
+function syncCoinRows(){
+ const live=run.life.developer&&!run.extraction&&(state==="pause"||state==="dev");
+ $("devCoins").closest(".setting-row").hidden=!$("developer").checked;
+ $("liveCoins").closest(".setting-row").hidden=!live;
+ if(live)$("liveCoins").value=run.life.money;
+}
+function applyDeveloper(){
+ if(state==="pause"||state==="dev"){
+   const l=run.life;
+   if($("developer").checked)l.developerKit(l.money);else l.leaveDeveloper();
+   run.inspect=null;syncDev();
+ }
+ syncCoinRows();
+}
+$("devAccept").onclick=()=>{
+ $("devGate").hidden=true;$("devOptions").hidden=false;
+ $("developer").checked=true;applyDeveloper();$("developer").focus();
+};
+$("devCancel").onclick=$("devDone").onclick=closeDeveloper;
+$("devOpen").onclick=openDeveloper;
+panel.oncancel=e=>{e.preventDefault();closeDeveloper()};
+$("developer").onchange=applyDeveloper;
+$("infinite").onchange=$("invincible").onchange=syncDev;
+function devPad(press){
+ const controls=[...panel.querySelectorAll("button,input")].filter(x=>x.getClientRects().length);
+ const el=document.activeElement,i=controls.indexOf(el);
+ if(press(1)||press(9))return closeDeveloper();
+ if(press(0))return el.click();
+ const delta=press(12)?-1:press(13)?1:0;
+ if(delta)controls[(i+delta+controls.length)%controls.length].focus();
+ if(press(14)||press(15)){
+   if(el.type==="number"){
+     el.value=Math.max(0,+el.value+(press(15)?100:-100));el.dispatchEvent(new Event("change"));
+   }else if(el.type==="checkbox")el.click();
+   else controls[(i+1)%controls.length].focus();
+ }
+}
+for(const id of ["devCoins","liveCoins"]){
+ const el=$(id);
+ const valid=()=>Number.isSafeInteger(el.valueAsNumber)&&el.valueAsNumber>=0;
+ let last=el.value;
+ el.oninput=()=>{
+   if(!valid())return;
+   last=el.value;
+   if(id==="liveCoins"&&run.life.developer&&!run.extraction)run.life.money=el.valueAsNumber;
+ };
+ el.onchange=()=>{
+   if(!valid())el.value=id==="liveCoins"?run.life.money:last;
+   el.oninput();saveSettings();
+ };
+}
 choose(selected);
 function gameEvent(type,g){
  if(type==="trade"){openBag(g);return}
@@ -555,7 +629,7 @@ function start(fresh=false,fromPad=false){
    for(const g of run.broken)if(g.mesh){g.mesh.setMatrixAt(g.idx,g.mat);g.mesh.instanceMatrix.needsUpdate=true}
    TIME=roundSeconds();
    debris.clear();run.reset(null,selected);
-   if($("developer").checked)run.life.developerKit();syncGod();
+   if($("developer").checked)run.life.developerKit($("devCoins").valueAsNumber);syncDev();
    if(selected==="flight"){
      const [x,y,z,tx,ty,tz]=view?views[view]:[79,183,220,-15,112,-40];
      Object.assign(run.p,{x,y:y-1.61,z,yaw:Math.atan2(tx-x,z-tz),pitch:Math.atan2(ty-y,Math.hypot(tx-x,tz-z)),ground:false});
@@ -611,7 +685,7 @@ function stop(k){
    setGoLabel(pause?"继续":"再次挑战");
  }
  if(run.rule==="relay"){
-   const better=!run.life.developer&&won&&(!record||run.time<record);
+   const better=!run.life.assisted&&won&&(!record||run.time<record);
    if(better){record=run.time;try{localStorage.setItem("highwater.relay.v1",String(record))}catch{}}
    $("kicker").textContent="天台接力　"+run.gate+" / "+run.gates.length;
    $("title").textContent=pause?"暂停":better?"新纪录":"接力完成";
@@ -672,6 +746,7 @@ function pollController(dt){
  const bagWasOpen=state==="bag";
  const wasInfo=$("info").open,wasPlay=state==="play";
  padMenus(pad);
+ if(panel.open)return;
  const padGain=+$("padSens").value;
  controller.update(pad,run,state==="play"&&wasPlay&&!bagWasOpen,dt,(x,y)=>look(x*padGain,y*padGain),()=>{
    if(!document.hasFocus()||wasInfo||$("info").open||$("settingsOverlay").open||modesOpen()||state==="bag"||bagWasOpen)return;
@@ -681,6 +756,8 @@ function pollController(dt){
 }
 addEventListener("blur",()=>{run.pad={};if(state==="play")stop("pause")});
 addEventListener("keydown",e=>{
+ if(panel.open){if(keyHeld("developer",e.code)){e.preventDefault();closeDeveloper()}return}
+ if(!$("settingsOverlay").open&&!e.repeat&&keyHeld("developer",e.code)){e.preventDefault();openDeveloper();return}
  if($("settingsOverlay").open){
    if(rebindKeyAction){e.preventDefault();finishKeyRebind(e.code);return}
    if(rebindAction&&e.code==="Escape")clearRebind();
@@ -753,7 +830,7 @@ canvas.onmousedown=e=>{
  e.preventDefault();
  mouseButtons.add(e.button);
  const mapped=keyCode(mouseCode(e.button));
- if(mapped)run.press(mapped);
+ if(mapped==="F2")openDeveloper();else if(mapped==="KeyP")stop("pause");else if(mapped==="KeyB")openBag();else if(mapped)run.press(mapped);
 };
 addEventListener("mouseup",e=>{
  if(state==="play"&&e.button>=0&&e.button<=4){
@@ -906,6 +983,18 @@ function radar(full){
      ctx.beginPath();ctx.fillStyle="#ffe242";ctx.arc(x+Math.sign(l.drop.target.x-x)*4,z+Math.sign(l.drop.target.z-z)*4,2.1,0,Math.PI*2);ctx.fill();
    }
  }
+ if(run.buses.length){
+   if(full)for(const lane of world.airTraffic.busRoutes){
+     ctx.strokeStyle=lane.h===52?"#59ffeeaa":"#ffc153aa";ctx.lineWidth=1.45;
+     ctx.beginPath();for(const q of lane.pts)ctx.lineTo(q.x,q.z);ctx.closePath();ctx.stroke();
+   }
+   for(const q of run.buses){
+     if(run.usedBuses.has(q.id))continue;
+     ctx.save();ctx.translate(q.x,q.z);ctx.rotate(-q.yaw);
+     ctx.fillStyle=q.y===52?"#59ffee":"#ffc153";ctx.strokeStyle="#152333";ctx.lineWidth=1.6;
+     ctx.fillRect(-6,-3,12,6);ctx.strokeRect(-6,-3,12,6);ctx.restore();
+   }
+ }
  ctx.translate(p.x,p.z);
  if(run.rescue){ctx.fillStyle="#ff743a";ctx.beginPath();ctx.arc(run.rescue.x-p.x,run.rescue.z-p.z,4.5,0,Math.PI*2);ctx.fill()}
  const scale=1/unit;ctx.scale(scale,scale);
@@ -943,18 +1032,18 @@ function hud(){
  $("hpNum").textContent=life.hp;
  if(!life.ropes&&!life.long||run.mode||run.flying)life.aim=null;
  else if(run.time>=(life.nextAim||0)){life.aim=run.anchor();life.nextAim=run.time+.09}
- const aimText=life.aim?life.aim.d.toFixed(1)+" m":"";
+ const aimText=life.aim?(life.aim.bus!=null?"巴士 ":"")+life.aim.d.toFixed(1)+" m":"";
  const aimKeyNow=(padMode?"p"+padBindings.grapple:"k")+"|"+aimText;
  if(aimKey!==aimKeyNow){
    aimKey=aimKeyNow;
    if(!aimText)$("aim").textContent="";
    else if(padMode)$("aim").innerHTML=padActionGlyph("grapple","inline")+"　"+aimText;
-   else $("aim").textContent="G　"+aimText;
+   else $("aim").textContent=keyLabel(keyBindings.grapple[0])+"　"+aimText;
  }
  $("armorLine").classList.toggle("active",life.shield);
  $("shieldNum").textContent=life.armor?life.armor.protect+"%":(life.shield?"就绪":"—");
  const padSig=PAD_ACTIONS.map(a=>padBindings[a.id]).join(",");
- const label=(life.gear?.name||"徒手")+"|"+life.packs+"|"+life.ropes+"|"+life.money+"|"+!!life.long+"|"+padMode+"|"+padSig;
+ const label=!!life.infinite+"|"+(life.gear?.name||"徒手")+"|"+life.packs+"|"+life.ropes+"|"+life.money+"|"+!!life.long+"|"+padMode+"|"+padSig;
  if($("loadout").dataset.last!==label){
    $("loadout").dataset.last=label;
    const healHint=padMode?padActionGlyph("heal","inline"):"<kbd>H</kbd>";
@@ -962,9 +1051,9 @@ function hud(){
    const nav=padMode?padActionGlyph("map","inline")+"　城市地图":"M　城市地图";
    const gear=padMode?padActionGlyph("bag","inline")+"　背包":"B　背包";
    const handName=(life.gear?.name||"徒手")+(life.gear?.eagle?" ∞":"");
-   const handHint=padMode?padActionGlyph("melee","inline"):keyGlyph(keyBindings.melee[0]);
+   const handHint=(padMode?padActionGlyph("melee","inline"):keyGlyph(keyBindings.melee[0]))+(life.gear?(padMode?padActionGlyph("inspect","inline"):keyGlyph(keyBindings.inspect[0])):"");
    $("coinNum").textContent=life.money;
-   $("loadoutCenter").innerHTML="<div class=\"cItem\"><div class=\"cSlotWrap\"><div class=\"cSlot\">"+icon("med")+"<b class=\"cNum\">"+life.packs+"</b></div></div><span class=\"cLabel\">药品</span><div class=\"cKey\">"+healHint+"</div></div><div class=\"cItem cBag\"><div class=\"cSlotWrap\"><div class=\"cSlot\">"+icon(life.gear?weaponGlyph(life.gear):"fist")+"</div></div><span class=\"cLabel\">"+handName+"</span><div class=\"cKey\">"+handHint+"</div></div><div class=\"cItem\"><div class=\"cSlotWrap\"><div class=\"cSlot\">"+icon("rope")+"<b class=\"cNum\">"+(life.long?"∞":life.ropes)+"</b></div></div><span class=\"cLabel\">钩索</span><div class=\"cKey\">"+ropeHint+"</div></div>";
+   $("loadoutCenter").innerHTML="<div class=\"cItem\"><div class=\"cSlotWrap\"><div class=\"cSlot\">"+icon("med")+"<b class=\"cNum\">"+(life.infinite?"∞":life.packs)+"</b></div></div><span class=\"cLabel\">药品</span><div class=\"cKey\">"+healHint+"</div></div><div class=\"cItem cBag\"><div class=\"cSlotWrap\"><div class=\"cSlot\">"+icon(life.gear?weaponGlyph(life.gear):"fist")+"</div></div><span class=\"cLabel\">"+handName+"</span><div class=\"cKey\">"+handHint+"</div></div><div class=\"cItem\"><div class=\"cSlotWrap\"><div class=\"cSlot\">"+icon("rope")+"<b class=\"cNum\">"+(life.infinite?"∞":life.long?"120":life.ropes)+"</b></div></div><span class=\"cLabel\">钩索</span><div class=\"cKey\">"+ropeHint+"</div></div>";
    $("navHint").innerHTML=nav;
    $("gear").lastElementChild.innerHTML=gear;
  }
@@ -1027,10 +1116,10 @@ function hud(){
      (id?"E　切换 "+id+" 号　":"")+(c.phase||c.route===9?(c.phase?"复核电路 ":"依次启动 ")+c.order.map(i=>i+1).join(" → ")+"　"+c.code+"/"+c.order.length:
      c.route===10?"联动相邻灯 · 点亮两端　"+lights:"9 秒内点亮三盏灯　"+lights+(c.code?"　"+Math.ceil(c.until-run.time)+"s":""));
  }
- const help=run.near?.type==="chest"&&run.near.a.open?"E　领取 "+run.near.a.reward.name:run.near?.custom?hints[run.near.type]:run.mode?.type==="lift"?"空格　脱离升降台":puzzle||(life.gear?.eagle&&!run.mode&&!run.near&&run.time<15?"左键 / F　射击 · 无限弹药":tip);
+ const help=run.mode?.type==="rope"?(padMode?"左摇杆 摆荡 · 方向键 ↑↓ 收放 · RT 松绳":"WASD 摆荡 · Z / X 收放 · G 松绳"):run.near?.type==="chest"&&run.near.a.open?"E　领取 "+run.near.a.reward.name:run.near?.custom?hints[run.near.type]:run.mode?.type==="lift"?"空格　脱离升降台":puzzle||(life.gear?.eagle&&!run.mode&&!run.near&&run.time<15?"左键 / F　射击 · 无限弹药":tip);
  $("hud").classList.toggle("inspecting",!!run.inspect);
  const inspected=run.inspect?.gear;
- if(inspected)$("action").textContent=(inspected.eagle?"大隐藏 · ":inspected.gradient?"小隐藏 · ":"")+inspected.name+"　·　威力 "+inspected.power+"　范围 "+inspected.reach+" m"+(inspected.eagle?"　∞":"")+"　"+(padMode?"R3":"R")+" 收起";
+ if(inspected)$("action").textContent=(inspected.eagle?"大隐藏 · ":inspected.gradient?"小隐藏 · ":"")+inspected.name+"　·　威力 "+inspected.power+"　范围 "+inspected.reach+" m"+(inspected.eagle?"　∞":"")+"　"+(padMode?padName(padBindings.inspect):keyLabel(keyBindings.inspect[0]))+" 收起";
  const promptText=inspected?"":help||"";
  const pKey=(padMode?"p"+padSig:"k")+"|"+promptText;
  if(promptKey!==pKey){
@@ -1079,6 +1168,11 @@ function loop(now){
    if(state!=="play"){requestAnimationFrame(loop);return}
    debris.step(dt,run.p);camera(dt);hud();props(run,dt);rescueView(run,cam);
    $("hud").classList.toggle("cinema",!!run.extraction);
+   if(run.extraction){
+     const iris=Math.min(1,run.extraction/.58);
+     const bar=clamp(50*(1-cam.aspect/2.39),8,14);
+     $("hud").style.setProperty("--matte",bar*iris*iris*(3-2*iris)+"vh");
+   }
    if(run.extraction&&hud.flight!==run.rescue){
      hud.flight=run.rescue;
      $("hud").dataset.evac=run.rescueName+"　 /　 "+run.rescue.boardingCoins+" 金币　 ·　 撤离中";

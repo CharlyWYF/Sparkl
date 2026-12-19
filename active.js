@@ -5,6 +5,31 @@ function activeProps(scene,w,light){
  const T=new THREE.Object3D(),color=new THREE.Color();
  const ivory=0xf3f2ed,iron=0x293644,red=0xff2a15,cyan=0xadfaff,brass=0xb19663;
  const drawGrid=liveGrid(scene);
+ const canvas=document.createElement("canvas");canvas.width=canvas.height=128;
+ const ctx=canvas.getContext("2d"),rng=randomSequence(4321);
+ ctx.translate(64,64);
+ for(let j=0;j<44;j++){
+   ctx.rotate(rng()*6.28);ctx.fillStyle=j%3?"#28212599":"#e7dfd6bc";
+   ctx.fillRect(17+rng()*21,-1,2+rng()*18,1+rng()*4);
+ }
+ for(const [radius,tone] of [[34,"#161721b0"],[28,"#cdc0ae"],[23,"#160f0c"],[14,"#020306"]]){
+   ctx.beginPath();
+   for(let i=0;i<38;i++){const t=i*Math.PI/19,r=radius*(.78+.33*rng());ctx.lineTo(r*Math.cos(t),r*Math.sin(t))}
+   ctx.closePath();ctx.fillStyle=tone;ctx.fill();
+ }
+ const decalMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+ const plane=new THREE.PlaneGeometry(.156,.156),holes=[];
+ function drawHoles(life,t){
+   while(life.holes?.length&&life.holes[0].time<=t-10)life.holes.shift();
+   for(const m of holes)m.visible=false;
+   for(const [i,q] of (life.holes||[]).entries()){
+     if(q.o.open||q.o.broken)continue;
+     if(!holes[i]){holes[i]=new THREE.Mesh(plane,decalMat);scene.add(holes[i])}
+     const m=holes[i],n=V(q.nx,q.ny,q.nz).normalize();
+     m.position.set(q.x,q.y,q.z).addScaledVector(n,.008);
+     m.quaternion.setFromUnitVectors(V(0,0,1),n);m.rotateZ(i*2.47);m.visible=true;
+   }
+ }
  let count=0;
  function block(x,y,z,l,h,d,col,q=null){
    T.position.set(x,y,z);T.scale.set(l,h,d);
@@ -163,11 +188,7 @@ function activeProps(scene,w,light){
      line(hand,end,.047,brass);
      block(a.x,a.y,a.z,.21,.21,.21,cyan);
    }
-   if(life.shot&&t-life.shot.time<.09){
-     const q=life.shot,tip=V(q.x,q.y,q.z);
-     line(V(p.x+.19*Math.cos(p.yaw),p.y+p.eye-.13,p.z+.19*Math.sin(p.yaw)),tip,.013,0xffd487);
-     if(q.hit)for(let i=0;i<5;i++)line(tip,tip.clone().add(V(.18*Math.cos(i*2.4),.18*Math.sin(i*2.4),.11*Math.sin(i*5))),.014,0xffac4f);
-   }
+   drawHoles(life,t);
    const team=life.alarm?.units||[];
    for(const d of life.hunter?[...team,life.hunter]:team){
      if(!d.hp)continue;

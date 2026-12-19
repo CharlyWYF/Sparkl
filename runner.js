@@ -15,6 +15,7 @@ class Run {
   reset(spawn,rule="escape"){
     const w=this.w;
     if(this.hatch)this.hatch.open=false;
+    this.usedBuses=new Set();this.buses=[];
     this.hatch=null;w.revision=(w.revision||0)+1;
     for(const c of w.cars){
       c.code=0;c.ready=false;c.until=0;c.phase=false;c.call=null;this.positionCar(c,c.base);
@@ -111,6 +112,7 @@ class Run {
     }
     if(["KeyF","Mouse","KeyE","KeyV","KeyG","Space","KeyC","ControlLeft","ControlRight"].includes(k))this.inspect=null;
     if(k==="KeyV"){this.toggleFlight();return}
+    if(this.flying&&(k==="KeyZ"||k==="KeyX"))this.flySpeed=clamp(this.flySpeed*(k==="KeyZ"?1.25:.8),2,45);
     if(this.flying)return;
     if(k==="KeyH")this.life.heal();
     if(k==="KeyG")this.launch();
@@ -211,10 +213,21 @@ class Run {
   // Sweep the tucked capsule through the approach, vertical pull and
   // step-over. Checking the landing alone allowed grabs through ceilings.
   canClimb(o){
-    return !o.open&&!o.broken&&!o.frag&&!o.baseRamp&&!["rail","lift","shutter","door","concrete","glass","slope"].includes(o.type);
+    return !o.open&&!o.broken&&!o.frag&&!o.baseRamp&&!["rail","tree","foliage","lift","shutter","door","concrete","glass","slope"].includes(o.type);
   }
   clearClimb(a,b,ignore,H=1.5,R=.305){
-    const count=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)/.11));
+    const length=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+    if(length>5){
+      const steps=Math.ceil(length/4);
+      let prev=a;
+      for(let i=1;i<=steps;i++){
+        const next={x:mix(a.x,b.x,i/steps),y:mix(a.y,b.y,i/steps),z:mix(a.z,b.z,i/steps)};
+        if(!this.clearClimb(prev,next,ignore,H,R))return false;
+        prev=next;
+      }
+      return true;
+    }
+    const count=Math.max(1,Math.ceil(length/.11));
     const near=this.w.around(a.x,a.z,Math.hypot(a.x-b.x,a.z-b.z)+.35);
     for(let i=1;i<=count;i++){
       const t=i/count,x=mix(a.x,b.x,t),y=mix(a.y,b.y,t),z=mix(a.z,b.z,t);
@@ -222,7 +235,7 @@ class Run {
         if(o===ignore||o.open||o.broken||x+R<=o.l||x-R>=o.r||z+R<=o.n||z-R>=o.s)continue;
         if(o.type==="slope"){
           if(o.blocks?.(x,y,z,H))return false;
-          const h=slopeY(o,x,z);if(h>y+(o.surface?.001:.15)&&h<y+H+(o.surface?.28:0))return false;
+          const h=slopeY(o,x,z);if(h>y+(o.surface||H<.1?.001:.15)&&h<y+H+(o.surface?.28:H<.1?.13:0))return false;
         }else if(o.hi>y+.001&&o.lo<y+H-.001)return false;
       }
     }
@@ -268,13 +281,32 @@ class Run {
     this.mode=found;this.jump=0;p.vx=p.vy=p.vz=p.wall=0;p.ground=false;
     this.event("vault");return true;
   }
+  cordClear(start,a){
+    // The anchor is flush with a wall. Stop at the hook shank so a second
+    // slab sharing that face is not mistaken for an intervening obstacle.
+    const length=Math.hypot(a.x-start.x,a.y-start.y,a.z-start.z);
+    const t=Math.max(0,1-.115/Math.max(length,.001));
+    const end={x:mix(start.x,a.x,t),y:mix(start.y,a.y,t),z:mix(start.z,a.z,t)};
+    return this.clearClimb(start,end,null,.032,.019);
+  }
   anchor(){
     const p=this.p,c=Math.cos(p.pitch);
     const origin=[p.x,p.y+p.eye,p.z],dir=[Math.sin(p.yaw)*c,Math.sin(p.pitch),-Math.cos(p.yaw)*c];
     // Ray / box slab intersection. Walk small hash cells rather than all towers.
     let hit=null;
     const seen=new Set();
-    const reach=this.life.long?180:120;
+    const reach=this.life.long?120:80;
+    for(const bus of this.buses){
+      if(this.usedBuses.has(bus.id))continue;
+      const dx=bus.x-p.x,dy=bus.y-origin[1],dz=bus.z-p.z;
+      const d=dx*dir[0]+dy*dir[1]+dz*dir[2],u=dx-dir[0]*d,v=dz-dir[2]*d;
+      const cs=Math.cos(bus.yaw),sn=Math.sin(bus.yaw);
+      const range=Math.hypot(dx,dy-1.61,dz);
+      if(d<1.4||range>reach||d>=(hit?.d??Infinity)||Math.abs(dy-dir[1]*d)>1.92||
+         Math.abs(cs*u-sn*v)>5.5||Math.abs(sn*u+cs*v)>1.99)continue;
+      const target={bus:bus.id,x:bus.x,y:bus.y-1.61,z:bus.z,d:range};
+      if(this.clearClimb({...p,y:origin[1]},target,null,.04,.025))hit=target;
+    }
     for(let s=0;s<=reach;s+=4){
       if(hit&&s>hit.d+4)break;
       for(const o of this.w.around(p.x+s*dir[0],p.z+s*dir[2],2.05)){
@@ -293,50 +325,94 @@ class Run {
         if(d<=end&&(!hit||d<hit.d))hit={o,d,x:p.x+d*dir[0],y:origin[1]+d*dir[1],z:p.z+d*dir[2]};
       }
     }
+    if(hit&&!this.cordClear({...p,y:origin[1]},hit))return null;
+    if(hit?.bus!=null)return hit;
     return hit&&hit.d>=1.4&&hit.o.structure&&!["prop","door","table","lift"].includes(hit.o.type)?hit:null;
   }
+  releaseRope(jump=false){
+    const m=this.mode,p=this.p;
+    if(m?.type!=="rope")return;
+    const scale=Math.min(1,18/(Math.hypot(p.vx,p.vz)||1));
+    p.vx*=scale;p.vz*=scale;p.vy=clamp(p.vy,-12,9);
+    if(jump){
+      p.vx+=Math.sin(p.yaw)*4;p.vz-=Math.cos(p.yaw)*4;p.vy=Math.max(6,p.vy+3);
+    }
+    this.mode=null;this.jump=0;p.coyote=0;this.catchLock=.17;
+    this.say("已松绳");
+  }
   launch(){
-    if(this.mode?.type==="rope"){this.mode=null;this.say("已松绳");return}
+    if(this.mode?.type==="rope"){this.releaseRope();return}
     if(this.mode)return;
-    if(!this.life.ropes&&!this.life.long)return this.say("绳索不足 · B 打开背包合成");
+    const l=this.life;
+    if(!l.ropes&&!l.long)return this.say("绳索不足 · 打开背包合成");
     const a=this.anchor();
-    if(!a)return this.say("请瞄准 "+(this.life.long?180:120)+" 米内的建筑面");
-    if(this.life.long)this.life.equipment.splice(this.life.equipment.indexOf(this.life.long),1);else this.life.ropes--;
+    if(!a)return this.say("请瞄准 "+(l.long?120:80)+" 米内的建筑面或空中巴士");
+    if(!l.infinite){
+      if(l.long)l.equipment.splice(l.equipment.indexOf(l.long),1);else l.ropes--;
+    }
+    if(a.bus!=null)this.usedBuses.add(a.bus);
     const p=this.p;
-    this.mode={type:"rope",a,eye:p.eye};
+    this.mode={type:"rope",a,eye:p.eye,length:Math.min(10,a.d),vx:0,vz:0};
     p.slide=p.wall=p.kickTime=p.vx=p.vy=p.vz=0;p.ground=p.glide=false;
     this.jump=0;this.use=false;this.fallPeak=null;this.event("line");
   }
   reel(dt){
-    const p=this.p,m=this.mode,a=m.a;
-    if(this.jump>0||this.use||a.o.broken){
-      if(this.jump>0){
-        p.vx=Math.sin(p.yaw)*7;p.vz=-Math.cos(p.yaw)*7;p.vy=8.5;
-      }
-      this.jump=0;this.mode=null;return;
+    const p=this.p,m=this.mode,a=m.a,k=this.input();
+    if(this.jump>0||this.use||a.o?.broken)return this.releaseRope(this.jump>0);
+    const oldX=a.x,oldZ=a.z;
+    if(a.bus!=null){
+      const bus=this.buses[a.bus];
+      if(!bus)return this.releaseRope();
+      a.x=bus.x;a.z=bus.z;a.y=bus.y-1.61;
     }
-    const dx=a.x-p.x,dy=a.y-m.eye-p.y,dz=a.z-p.z;
-    const d=Math.hypot(dx,dy,dz);
-    this.action=m.hold?"悬停 · 空格跃出 / G 松绳":"牵引 "+Math.ceil(d)+" m";
-    if(m.hold)return;
-    // Sweep the standing body in substeps. Never warp through intervening geometry.
-    let travel=Math.min(d,dt*31);
-    while(travel>0){
-      const step=Math.min(.09,travel),k=step/d;
-      const x=p.x+dx*k,y=p.y+dy*k,z=p.z+dz*k;
-      if(y<foothill(x,z)-.01||this.w.around(x,z,.324).some(o=>{
-        if(o.open)return false;
-        if(o.type==="slope"){
-          const h=slopeY(o,x,z);return h>y+.08&&h<y+1.78;
-        }
-        return o.hi>y+.001&&o.lo<y+1.78;
-      })){
-        if(d>2.3){this.mode=null;this.say("牵引受阻");return}
-        m.hold=true;return;
+    const dx=p.x-a.x,dy=p.y+m.eye-a.y,dz=p.z-a.z,d=Math.hypot(dx,dy,dz)||.001;
+    const lift=(k.KeyX||0)-(k.KeyZ||0);
+    m.length=clamp(m.length+lift*dt*5,1.35,10);
+    let to;
+    if(!m.hold&&d>m.length+.02){
+      const s=Math.max(m.length/d,1-31*dt/d);
+      to={x:a.x+dx*s,y:a.y-m.eye+dy*s,z:a.z+dz*s};
+    }else{
+      // Integrate horizontal motion relative to a moving attachment, then
+      // project onto the lower spherical cap of the selected rope length.
+      m.hold=true;
+      const f=(k.KeyW||0)-(k.KeyS||0),s=(k.KeyD||0)-(k.KeyA||0);
+      const u=Math.sin(p.yaw),v=Math.cos(p.yaw),gain=19/Math.max(1,Math.hypot(f,s));
+      const x0=p.x-oldX,z0=p.z-oldZ;
+      const gravity=15/m.length;
+      m.vx+=((u*f+v*s)*gain-gravity*x0-.47*m.vx)*dt;
+      m.vz+=((-v*f+u*s)*gain-gravity*z0-.47*m.vz)*dt;
+      let x=x0+m.vx*dt,z=z0+m.vz*dt;
+      const r=Math.hypot(x,z),cap=m.length*Math.sin(66*Math.PI/180);
+      if(r>cap){
+        x*=cap/r;z*=cap/r;
+        const out=Math.max(0,(m.vx*x+m.vz*z)/(cap*cap));
+        m.vx-=out*x;m.vz-=out*z;
       }
-      p.x=x;p.y=y;p.z=z;travel-=step;
+      to={x:a.x+x,y:a.y-m.eye-Math.sqrt(Math.max(0,m.length*m.length-x*x-z*z)),z:a.z+z};
+      const step=Math.hypot(to.x-p.x,to.y-p.y,to.z-p.z);
+      if(step>31*dt)for(const key of ["x","y","z"])to[key]=mix(p[key],to[key],31*dt/step);
     }
-    if(d<.5)m.hold=true;
+    // The floor can support part of the load near low anchors. At a wall,
+    // keep the tangential component instead of throwing the player off.
+    const free=q=>q.y>=foothill(q.x,q.z)-.001&&this.clearClimb(p,q,null,1.78,.32);
+    if(!free(to)&&m.hold){
+      for(const key of ["y","x","z"]){
+        const slide={...to,[key]:p[key]};
+        if(Math.hypot(slide.x-a.x,slide.y+m.eye-a.y,slide.z-a.z)>m.length+.035||!free(slide))continue;
+        if(key==="x")m.vx=0;
+        if(key==="z")m.vz=0;
+        to=slide;break;
+      }
+    }
+    const bodyClear=free(to);
+    const cordClear=bodyClear&&this.cordClear({...to,y:to.y+m.eye},a);
+    if(!cordClear){
+      this.releaseRope();this.say("牵引受阻 · 松绳");return;
+    }
+    p.vx=(to.x-p.x)/dt;p.vz=(to.z-p.z)/dt;p.vy=(to.y-p.y)/dt;
+    Object.assign(p,to);
+    this.action=(a.bus!=null?"空中巴士 · ":"")+(m.hold?"摆荡 ":"牵引 ")+(m.hold?m.length:d).toFixed(1)+" m";
   }
   barPoint(a,angle){
     const d=a.indoor?0:1.04*Math.sin(angle);
@@ -495,6 +571,7 @@ class Run {
     const x0=p.x,z0=p.z,y0=p.y,airborne=!p.ground;
     const priorSecond=Math.ceil(60-this.time);
     this.time+=dt;
+    if(this.w.airTraffic&&this.rule==="escape"&&this.time>=60)this.buses=busesAt(this.w,this.time,TIME,this.usedBuses);
     if(Math.abs(this.time-60)<1e-8)this.time=60;
     if(this.rule==="escape"&&!this.overtime&&priorSecond>0&&priorSecond<=11&&Math.ceil(60-this.time)<priorSecond)
       this.event(priorSecond===1?"surge":"tick");
@@ -832,6 +909,10 @@ const KEY_ACTIONS=[
  {id:"map",label:"查看城市地图",key:"KeyM",codes:["KeyM"]},
  {id:"sprint",label:"按住疾跑",key:"ShiftLeft",codes:["ShiftLeft","ShiftRight"]},
  {id:"bag",label:"背包 / 装备",key:"KeyB",codes:["KeyB","KeyI"]},
+ ...["Up","Down","Left","Right"].map((d,i)=>({id:"look"+d,label:["视角向上","视角向下","视角向左","视角向右"][i],key:"Arrow"+d,codes:["Arrow"+d]})),
+ {id:"shorten",label:"收绳 / 飞行加速",key:"KeyZ",codes:["KeyZ"]},
+ {id:"lengthen",label:"放绳 / 飞行减速",key:"KeyX",codes:["KeyX"]},
+ {id:"developer",label:"开发者面板",key:"F2",codes:["F2"]},
  {id:"pause",label:"暂停",key:"KeyP",codes:["KeyP","Escape"]}
 ];
 const KEY_BINDINGS_KEY="highwater.keyBindings.v1";
@@ -864,6 +945,9 @@ class PadInput {
     const down=i=>device?.buttons[i]?.pressed;
     const buttons=new Set();
     for(const a of PAD_ACTIONS)if(a.id!=="pause"&&down(padBindings[a.id]))buttons.add(a.key);
+    if(run.mode?.type==="rope"||run.flying){
+      for(const [key,code] of [["KeyW","KeyZ"],["KeyS","KeyX"]])if(buttons.delete(key))buttons.add(code);
+    }
     const pauseDown=!!down(padBindings.pause);
     if(pauseDown)buttons.add("Start");
     const old=this.previous;
@@ -894,6 +978,7 @@ class Survival extends Expedition {
  }
  craft(parts){
    if(parts.length!==3||new Set(parts).size!==3||parts.some(a=>a.eagle||!this.weapons.includes(a)))return false;
+   if(this.infinite){this.r.event("vault");return true}
    this.weapons=this.weapons.filter(a=>!parts.includes(a));
    if(parts.includes(this.gear))this.gear=this.weapons[0]||null;
    this.ropes++;this.r.event("vault");return true;
@@ -935,6 +1020,17 @@ class Survival extends Expedition {
      if(enter<=exit&&enter<length){barrier=o;length=enter}
    }
    this.shot={x:x+vx*length,y:y+vy*length,z:z+vz*length,time:r.time,hit:!!(victim||barrier)};
+   if(barrier&&!barrier.frag&&barrier.type!=="glass"){
+     const {x:u,y:v,z:w}=this.shot,b=barrier;
+     const faces=[[u-b.l,-1,0,0],[b.r-u,1,0,0],[v-b.lo,0,-1,0],[b.hi-v,0,1,0],[w-b.n,0,0,-1],[b.s-w,0,0,1]];
+     const [,nx,ny,nz]=faces.sort((a,b)=>Math.abs(a[0])-Math.abs(b[0]))[0];
+     const mark={x:u,y:v,z:w,nx,ny,nz,o:b,time:r.time};
+     if(b.type==="slope"){
+       const gradient=b.surface?0:b.rise/b.len;
+       mark.y=slopeY(b,u,w);mark.nx=b.alongZ?0:-gradient;mark.nz=b.alongZ?-gradient:0;mark.ny=1;
+     }
+     (this.holes??=[]).push(mark);
+   }
    if(barrier){if(barrier.type==="glass"||barrier.frag)r.smash(barrier)}
    else if(victim){this.wound(victim,g.power);if(victim.hp)r.say("命中守卫 · "+victim.hp)}
    r.event("eagle");
@@ -985,7 +1081,7 @@ class Survival extends Expedition {
  }
  laser(d){
    if(this.invincible||this.climbing)return;
-   if(this.shield){this.shield=false;this.r.say("护盾已吸收激光");this.r.event("vault")}
+   if(this.shield){if(!this.infinite)this.shield=false;this.r.say("护盾已吸收激光");this.r.event("vault")}
    else{
      this.damage(Math.round((14+(this.alarm?.tier||0))*(1-(this.armor?.protect||0)/100)),"守卫脉冲");
      if(d&&this.armor?.effect==="reflect")this.wound(d,2);
@@ -1001,7 +1097,7 @@ class Survival extends Expedition {
  }
  heal(){
    if(this.hp===100||!this.packs)return this.r.say(this.packs?"生命值已满":"未持有急救包");
-   this.hp=Math.min(100,this.hp+50);this.packs--;this.r.say("已包扎");this.r.event("step");
+   this.hp=Math.min(100,this.hp+50);if(!this.infinite)this.packs--;this.r.say("已包扎");this.r.event("step");
  }
  landing(drop,duck){
    const r=this.r,p=r.p;
@@ -1094,6 +1190,33 @@ class Survival extends Expedition {
    }
    return true;
  }
+ // Exterior sentries need clearance for their propellers as well as the hull.
+ exteriorClear(b,x,y,z){
+   if(y<.48||Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<12.73)return false;
+   for(const o of this.r.w.around(x,z,.8)){
+     if(o.open||o.hi<y-.39||o.lo>y+.39)continue;
+     return false;
+   }
+   for(const a of b.wings){
+     if(y<a.y-.72||y>a.y+4.4)continue;
+     const u=(a.side%2?x-b.x:z-b.z)-a.shift,v=(a.side%2?z-b.z:x-b.x)*(a.side<2?1:-1);
+     if(Math.abs(u)<a.span+.82&&v>10.2&&v<11.9+a.depth)return false;
+   }
+   return true;
+ }
+ sentryPoint(b,angle,radius){
+   const u=Math.cos(angle),v=Math.sin(angle),d=radius/Math.max(Math.abs(u),Math.abs(v));
+   return {x:b.x+u*d,z:b.z+v*d};
+ }
+ spawnSentry(b,patrol,p,core){
+   const aim=Math.atan2(p.z-b.z,p.x-b.x);
+   for(const radius of [13.35,15.35,17.35,20.35])for(let i=0;i<24;i++){
+     const angle=aim+Math.ceil(i/2)*(i%2?1:-1)*Math.PI/12;
+     const q=this.sentryPoint(b,angle,radius);
+     if(this.exteriorClear(b,q.x,patrol.y,q.z))return {...patrol,...q,b,core,angle,radius};
+   }
+   return null;
+ }
  tick(dt){
    const r=this.r,p=r.p,t=r.time;
    this.hurt=Math.max(0,this.hurt-dt);this.attack=Math.max(0,this.attack-dt);
@@ -1148,7 +1271,7 @@ class Survival extends Expedition {
          const patrol=this.alarm.units.find(d=>d.outside);
          if(patrol){
            this.alarm.units=this.alarm.units.filter(d=>!d.outside);
-           if(!this.hunter)this.hunter={...patrol,angle:0,b,core:room.core,x:b.x+14.5,z:b.z};
+           if(!this.hunter)this.hunter=this.spawnSentry(b,patrol,p,room.core);
          }
          if(this.alarm.locked){
            this.hunter=null;
@@ -1172,11 +1295,22 @@ class Survival extends Expedition {
        const chase=this.chaseScale(Math.max(f,drone.f));
        const aim=Math.atan2(p.z-drone.b.z,p.x-drone.b.x);
        const delta=aim-drone.angle;
-       if(!drone.charge)drone.angle+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-dt*1.4*chase,dt*1.4*chase);
-       const dx=Math.cos(drone.angle),dz=Math.sin(drone.angle);
-       const offset=11.78/Math.max(Math.abs(dx),Math.abs(dz));
-       drone.x=drone.b.x+offset*dx;drone.z=drone.b.z+offset*dz;
-       if(!drone.charge)drone.y+=clamp(p.y+1.36-drone.y,-dt*9*chase,dt*9*chase);drone.f=f;
+       if(!drone.charge){
+         const angle=drone.angle+clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-dt*1.4*chase,dt*1.4*chase);
+         const y=drone.y+clamp(p.y+1.36-drone.y,-dt*9*chase,dt*9*chase);
+         const radius=drone.radius??13.35;
+         const tryMove=(theta,height,R)=>{
+           const q=this.sentryPoint(drone.b,theta,R);
+           if(!this.exteriorClear(drone.b,q.x,height,q.z))return false;
+           Object.assign(drone,q,{angle:theta,y:height,radius:R,f:Math.floor(height/4)});
+           return true;
+         };
+         // Slide along a blocked corner or climb away from a projecting slab.
+         if(!tryMove(angle,y,Math.max(13.35,radius-dt*5))&&!tryMove(angle,y,radius)){
+           if(radius<21&&tryMove(drone.angle,drone.y,radius+dt*7))drone.charge=null;
+           else if(!tryMove(angle,drone.y,radius))tryMove(drone.angle,y,radius);
+         }
+       }
        const gap=Math.hypot(dist(drone,p),drone.y-p.y-1.36);
        this.fireShot(drone);if(r.end)return;
        if(gap<12&&Math.abs(drone.y-p.y-1.36)<1.2&&t>drone.shot&&!this.aimShot(drone))drone.shot=t+.22;
