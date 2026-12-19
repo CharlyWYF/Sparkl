@@ -249,15 +249,10 @@ function inventory(message=""){
    if(l.armor)gearCards.push(card("护甲","armor",l.armor,stats(l.armor)));
    if(l.boots)gearCards.push(card("靴子","boots",l.boots,stats(l.boots)));
    if(l.tool)gearCards.push(card("工具","tool",l.tool,stats(l.tool)));
-   if(l.shield)gearCards.push(card("护盾","shield",{name:"能量护盾"},"抵挡下一次激光"));
-   const supply=[["med","急救包",l.packs],["rope","牵引绳",l.ropes],["tool","牵引组件",l.kits]]
-     .filter(x=>x[2]>0)
-     .map(([k,n,c])=>'<span class="eqSup">'+icon(k)+'<span>'+n+'</span><b>× '+c+'</b></span>').join("");
    let html='<div class="eqScroll">'
      +'<div class="eqHead"><b>当前装备</b><small>LOADOUT</small></div>'
      +'<div class="eqHero'+(w?'':' empty')+'"><span class="eqIco">'+icon(wKind)+'</span><div class="eqHeroText"><span class="eqKicker">'+(w?'手持武器':'当前手持')+'</span><b>'+(w?w.name+tag(w):'徒手')+'</b><small>'+wMeta+'</small></div></div>'
      +(gearCards.length?'<div class="eqGrid">'+gearCards.join("")+'</div>':'')
-     +(supply?'<div class="eqSupply">'+supply+'</div>':'')
      +'</div>';
    if(bagMode){
      const mats=[...materials];
@@ -391,22 +386,11 @@ function inventory(message=""){
      drag:{worn,primaryLabel:label,primary:fn,
        discard:l.infinite?null:()=>{l.discard(a);inventory("已丢弃 "+a.name)}}});
  });
- const items=[];
- if(l.packs)items.push(row({ico:icon("med"),name:"急救包"+(l.infinite?"":" × "+l.packs),meta:"恢复 50 HP",
-   drag:{primaryLabel:"使用",primary:()=>{if(l.hp>=100)return inventory("生命已满");l.heal();inventory(run.toast)},
-     discard:l.infinite?null:()=>{l.discard({kind:"med"});inventory("已丢弃 1 包急救包")}}}));
- if(l.shield)items.push(row({ico:icon("shield"),name:"能量护盾",meta:"抵挡下一次激光 · 不叠加",
-   drag:{worn:true,discard:l.infinite?null:()=>{l.discard({kind:"shield"});inventory("已丢弃能量护盾")}}}));
- if(l.ropes)items.push(row({ico:icon("rope"),name:"牵引绳"+(l.infinite?"":" × "+l.ropes),meta:"80 m · 按 G 发射",
-   drag:{discard:l.infinite?null:()=>{l.discard({kind:"rope"});inventory("已丢弃 1 条牵引绳")}}}));
- if(l.kits)items.push(row({ico:icon("tool"),name:"牵引组件"+(l.infinite?"":" × "+l.kits),meta:"含三件材料 · 可合成 80 m 绳索",
-   drag:{primaryLabel:"合成",primary:()=>{if(!l.infinite){l.kits--;l.ropes++}inventory("已合成 80 m 绳索")},
-     discard:l.infinite?null:()=>{l.discard({kind:"kit"});inventory("已丢弃 1 个牵引组件")}}}));
- list.className="bagMode";list.innerHTML=sec("手持",weapons)+sec("防具与工具",gearRows)+sec("消耗品",items);
+ list.className="bagMode";list.innerHTML=sec("手持",weapons)+sec("防具与工具",gearRows);
  bind();
- packBtn.hidden=!l.packs;packBtn.disabled=!l.packs||l.hp>=100;packBtn.innerHTML=icon("med")+" 急救包"+(l.infinite?"":" × "+l.packs)+"　+50";
+ packBtn.hidden=true;
  action.hidden=true;
- note.innerHTML=bagHintText(message||(l.infinite?"无限物品 · 使用不消耗，关闭无限物品后可丢弃或出售":materials.has(l.gear)?"合成将消耗合成区中的手持武器 · 点击分格可移出":"拖动卡片到右侧装备 / 使用 · 拖武器到右下合成区凑齐 3 件后点合成 · 拖到左侧边缘丢弃"));
+ note.innerHTML=bagHintText(message||(l.infinite?"无限物品 · 关闭无限物品后可丢弃或出售":materials.has(l.gear)?"合成将消耗合成区中的手持武器 · 点击分格可移出":"拖动卡片到右侧装备 · 拖武器到右下合成区凑齐 3 件后点合成 · 拖到左侧边缘丢弃"));
 }
 function wireBag(){
  $("packUse").onclick=()=>{run.life.heal();inventory(run.toast)};

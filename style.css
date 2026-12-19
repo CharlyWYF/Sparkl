@@ -1199,3 +1199,17 @@ dialog{border-radius:18px}
 @media(prefers-reduced-motion:reduce){
   .craftZone.craftBurst,#bag .czSlot.filled{animation:none}
 }
+
+/* ===== Bag v4: drop consumables/supplies; rebalance remaining sections ===== */
+#bagList.bagMode{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,1.8vw,26px);align-content:start}
+#bagList.bagMode .bSec{display:flex;flex-direction:column;min-width:0}
+#bagList.bagMode .bRows{flex:1 1 auto}
+#bag .eqGrid .eqCard:last-child:nth-child(odd){grid-column:1/-1}
+#bag .bFoot{justify-content:center;padding-bottom:clamp(16px,2.6vh,32px)}
+#bag #craftNote{text-align:center}
+@media(max-width:900px){
+  #bagList.bagMode{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  #bag .bDragGhost .bDragCard{animation:none}
+}
