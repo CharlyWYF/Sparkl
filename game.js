@@ -1093,7 +1093,11 @@ function loop(now){
    light.setTime($("daytime").value,$("weather").value==="rain",run.time/TIME);
    advanceCity(now/1000,run,light.basic.uniforms.night.value);updateScene(cam.position,quality);light.draw(state==="menu"?-4:run.water,now/1000,quality);
    if(playing&&!run.flying&&!run.extraction)drawHands(run,dt,$("motion").checked);
-   $("loading").hidden=true;dirty=false;
+   if(!$("loading").classList.contains("ldDone")&&now-(loop.born||(loop.born=now))>=850){
+     $("loading").classList.add("ldDone");
+     setTimeout(()=>{$("loading").hidden=true},420);
+   }
+   dirty=false;
  }
  requestAnimationFrame(loop);
 }

@@ -9,6 +9,7 @@
 <body>
 <canvas id="world"></canvas>
 <div id="fx"></div>
+<div id="vignette" aria-hidden="true"></div>
 <div id="warp" aria-hidden="true"><i></i><i></i></div>
 <div id="pauseVeil" aria-hidden="true"></div>
 <div id="menu">
@@ -239,7 +240,50 @@
     <footer class="settingsHint"><span><span class="padSlot" data-pad-index="4"></span><span class="padSlot" data-pad-index="5"></span> 分类</span><span><span class="padSlot" data-pad-index="12"></span><span class="padSlot" data-pad-index="13"></span> 选择</span><span><span class="padSlot" data-pad-index="14"></span><span class="padSlot" data-pad-index="15"></span> 调整</span><span><span class="padSlot" data-pad-index="0"></span> 绑定</span><span><span class="padSlot" data-pad-index="1"></span> 返回</span></footer>
   </div>
 </dialog>
-<div id="loading"><div class="brand">HIGHWATER</div><p>正在构建海岸城…</p></div>
+<div id="loading" role="status" aria-live="polite">
+  <span class="ldSr">正在构建海岸城</span>
+  <div class="ldScene" aria-hidden="true">
+    <svg class="ldCitySvg" viewBox="0 0 360 220" focusable="false">
+      <g class="ldCity">
+        <path class="ldGround" d="M30 200H330"/>
+        <path d="M54 200V152H84V200"/>
+        <path class="ldFloor" d="M62 166H76M62 180H76"/>
+        <path d="M98 200V100H110V92H126V100H136V200"/>
+        <path class="ldFloor" d="M106 120H128M106 140H128M106 160H128"/>
+        <path d="M154 200V56H198V200"/>
+        <path class="ldAntenna" d="M176 56V38"/>
+        <circle class="ldBeacon" cx="176" cy="36" r="2.2"/>
+        <path class="ldFloor" d="M164 78H188M164 100H188M164 122H188M164 144H188"/>
+        <path d="M210 200V114H244V200"/>
+        <path class="ldFloor" d="M218 130H236M218 148H236M218 166H236"/>
+        <path d="M256 200V84H268V76H284V84H302V200"/>
+        <path class="ldFloor" d="M264 102H294M264 124H294M264 146H294"/>
+      </g>
+    </svg>
+    <div class="ldSea">
+      <div class="ldRise">
+        <div class="ldDrift back">
+          <svg viewBox="0 0 960 200" preserveAspectRatio="none" focusable="false">
+            <path d="M-480 4 Q-420 -5 -360 4 T-240 4 T-120 4 T0 4 T120 4 T240 4 T360 4 T480 4 T600 4 T720 4 T840 4"/>
+          </svg>
+        </div>
+        <div class="ldDrift">
+          <svg viewBox="0 0 960 200" preserveAspectRatio="none" focusable="false">
+            <defs>
+              <linearGradient id="ldTideFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#6fe0ff" stop-opacity=".32"/>
+                <stop offset=".5" stop-color="#2b8dc0" stop-opacity=".14"/>
+                <stop offset="1" stop-color="#0b3048" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path class="ldFill" d="M-480 0 Q-420 -8 -360 0 T-240 0 T-120 0 T0 0 T120 0 T240 0 T360 0 T480 0 T600 0 T720 0 T840 0 L840 200 L-480 200 Z" fill="url(#ldTideFill)"/>
+            <path class="ldWave" d="M-480 0 Q-420 -8 -360 0 T-240 0 T-120 0 T0 0 T120 0 T240 0 T360 0 T480 0 T600 0 T720 0 T840 0"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 <script src="vendor/three.min.js"></script><script src="vendor/cannon-es.js"></script><script src="breakage.js"></script><script src="grid.js"></script><script src="vendor/pad-icons.js"></script>
 <script src="blocks.js"></script><script src="identity.js"></script><script src="plans.js"></script><script src="city.js"></script><script src="expedition.js"></script><script src="runner.js"></script>
 <script src="atmosphere.js"></script><script src="light.js"></script><script src="skyline.js"></script><script src="details.js"></script><script src="crowns.js"></script><script src="exhibits.js"></script><script src="surfaces.js"></script><script src="streets.js"></script><script src="harbor.js"></script><script src="architecture.js"></script>
