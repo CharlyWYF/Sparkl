@@ -9,6 +9,7 @@
 <body>
 <canvas id="world"></canvas>
 <div id="fx"></div>
+<div id="vignette" aria-hidden="true"></div>
 <div id="warp" aria-hidden="true"><i></i><i></i></div>
 <div id="pauseVeil" aria-hidden="true"></div>
 <div id="menu">
@@ -144,12 +145,25 @@
   </div>
 </div>
 <div id="hud" hidden>
-  <div id="status"><div id="location"></div></div><div id="clock"></div><div id="fps"></div>
+  <div id="status">
+    <span class="hudWing left" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div class="hudBody">
+      <div class="hudCell hudFloor"><span class="hudTag" id="floorTag">楼层</span><b id="floor">—</b></div>
+      <span class="hudSplit" aria-hidden="true"></span>
+      <div class="hudCell hudPlace"><span class="hudTag">位置</span><div class="hudPlaceLine"><span id="location"></span><small id="placeSub"></small></div></div>
+    </div>
+    <span class="hudWing right" aria-hidden="true"><i></i><i></i><i></i></span>
+  </div>
+  <div id="topRight">
+    <div id="clock"></div>
+    <div id="fps"></div>
+    <div id="tideClock"></div>
+  </div>
   <div id="destination"><b>◇</b><span></span></div>
   <div id="reticle"></div><div id="aim"></div>
   <div id="prompt"></div><div id="warn"></div>
   <div id="vitals"><div class="vitalRow coinRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7ZM15 9h-6v6h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b class="coinNum" id="coinNum">0</b><div id="gear"><span>B　背包</span></div></div><div class="vitalRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l7.5 2.8v5.9c0 4.9-3.15 9.05-7.5 10.3-4.35-1.25-7.5-5.4-7.5-10.3V5.3L12 2.5z" fill="currentColor"/></svg><div id="armorLine"></div><b class="vitalNum" id="shieldNum">0</b></div><div class="vitalRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="currentColor"/></svg><div id="health"><i></i></div><b class="vitalNum" id="hpNum">100</b></div></div><div id="loadoutCenter"></div><div id="loadout"></div><div id="brief"></div><div id="altimeter"><canvas id="altCanvas"></canvas></div>
-    <div id="action"></div><div id="encounter" role="status"></div><div id="powerStatus"></div><div id="damageFx"></div><div id="damagePop"></div><div id="tideClock"></div>
+    <div id="action"></div><div id="encounter" role="status"></div><div id="powerStatus"></div><div id="damageFx"></div><div id="damagePop"></div>
   <div id="navWrap"><div id="nav"><canvas id="radar" width="320" height="320"></canvas></div><div id="navHint"></div></div>
   <div id="map" hidden><div class="mapFrame"><canvas width="900" height="490"></canvas></div><div class="mapLegend">青色 / 橙色环线　52 / 108 米巴士　　青色箭头　你的位置　·　橙线　滑索　　白点　断桥　　黄线　跃降　　青线　跳板　　绿线　坡道</div></div>
   <div id="limbs"></div>
@@ -159,7 +173,14 @@
     <div class="bTitle"><small>HIGHWATER　/　KIT</small><h2 id="bagTitle">背包</h2></div>
     <div class="bMeta"><strong id="bagCount"></strong><strong id="balance"></strong><button id="closeBag" class="bClose">返回游戏　B</button></div>
   </div>
-  <div id="bagList"></div>
+  <div class="bBody">
+    <div id="bagList"></div>
+    <aside id="gearStatus" aria-label="当前装备状态"></aside>
+  </div>
+  <div id="dropZones" aria-hidden="true">
+    <div id="dropDiscard"><b>丢弃</b><small>松手丢弃</small></div>
+    <div id="dropEquip"><b>松手装备</b><small>拖到右侧装备界面</small></div>
+  </div>
   <div class="bFoot"><span id="craftNote" role="status"></span><div class="bOps"><button id="packUse"></button><button id="craft">合成绳索</button></div></div>
 </dialog>
 <dialog id="info"><button id="close" aria-label="关闭">×</button>
@@ -255,7 +276,50 @@
     <footer class="settingsHint"><span><span class="padSlot" data-pad-index="4"></span><span class="padSlot" data-pad-index="5"></span> 分类</span><span><span class="padSlot" data-pad-index="12"></span><span class="padSlot" data-pad-index="13"></span> 选择</span><span><span class="padSlot" data-pad-index="14"></span><span class="padSlot" data-pad-index="15"></span> 调整</span><span><span class="padSlot" data-pad-index="0"></span> 绑定</span><span><span class="padSlot" data-pad-index="1"></span> 返回</span></footer>
   </div>
 </dialog>
-<div id="loading"><div class="brand">HIGHWATER</div><p>正在构建海岸城…</p></div>
+<div id="loading" role="status" aria-live="polite">
+  <span class="ldSr">正在构建海岸城</span>
+  <div class="ldScene" aria-hidden="true">
+    <svg class="ldCitySvg" viewBox="0 0 360 220" focusable="false">
+      <g class="ldCity">
+        <path class="ldGround" d="M30 200H330"/>
+        <path d="M54 200V152H84V200"/>
+        <path class="ldFloor" d="M62 166H76M62 180H76"/>
+        <path d="M98 200V100H110V92H126V100H136V200"/>
+        <path class="ldFloor" d="M106 120H128M106 140H128M106 160H128"/>
+        <path d="M154 200V56H198V200"/>
+        <path class="ldAntenna" d="M176 56V38"/>
+        <circle class="ldBeacon" cx="176" cy="36" r="2.2"/>
+        <path class="ldFloor" d="M164 78H188M164 100H188M164 122H188M164 144H188"/>
+        <path d="M210 200V114H244V200"/>
+        <path class="ldFloor" d="M218 130H236M218 148H236M218 166H236"/>
+        <path d="M256 200V84H268V76H284V84H302V200"/>
+        <path class="ldFloor" d="M264 102H294M264 124H294M264 146H294"/>
+      </g>
+    </svg>
+    <div class="ldSea">
+      <div class="ldRise">
+        <div class="ldDrift back">
+          <svg viewBox="0 0 960 200" preserveAspectRatio="none" focusable="false">
+            <path d="M-480 4 Q-420 -5 -360 4 T-240 4 T-120 4 T0 4 T120 4 T240 4 T360 4 T480 4 T600 4 T720 4 T840 4"/>
+          </svg>
+        </div>
+        <div class="ldDrift">
+          <svg viewBox="0 0 960 200" preserveAspectRatio="none" focusable="false">
+            <defs>
+              <linearGradient id="ldTideFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#6fe0ff" stop-opacity=".32"/>
+                <stop offset=".5" stop-color="#2b8dc0" stop-opacity=".14"/>
+                <stop offset="1" stop-color="#0b3048" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path class="ldFill" d="M-480 0 Q-420 -8 -360 0 T-240 0 T-120 0 T0 0 T120 0 T240 0 T360 0 T480 0 T600 0 T720 0 T840 0 L840 200 L-480 200 Z" fill="url(#ldTideFill)"/>
+            <path class="ldWave" d="M-480 0 Q-420 -8 -360 0 T-240 0 T-120 0 T0 0 T120 0 T240 0 T360 0 T480 0 T600 0 T720 0 T840 0"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 <script src="vendor/three.min.js"></script><script src="vendor/cannon-es.js"></script><script src="breakage.js"></script><script src="grid.js"></script><script src="vendor/pad-icons.js"></script>
 <script src="blocks.js"></script><script src="identity.js"></script><script src="plans.js"></script><script src="city.js"></script><script src="expedition.js"></script><script src="runner.js"></script>
 <script src="atmosphere.js"></script><script src="light.js"></script><script src="skyline.js"></script><script src="details.js"></script><script src="crowns.js"></script><script src="exhibits.js"></script><script src="surfaces.js"></script><script src="streets.js"></script><script src="harbor.js"></script><script src="architecture.js"></script>
