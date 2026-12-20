@@ -147,6 +147,13 @@ class Expedition {
    if(result)chest.taken=true;
    return result;
  }
+ canClaim(a){
+   if(a.coins)return true;
+   if(a.kind==="shield"&&this.shield)return false;
+   if(a.kind==="weapon"&&a.rewarded)return false;
+   if(a.eagle&&this.weapons.some(w=>w.eagle))return true;
+   return this.used<this.limit;
+ }
  useRepair(a){
    const p=this.r.p;
    const o=[...this.failed].find(s=>dist(s,p)<5.5&&p.y>=s.base-3&&p.y<=(s.stair?s.base+5:s.y+2));
@@ -295,15 +302,28 @@ class Expedition {
  operate(n){
    const {a,type}=n,r=this.r;
    if(type==="chest"){
-     if(a.taken)return;
+     if(a.taken||a.pending)return;
      if(!a.open){
        a.open=true;a.openedAt=r.time;
        a.yaw=Math.atan2(r.p.x-a.x,r.p.z-a.z);
      }
+     const reward=a.reward;
+     if(this.canClaim(reward)){
+       // Hold the reward back: coins/items are only added when the pickup animation lands.
+       a.pending=true;
+       r.event("loot",{reward,land:()=>{
+         if(!a.pending)return;
+         a.pending=false;
+         const result=this.claim(a);
+         if(!result)return;
+         r.say(result);r.event("step");
+       }});
+       return;
+     }
      const result=this.claim(a);
-     if(!result&&a.reward.kind==="shield"&&this.shield)r.say("护盾已激活 · 奖励留在箱中");
+     if(!result&&reward.kind==="shield"&&this.shield)r.say("护盾已激活 · 奖励留在箱中");
      else if(!result){r.event("swap",a);return}
-     else r.say(result);
+     else{r.say(result);r.event("loot",{reward})}
      r.event("step");
    }else if(type==="node"){
      const core=this.room.core;

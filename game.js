@@ -147,6 +147,13 @@ try{
    else if(typeof v==="string"&&v.trim()&&Number.isFinite(+v))el.value=clamp(el.type==="number"?Math.trunc(+v):+v,+el.min,+el.max);
  }
  if(typeof saved.audio==="boolean")sound.enabled=saved.audio;
+ // One-time migration: saved padSens values that were only old defaults (1 / 3 / 0.25) adopt the 2.5 default.
+ try{
+  if(!localStorage.getItem("highwater.padSens.v4")){
+   if(["1","1.00","3","3.0","3.00",".25","0.25"].includes(saved.padSens))$("padSens").value="2.5";
+   localStorage.setItem("highwater.padSens.v4","1");
+  }
+ }catch{}
 }catch{}
 syncSfxToggle();
 for(const el of prefs)for(const ev of ["input","change"])el.addEventListener(ev,saveSettings);
@@ -350,7 +357,7 @@ function settingsActivate(){
 function renderBindings(){
  const box=$("bindRows");box.textContent="";
  for(const a of KEY_ACTIONS){
-
+  if(a.fixed)continue;
   const row=document.createElement("div");row.className="setting-row bind-row";
   const text=document.createElement("div");text.className="settingText";text.innerHTML="<b>"+a.label+"</b>";
   const key=document.createElement("button");key.className="bindBtn";key.type="button";key.dataset.key=a.id;
@@ -360,7 +367,7 @@ function renderBindings(){
   if(padAction){
    pad.dataset.action=a.id;pad.innerHTML=padGlyph(padBindings[a.id]);pad.title=padName(padBindings[a.id]);pad.onclick=()=>beginRebind(a.id);
   }else{
-   pad.disabled=true;pad.classList.add("empty");pad.innerHTML=a.id.startsWith("look")?"右摇杆 "+keyShort[a.key]:a.id==="developer"?padActionGlyph("map","inline")+" + "+padActionGlyph("inspect","inline"):padActionGlyph(a.id==="shorten"?"forward":"back","inline");pad.title="随关联动作改键";
+   pad.disabled=true;pad.classList.add("empty");pad.innerHTML=a.id.startsWith("look")?"右摇杆 "+keyShort[a.key]:a.id==="developer"?padGlyph(10,"inline")+" + "+padGlyph(11,"inline"):padActionGlyph(a.id==="shorten"?"forward":"back","inline");pad.title="随关联动作改键";
   }
   row.append(text,key,pad);box.append(row);
  }
@@ -371,6 +378,7 @@ function focusAction(id,key){
  focusSettingRow(i<0?0:i);
 }
 function beginRebind(id){
+ if(!KEY_ACTIONS.some(a=>a.id===id&&!a.fixed))return;
  if(isKeyRebinding())clearKeyRebind();
  if(rebindAction&&rebindAction!==id)clearRebind();
  settingsCol=1;
@@ -389,6 +397,7 @@ function gamepadRebind(index){
 }
 function isRebinding(){return !!rebindAction}
 function beginKeyRebind(id){
+ if(!KEY_ACTIONS.some(a=>a.id===id&&!a.fixed))return;
  if(isRebinding())clearRebind();
  if(rebindKeyAction&&rebindKeyAction!==id)clearKeyRebind();
  settingsCol=0;
@@ -434,7 +443,7 @@ for(const id of ["daytime","weather"])$(id).onchange=()=>{dirty=true};
 function roundSeconds(){
  return Math.max(60,clamp(Math.trunc(+$("minutes").value),0,999)*60+clamp(Math.trunc(+$("seconds").value),0,59));
 }
-for(const [id,digits] of [["sens",2],["padSens",2],["fov",0]]){
+for(const [id,digits] of [["sens",2],["padSens",1],["fov",0]]){
  const el=$(id),v=document.createElement("input");
  v.type="number";v.className="rangeNum";v.min=el.min;v.max=el.max;v.step=el.step;
  el.after(v);
@@ -455,13 +464,11 @@ function openDeveloper(){
  if(state==="play"){
    state="dev";clearMouse();releaseMouse();run.keys={};run.pad={};run.jump=0;run.use=run.punch=false;
  }
- const confirmed=!!run.life.assisted||(state==="menu"&&$("developer").checked);
- $("devOptions").hidden=!confirmed;$("devGate").hidden=confirmed;
- if(confirmed){
-   if(state!=="menu")$("developer").checked=!!run.life.developer;
-   syncCoinRows();
- }
- panel.showModal();$(confirmed?"developer":"devCancel").focus();
+ $("devOptions").hidden=false;
+ $("developer").checked=true;
+ $("flightHint").textContent="V / R3 切换，关闭后恢复重力";
+ applyDeveloper();
+ panel.showModal();$("developer").focus();
 }
 function closeDeveloper(){
  panel.close();
@@ -487,7 +494,7 @@ function syncCoinRows(){
 function setDeveloperFlight(active){
  if(run.flying!==active)run.toggleFlight();
  $("devFlight").checked=run.flying;
- $("flightHint").textContent=run.flying!==active?(active?"请先离开升降台":"请先飞离障碍物，再关闭飞行或开发者模式"):"V / LB 切换，关闭后恢复重力";
+ $("flightHint").textContent=run.flying!==active?(active?"请先离开升降台":"请先飞离障碍物，再关闭飞行或开发者模式"):"V / R3 切换，关闭后恢复重力";
  return run.flying===active;
 }
 $("devFlight").onchange=()=>setDeveloperFlight($("devFlight").checked);
@@ -501,12 +508,7 @@ function applyDeveloper(){
  }
  syncCoinRows();
 }
-$("devAccept").onclick=()=>{
- $("devGate").hidden=true;$("devOptions").hidden=false;
- $("flightHint").textContent="V / LB 切换，关闭后恢复重力";
- $("developer").checked=true;applyDeveloper();$("developer").focus();
-};
-$("devCancel").onclick=$("devDone").onclick=closeDeveloper;
+$("devDone").onclick=closeDeveloper;
 $("devOpen").onclick=openDeveloper;
 panel.oncancel=e=>{e.preventDefault();closeDeveloper()};
 $("developer").onchange=applyDeveloper;
@@ -540,9 +542,213 @@ for(const id of ["devCoins","liveCoins"]){
  };
 }
 choose(selected);
+const slotPulse={med:0,rope:0},slotShake={med:0,rope:0},slotSwap={bag:0};
+const coinRoll={shown:null,from:0,to:0,start:0,dur:0,raf:0};
+function setCoin(value){
+ const el=$("coinNum");
+ if(!el)return;
+ const calm=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+ if(coinRoll.raf&&value===coinRoll.to)return;
+ if(calm&&coinRoll.raf){cancelAnimationFrame(coinRoll.raf);coinRoll.raf=0;el.classList.remove("coinRoll")}
+ if(coinRoll.shown===null||value<=coinRoll.shown||calm){
+   if(coinRoll.raf){cancelAnimationFrame(coinRoll.raf);coinRoll.raf=0}
+   coinRoll.shown=value;
+   el.classList.remove("coinRoll");
+   el.textContent=value;
+   return;
+ }
+ coinRoll.from=coinRoll.shown;
+ coinRoll.to=value;
+ coinRoll.start=performance.now();
+ coinRoll.dur=Math.min(720,400+Math.log10(value-coinRoll.from+1)*120);
+ cancelAnimationFrame(coinRoll.raf);
+ el.classList.remove("coinRoll");
+ void el.offsetWidth;
+ el.classList.add("coinRoll");
+ const step=now=>{
+   const t=Math.min(1,(now-coinRoll.start)/coinRoll.dur);
+   const e=1-Math.pow(1-t,3);
+   const v=Math.round(coinRoll.from+(coinRoll.to-coinRoll.from)*e);
+   coinRoll.shown=v;
+   el.textContent=v;
+   if(t<1){coinRoll.raf=requestAnimationFrame(step)}
+   else{
+     coinRoll.raf=0;
+     coinRoll.shown=coinRoll.to;
+     el.textContent=coinRoll.to;
+     el.classList.remove("coinRoll");
+   }
+ };
+ coinRoll.raf=requestAnimationFrame(step);
+}
+let lastGearRef;
+let hpShown=null,hpCrossTimer=0,hpHealToken=0,hpHealCleanup=0;
+function hpBarShake(){
+ const bar=$("health");
+ if(!bar)return;
+ bar.classList.remove("hpHurt");
+ void bar.offsetWidth;
+ bar.classList.add("hpHurt");
+}
+function spawnHealCrosses(from,to){
+ if(hpCrossTimer)clearInterval(hpCrossTimer);
+ const bar=$("health");
+ let ticks=0;
+ const spawn=()=>{
+   const r=bar.getBoundingClientRect();
+   if(!r.width)return;
+   for(let k=0;k<1;k++){
+     const x=document.createElement("i");
+     x.className="hpCross";
+     x.textContent="+";
+     const frac=from+(to-from)*Math.random();
+     x.style.left=(r.left+r.width*frac)+"px";
+     x.style.top=(r.top+r.height*(.12+Math.random()*.76))+"px";
+     x.style.fontSize=(9+Math.random()*8).toFixed(1)+"px";
+     x.style.setProperty("--r",Math.round(Math.random()*56-28)+"deg");
+     document.body.appendChild(x);
+     setTimeout(()=>x.remove(),760);
+   }
+ };
+ spawn();
+ hpCrossTimer=setInterval(()=>{
+   spawn();
+   if(++ticks>=13){clearInterval(hpCrossTimer);hpCrossTimer=0}
+ },52);
+}
+function setHealthVisual(cur){
+ const life=run.life,bar=$("health"),fill=bar.querySelector(".hpFill"),loss=bar.querySelector(".hpLoss"),gain=bar.querySelector(".hpGain");
+ if(hpShown===null){hpShown=cur;}
+ const prev=hpShown;
+ if(cur!==prev){
+   hpShown=cur;
+   if(cur<prev){
+     // Damage: keep the lost span red for a beat, then let it drain while the bar jolts.
+     clearTimeout(hpHealCleanup);hpHealToken++;
+     bar.classList.remove("hpHealing");
+     gain.style.transition="none";gain.style.width="0%";
+     loss.style.transition="none";
+     loss.style.left=cur+"%";
+     loss.style.width=(prev-cur)+"%";
+     loss.style.opacity="1";
+     void loss.offsetWidth;
+     loss.style.transition="width .46s cubic-bezier(.22,.7,.28,1) .14s,opacity .3s ease .42s";
+     loss.style.width="0%";
+     loss.style.opacity="0";
+     hpBarShake();
+   }else{
+     // Heal: grow slowly, show the gained span green then blend it to white, popping green crosses.
+     const delta=cur-prev;
+     bar.classList.remove("hpHurt");
+     bar.classList.add("hpHealing");
+     const token=++hpHealToken;
+     gain.style.transition="none";
+     gain.style.left=prev+"%";
+     gain.style.width="0%";
+     gain.style.backgroundColor="#4df3a1";
+     gain.style.opacity="1";
+     void gain.offsetWidth;
+     gain.style.transition="width .62s cubic-bezier(.24,.8,.3,1),background-color .44s ease .48s";
+     gain.style.width=delta+"%";
+     gain.style.backgroundColor="#eef6ff";
+     spawnHealCrosses(prev/100,cur/100);
+     clearTimeout(hpHealCleanup);
+     hpHealCleanup=setTimeout(()=>{
+       if(token!==hpHealToken)return;
+       bar.classList.remove("hpHealing");
+       gain.style.transition="opacity .16s ease";
+       gain.style.opacity="0";
+       setTimeout(()=>{if(token===hpHealToken){gain.style.transition="none";gain.style.width="0%"}},180);
+     },940);
+   }
+ }
+ fill.style.width=cur+"%";
+ fill.style.background=cur<=30?"#ff6a3d":"#eef6ff";
+}
+function slotCircle(kind){return document.querySelector('#loadoutCenter .cSlot[data-fx="'+kind+'"]')}
+function slotRipple(slot,kind){
+ if(!slot)return;
+ const r=slot.getBoundingClientRect(),ring=document.createElement("i");
+ ring.className="slotRipple "+kind;
+ ring.style.left=(r.left+r.width/2)+"px";ring.style.top=(r.top+r.height/2)+"px";
+ document.body.appendChild(ring);
+ const drop=()=>ring.remove();
+ ring.addEventListener("animationend",drop,{once:true});
+ setTimeout(drop,2100);
+}
+function pulseSlot(kind){
+ slotPulse[kind]=performance.now();
+ const slot=slotCircle(kind);
+ if(!slot)return;
+ slot.classList.remove("qpop");
+ void slot.offsetWidth;
+ slot.classList.add("qpop");
+ slot.addEventListener("animationend",()=>slot.classList.remove("qpop"),{once:true});
+ setTimeout(()=>slot.classList.remove("qpop"),600);
+ slotRipple(slot,kind);
+}
+function shakeSlot(kind){
+ slotShake[kind]=performance.now();
+ const slot=slotCircle(kind);
+ if(!slot)return;
+ slot.classList.remove("qshake");
+ void slot.offsetWidth;
+ slot.classList.add("qshake");
+ slot.addEventListener("animationend",()=>slot.classList.remove("qshake"),{once:true});
+ setTimeout(()=>slot.classList.remove("qshake"),700);
+}
+function lootTarget(a){
+ const w=innerWidth,h=innerHeight;
+ const spot=el=>{if(!el)return null;const r=el.getBoundingClientRect();return r.width&&r.height?{x:r.left+r.width/2,y:r.top+r.height/2}:null};
+ const slot=kind=>spot(slotCircle(kind));
+ // cash -> bottom-left coin readout; med -> medicine circle; weapon auto-equipped into an empty hand -> held-weapon circle;
+ // shield -> bottom-left status block; rope -> rope circle; weapons/armor/boots/tools -> bottom-right bag corner.
+ if(a.kind==="cash")return spot($("coinNum"))||{x:w*.14,y:h*.93};
+ if(a.kind==="shield")return spot(document.querySelector("#vitals .vitalRow:nth-of-type(2) .vitalIcon"))||{x:w*.12,y:h*.88};
+ if(a.kind==="med")return slot("med")||{x:w*.42,y:h*.86};
+ if(a.kind==="weapon"&&!run.life.gear&&!(a.eagle&&run.life.weapons.some(w=>w.eagle)))return slot("bag")||{x:w*.5,y:h*.86};
+ if(a.kind==="rope")return slot("rope")||{x:w*.58,y:h*.86};
+ return spot(document.querySelector("#bagCorner .bcMark"))||{x:w-62,y:h-62};
+}
+function lootPop(a,onLand){
+ if(!a)return;
+ let cls=" lootNormal",ico=icon("weapon"),label=a.name||"";
+ if(a.kind==="cash"){cls=" lootCash";ico=icon("credit");label="+"+(a.coins||0)+" 金币"}
+ else if(a.kind==="weapon"){cls=a.eagle?" lootEagle":a.gradient?" lootPrism":" lootNormal";ico=icon(weaponGlyph(a))}
+ else if(a.kind==="armor"){
+   if(a.effect==="plate")cls=" lootRed";
+   else{const p=a.protect||0;cls=p>=28?" lootPrism":p>=25?" lootGold":p>=21?" lootPurple":p>=17?" lootBlue":p>=13?" lootWhite":" lootNormal"}
+   ico=icon("armor");
+ }else if(a.kind==="boots"){cls=" lootNormal";ico=icon(a.effect==="insulated"?"bootInsulated":a.effect==="speed"?"bootSpeed":a.effect==="spring"?"bootSpring":"boots")}
+ else if(a.kind==="tool"){cls=" lootWhite";ico=icon(toolGlyph(a))}
+ else if(a.kind==="med"){cls=" lootWhite";ico=icon("med")}
+ else if(a.kind==="shield"){cls=" lootBlue";ico=icon("shield")}
+ else ico=icon("weapon");
+ const el=document.createElement("div");
+ el.className="lootPop";
+ const dest=lootTarget(a);
+ el.style.setProperty("--dx",Math.round(dest.x-innerWidth/2)+"px");
+ el.style.setProperty("--dy",Math.round(dest.y-innerHeight/2)+"px");
+ el.innerHTML='<div class="lootBadge'+cls+'">'+ico+'</div><span class="lootName"></span>';
+ el.querySelector(".lootName").textContent=label;
+ document.body.appendChild(el);
+ let landed=false;
+ const land=()=>{
+   if(landed)return;landed=true;
+   if(typeof onLand==="function")onLand();
+ };
+ el.addEventListener("animationend",e=>{if(e.target!==el)return;land();el.remove()});
+ setTimeout(()=>{land();el.remove()},2600);
+}
 function gameEvent(type,g){
  if(type==="trade"){openBag(g);return}
  if(type==="swap"){openBag("manage",{chest:g,item:g.reward});return}
+ if(type==="loot"){const p=g?.reward?g:{reward:g};lootPop(p.reward,p.land);return}
+ if(type==="heal"){pulseSlot("med");return}
+ if(type==="healEmpty"){shakeSlot("med");return}
+ if(type==="healFull"){shakeSlot("med");hpBarShake();return}
+ if(type==="ropeFail"){shakeSlot("rope");return}
+ if(type==="line")pulseSlot("rope");
  sound.event(type);
  if(type==="fracture"||type==="repair"){
    for(const ref of g.pieces||[]){
@@ -657,6 +863,7 @@ function start(fresh=false,fromPad=false){
      Object.assign(run.p,{x,y,z,yaw,pitch:-.06});run.scan();
    }
  }
+ hpShown=null;lastGearRef=undefined;clearInterval(hpCrossTimer);hpCrossTimer=0;hpHealToken++;
  sound.start();state="play";last=performance.now();sample=last;frames=0;acc=0;
  if((!carry&&fresh)||run.time===0){props(run,0);rescueView(run,cam)}
  clearTimeout(hudHideTimer);
@@ -1089,9 +1296,10 @@ function hud(){
  tide.classList.toggle("urgent",escape&&remaining<=10&&run.time<62);
  altimeter();
  $("warn").textContent=run.wet?"连续触水　"+(10-run.wet).toFixed(1)+" 秒后失败":"";
- $("action").textContent=run.toastTime>0?run.toast:run.action;
- const life=run.life,hp=$("health").firstChild;
- hp.style.width=life.hp+"%";hp.style.background=life.hp<=30?"#ff6a3d":"#eef6ff";
+ const airborne=state==="play"&&run.action==="腾空";
+ if(hud.air!==airborne){hud.air=airborne;$("hud").classList.toggle("airborne",airborne)}
+ const life=run.life;
+ setHealthVisual(life.hp);
  $("hpNum").textContent=life.hp;
  if(!life.ropes&&!life.long||run.mode||run.flying)life.aim=null;
  else if(run.time>=(life.nextAim||0)){life.aim=run.anchor();life.nextAim=run.time+.09}
@@ -1105,20 +1313,47 @@ function hud(){
  }
  $("armorLine").classList.toggle("active",life.shield);
  $("shieldNum").textContent=life.armor?life.armor.protect+"%":(life.shield?"就绪":"—");
+ if(lastGearRef!==undefined&&life.gear!==lastGearRef&&life.gear&&state==="play")slotSwap.bag=performance.now();
+ lastGearRef=life.gear;
  const padSig=PAD_ACTIONS.map(a=>padBindings[a.id]).join(",");
- const label=!!life.infinite+"|"+(life.gear?.name||"徒手")+"|"+life.packs+"|"+life.ropes+"|"+life.money+"|"+!!life.long+"|"+padMode+"|"+padSig;
+ const label=!!life.infinite+"|"+(life.gear?.name||"徒手")+(life.gear?.eagle?"*G":life.gear?.gradient?"*P":"")+"|"+life.packs+"|"+life.ropes+"|"+life.money+"|"+!!life.long+"|"+padMode+"|"+padSig;
  if($("loadout").dataset.last!==label){
    $("loadout").dataset.last=label;
    const healHint=padMode?padActionGlyph("heal","inline"):"<kbd>H</kbd>";
    const ropeHint=padMode?padActionGlyph("grapple","inline"):"<kbd>G</kbd>";
    const nav=padMode?padActionGlyph("map","inline")+"　城市地图":"M　城市地图";
-   const gear=padMode?padActionGlyph("bag","inline")+"　背包":"B　背包";
+   const gear=padMode?padActionGlyph("bag","inline"):"<kbd>B</kbd>";
    const handName=(life.gear?.name||"徒手")+(life.gear?.eagle?" ∞":"");
-   const handHint=(padMode?padActionGlyph("melee","inline"):keyGlyph(keyBindings.melee[0]))+(life.gear?(padMode?padActionGlyph("inspect","inline"):keyGlyph(keyBindings.inspect[0])):"");
-   $("coinNum").textContent=life.money;
-   $("loadoutCenter").innerHTML="<div class=\"cItem\"><div class=\"cSlotWrap\"><div class=\"cSlot\">"+icon("med")+"<b class=\"cNum\">"+(life.infinite?"∞":life.packs)+"</b></div></div><span class=\"cLabel\">药品</span><div class=\"cKey\">"+healHint+"</div></div><div class=\"cItem cBag\"><div class=\"cSlotWrap\"><div class=\"cSlot\">"+icon(life.gear?weaponGlyph(life.gear):"fist")+"</div></div><span class=\"cLabel\">"+handName+"</span><div class=\"cKey\">"+handHint+"</div></div><div class=\"cItem\"><div class=\"cSlotWrap\"><div class=\"cSlot\">"+icon("rope")+"<b class=\"cNum\">"+(life.infinite?"∞":life.long?"120":life.ropes)+"</b></div></div><span class=\"cLabel\">钩索</span><div class=\"cKey\">"+ropeHint+"</div></div>";
+   const handHint=padMode?padActionGlyph("melee","inline"):keyGlyph(keyBindings.melee[0]);
+   setCoin(life.money);
+   const gearCls=life.gear&&life.gear.eagle?"wGold":life.gear&&life.gear.gradient?"wPrism":"wNormal";
+   const medCls=(life.infinite||life.packs>0)?" wWhite":"";
+   const ropeCls=(life.infinite||life.long||life.ropes>0)?" wGold":"";
+   $("loadoutCenter").innerHTML="<div class=\"cItem\"><div class=\"cSlotWrap\"><div class=\"cSlot"+medCls+"\" data-fx=\"med\">"+icon("med")+"<b class=\"cNum\">"+(life.infinite?"∞":life.packs)+"</b></div></div><span class=\"cLabel\">药品</span><div class=\"cKey\">"+healHint+"</div></div><div class=\"cItem cBag\"><div class=\"cSlotWrap\"><div class=\"cSlot "+gearCls+"\" data-fx=\"bag\">"+icon(life.gear?weaponGlyph(life.gear):"fist")+"</div></div><span class=\"cLabel\">"+handName+"</span><div class=\"cKey\">"+handHint+"</div></div><div class=\"cItem\"><div class=\"cSlotWrap\"><div class=\"cSlot"+ropeCls+"\" data-fx=\"rope\">"+icon("rope")+"<b class=\"cNum\">"+(life.infinite?"∞":life.long?"120":life.ropes)+"</b></div></div><span class=\"cLabel\">钩索</span><div class=\"cKey\">"+ropeHint+"</div></div>";
    $("navHint").innerHTML=nav;
-   $("gear").lastElementChild.innerHTML=gear;
+   $("bagCornerKey").innerHTML=gear;
+   const nowMs=performance.now();
+   if(nowMs-slotSwap.bag<900){
+     const bagEl=$("loadoutCenter").querySelector(".cSlot[data-fx='bag']");
+     if(bagEl){
+       slotSwap.bag=0;
+       bagEl.classList.add("qflash");
+       bagEl.addEventListener("animationend",()=>bagEl.classList.remove("qflash"),{once:true});
+       setTimeout(()=>bagEl.classList.remove("qflash"),920);
+     }
+   }
+   for(const kind of ["med","rope"]){
+     const el=$("loadoutCenter").querySelector(".cSlot[data-fx='"+kind+"']");
+     if(!el)continue;
+     if(nowMs-slotPulse[kind]<540){
+       slotPulse[kind]=0;
+       el.classList.add("qpop");el.addEventListener("animationend",()=>el.classList.remove("qpop"),{once:true});setTimeout(()=>el.classList.remove("qpop"),600);
+     }
+     if(nowMs-slotShake[kind]<620){
+       slotShake[kind]=0;
+       el.classList.add("qshake");el.addEventListener("animationend",()=>el.classList.remove("qshake"),{once:true});setTimeout(()=>el.classList.remove("qshake"),700);
+     }
+   }
  }
  const room=life.room;
  let brief="";
@@ -1182,7 +1417,7 @@ function hud(){
  const help=run.mode?.type==="rope"?(padMode?"左摇杆 摆荡 · 方向键 ↑↓ 收放 · RT 松绳":"WASD 摆荡 · Z / X 收放 · G 松绳"):run.near?.type==="chest"&&run.near.a.open?"E　领取 "+run.near.a.reward.name:run.near?.custom?hints[run.near.type]:run.mode?.type==="lift"?"空格　脱离升降台":puzzle||(life.gear?.eagle&&!run.mode&&!run.near&&run.time<15?"左键 / F　射击 · 无限弹药":tip);
  $("hud").classList.toggle("inspecting",!!run.inspect);
  const inspected=run.inspect?.gear;
- if(inspected)$("action").textContent=(inspected.eagle?"大隐藏 · ":inspected.gradient?"小隐藏 · ":"")+inspected.name+"　·　威力 "+inspected.power+"　范围 "+inspected.reach+" m"+(inspected.eagle?"　∞":"")+"　"+(padMode?padName(padBindings.inspect):keyLabel(keyBindings.inspect[0]))+" 收起";
+ $("inspectInfo").textContent=inspected?((inspected.eagle?"大隐藏 · ":inspected.gradient?"小隐藏 · ":"")+inspected.name+"　·　威力 "+inspected.power+"　范围 "+inspected.reach+" m"+(inspected.eagle?"　∞":"")+"　"+(padMode?padName(padBindings.inspect):keyLabel(keyBindings.inspect[0]))+" 收起"):"";
  const promptText=inspected?"":help||"";
  const pKey=(padMode?"p"+padSig:"k")+"|"+promptText;
  if(promptKey!==pKey){

@@ -164,8 +164,8 @@
   <div id="destination"><b>◇</b><span></span></div>
   <div id="reticle"></div><div id="aim"></div>
   <div id="prompt"></div><div id="warn"></div>
-  <div id="vitals"><div class="vitalRow coinRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7ZM15 9h-6v6h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b class="coinNum" id="coinNum">0</b><div id="gear"><span>B　背包</span></div></div><div class="vitalRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l7.5 2.8v5.9c0 4.9-3.15 9.05-7.5 10.3-4.35-1.25-7.5-5.4-7.5-10.3V5.3L12 2.5z" fill="currentColor"/></svg><div id="armorLine"></div><b class="vitalNum" id="shieldNum">0</b></div><div class="vitalRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="currentColor"/></svg><div id="health"><i></i></div><b class="vitalNum" id="hpNum">100</b></div></div><div id="loadoutCenter"></div><div id="loadout"></div><div id="brief"></div><div id="altimeter"><canvas id="altCanvas"></canvas></div>
-    <div id="action"></div><div id="encounter" role="status"></div><div id="powerStatus"></div><div id="damageFx"></div><div id="damagePop"></div>
+  <div id="vitals"><div class="vitalRow coinRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7ZM15 9h-6v6h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b class="coinNum" id="coinNum">0</b></div><div class="vitalRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l7.5 2.8v5.9c0 4.9-3.15 9.05-7.5 10.3-4.35-1.25-7.5-5.4-7.5-10.3V5.3L12 2.5z" fill="currentColor"/></svg><div id="armorLine"></div><b class="vitalNum" id="shieldNum">0</b></div><div class="vitalRow"><svg class="vitalIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="currentColor"/></svg><div id="health"><i class="hpFill"></i><i class="hpLoss"></i><i class="hpGain"></i></div><b class="vitalNum" id="hpNum">100</b></div></div><div id="loadoutCenter"></div><div id="loadout"></div><div id="bagCorner" aria-hidden="true"><div class="bcMark"><svg viewBox="0 0 24 24"><path d="M9.3 6.3V4.8A1.8 1.8 0 0 1 11.1 3h1.8A1.8 1.8 0 0 1 14.7 4.8v1.5"/><path d="M9.1 6.5h5.8a2.6 2.6 0 0 1 2.6 2.6v9a2.5 2.5 0 0 1-2.5 2.5H9A2.5 2.5 0 0 1 6.5 18.1v-9A2.6 2.6 0 0 1 9.1 6.5Z"/><path d="M6.6 11c3.5.85 7.3.85 10.8 0"/><rect x="8.7" y="13.6" width="6.6" height="4.4" rx="1.6"/></svg></div><span class="bcLabel">背包</span><div class="bcKey" id="bagCornerKey"></div></div><div id="brief"></div><div id="altimeter"><canvas id="altCanvas"></canvas></div>
+    <div id="inspectInfo"></div><div id="encounter" role="status"></div><div id="powerStatus"></div><div id="damageFx"></div><div id="damagePop"></div>
   <div id="navWrap"><div id="nav"><canvas id="radar" width="320" height="320"></canvas></div><div id="navHint"></div></div>
   <div id="map" hidden><div class="mapFrame"><canvas width="900" height="490"></canvas></div><div class="mapLegend">青色 / 橙色环线　52 / 108 米巴士　　青色箭头　你的位置　·　橙线　滑索　　白点　断桥　　黄线　跃降　　青线　跳板　　绿线　坡道</div></div>
   <div id="limbs"></div>
@@ -182,6 +182,7 @@
   </div>
   <div id="dropZones" aria-hidden="true">
     <div id="dropDiscard"><b>丢弃</b><small>松手丢弃</small></div>
+    <div id="dropDiscardR"><b>丢弃</b><small>松手丢弃</small></div>
     <div id="dropEquip"><b>松手装备</b><small>拖到上方装备区</small></div>
     <div id="dropBag"><b>移回背包</b><small>松手卸下 · 返回背包</small></div>
   </div>
@@ -230,13 +231,11 @@
 </dialog>
 <dialog id="devPanel" aria-labelledby="devTitle">
  <h2 id="devTitle">开发者模式</h2>
- <section id="devGate"><p>确认打开开发者面板并启用开发者模式？本局将不再记录接力成绩。</p>
- <div class="devActions"><button id="devCancel">取消</button><button id="devAccept">确认开启</button></div></section>
  <section id="devOptions" hidden>
              <div class="setting-row"><div class="settingText"><b>开发者模式</b><small>立即生效，关闭时恢复原背包与余额</small></div><div class="settingControl"><input id="developer" type="checkbox"></div></div>
             <div class="setting-row" hidden><div class="settingText"><b>开发者初始金币</b><small>下次开局生效</small></div><div class="settingControl"><input id="devCoins" aria-label="开发者初始金币" type="number" min="0" step="1" value="390"></div></div>
             <div class="setting-row" hidden><div class="settingText"><b>本局金币</b><small>即时调整，不改变下局初始金币</small></div><div class="settingControl"><input id="liveCoins" aria-label="本局金币" type="number" min="0" step="1"></div></div>
-            <div class="setting-row" hidden><div class="settingText"><b>飞行</b><small id="flightHint">V / LB 切换，关闭后恢复重力</small></div><div class="settingControl"><input id="devFlight" aria-label="开发者飞行" type="checkbox"></div></div>
+            <div class="setting-row" hidden><div class="settingText"><b>飞行</b><small id="flightHint">V / R3 切换，关闭后恢复重力</small></div><div class="settingControl"><input id="devFlight" aria-label="开发者飞行" type="checkbox"></div></div>
              <div class="setting-row"><div class="settingText"><b>开发者无敌</b><small>开发者局即时切换，逃生总时限仍有效</small></div><div class="settingControl"><input id="invincible" type="checkbox"></div></div>
  <div class="setting-row"><div class="settingText"><b>无限物品</b><small>使用不消耗，保留所有装备</small></div><div class="settingControl"><input id="infinite" type="checkbox" checked></div></div>
  <div class="devActions"><button id="devDone">返回</button></div></section>
@@ -261,7 +260,7 @@
           <section class="settingsPage" data-page="controls" hidden>
             <div class="groupTitle">视角与灵敏度</div>
             <div class="setting-row"><div class="settingText"><b>鼠标灵敏度</b></div><div class="settingControl"><input type="range" id="sens" min=".05" max="6" step=".05" value="1"></div></div>
-            <div class="setting-row"><div class="settingText"><b>手柄灵敏度</b></div><div class="settingControl"><input type="range" id="padSens" min=".05" max="6" step=".05" value="1"></div></div>
+            <div class="setting-row"><div class="settingText"><b>手柄灵敏度</b></div><div class="settingControl"><input type="range" id="padSens" min=".1" max="6" step=".1" value="2.5"></div></div>
             <div class="setting-row"><div class="settingText"><b>镜头晃动</b></div><div class="settingControl"><input type="checkbox" id="motion" checked></div></div>
             <div class="groupTitle">键位</div>
             <div class="bindHead"><span>操作</span><span>键鼠</span><span>手柄</span></div>

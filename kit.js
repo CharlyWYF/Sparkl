@@ -17,9 +17,14 @@ const glyphs={
  weapon:"M4 20l6-6M5 11l8 8M8 13l9-10h4v4L11 16M3 18l3 3",
  armor:"M4 4l5-2q3 5 6 0l5 2-2 6v10H6V10ZM9 11h6m-6 4h6",
  boots:"M5 3h9v10l7 3v4H4l1-9ZM6 8h6M4 17h13",
+ bootInsulated:"M5 3h9v10l7 3v2H4l1-8ZM4 16h13M9.6 5.6 7.4 9h2.4l-1.4 3.4",
  shield:"M12 2l9 4v6q-1 6-9 10-8-4-9-10V6ZM9 12l2 2 5-5",
  med:"M3 7h18v14H3ZM9 7V3h6v4m-3 3v8m-4-4h8",
  tool:"M3 8h18v12H3ZM9 8V4h6v4M3 12h18m-9-1v4",
+ bootSpeed:"M7 4h8v9l6 3v3H6l1-9ZM7 10 2 7l2.5 3.5L2 13l5 .5M3 18.5h3M2 15.5h3",
+ bootSpring:"M5 2h8v8l7 3v2H4l1-7ZM6 6h5M6 16.5h12M6 18.2q3-1.5 6 0t6 0M6 20.4q3-1.5 6 0t6 0",
+ grapple:"M12 2.6a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6M12 6.2V15M12 15c-5 0-8-2.5-8-6.5m8 6.5c5 0 8-2.5 8-6.5M4 8.5 2.8 11.4M4 8.5l3 .9M20 8.5l1.2 2.9M20 8.5l-3 .9",
+ screwdriver:"M9.5 2.5h5a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM12 10.5V18M9.8 21.5h4.4l-1.1-3.5h-2.2zM9.5 5h5",
  rope:"M14 4a8 8 0 1 0 6 8V3l-5 4m0 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7 18l-4 4",
  bag:"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M5 6h14v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM5 11h14M9 15h6",
  credit:"M12 2 3 7v10l9 5 9-5V7ZM15 9h-6v6h6",
@@ -34,7 +39,7 @@ let dragFns=[],dragJustEnded=0,bagDragCancel=null,bagCloseTimer=0;
 // Cards already in the right loadout panel can be dragged back to the left list to unequip.
 function startBagDrag(e,row){
  const info=dragFns[+row.dataset.drag];if(!info||(!info.primary&&!info.discard&&!info.craftAdd))return;
- const bag=$("bag"),gs=$("gearStatus"),bl=$("bagList"),disc=$("dropDiscard"),eq=$("dropEquip"),back=$("dropBag"),cz=$("craftZone");
+ const bag=$("bag"),gs=$("gearStatus"),bl=$("bagList"),disc=$("dropDiscard"),discR=$("dropDiscardR"),eq=$("dropEquip"),back=$("dropBag"),cz=$("craftZone");
  const fromGear=!!info.fromGear,slot=info.slot||"",canEquipHint=!!(info.primary&&!info.noEquip);
  const rect=row.getBoundingClientRect(),startX=e.clientX,startY=e.clientY;
  let ghost=null,card=null,started=false,tilt=0,lastX=startX,lastT=performance.now();
@@ -56,7 +61,8 @@ function startBagDrag(e,row){
  };
  const setHot=h=>{
    eq.classList.toggle("hot",h.eq);
-   disc.classList.toggle("hot",h.disc);
+   disc.classList.toggle("hot",h.discSide==="L");
+   if(discR)discR.classList.toggle("hot",h.discSide==="R");
    if(back)back.classList.toggle("hot",h.back);
    {const liveCz=craftEl();if(liveCz)liveCz.classList.toggle("hot",h.craft)}
    if(ghost){
@@ -70,16 +76,19 @@ function startBagDrag(e,row){
    const cr=liveCz?liveCz.getBoundingClientRect():null;
    const inCraft=!!(cr&&x>=cr.left-8&&x<=cr.right+8&&y>=cr.top-8&&y<=cr.bottom+8);
    const onCraft=!!(craftReady&&inCraft);
-   const onDisc=!!(info.discard&&moved&&x<=(disc.offsetWidth||110)&&y>=discTop);
+   const lw=disc.offsetWidth||120,rw=discR?discR.offsetWidth||120:0;
+   const onDisc=!!(info.discard&&moved&&y>=discTop&&(x<=lw||x>=innerWidth-rw));
+   const discSide=onDisc?(x<=lw?"L":"R"):"";
    const onBack=!!(fromGear&&info.primary&&!onDisc&&lr&&x>=lr.left-8&&x<=lr.right+8&&y>=lr.top-8&&y<=lr.bottom+8);
    const er=eqRect();
    const onEq=!!(!fromGear&&canEquipHint&&er&&!inCraft&&x>=er.left-8&&x<=er.right+8&&y>=er.top-8&&y<=er.bottom+8);
-   return {eq:onEq,back:onBack,disc:onDisc,craft:onCraft};
+   return {eq:onEq,back:onBack,disc:onDisc,discSide,craft:onCraft};
  };
  const cleanup=()=>{
    row.classList.remove("isDragging");
    bag.classList.remove("isDragging","canEquip","canDiscard","canCraft","canBack");
    eq.classList.remove("hot");disc.classList.remove("hot");
+   if(discR)discR.classList.remove("hot");
    if(back)back.classList.remove("hot");
    {const liveCz=craftEl();if(liveCz)liveCz.classList.remove("hot","dropReady")}
  };
@@ -100,6 +109,7 @@ function startBagDrag(e,row){
      const narrow=!!(gr&&gr.width>innerWidth*.52);
      discTop=fromGear?0:(narrow?Math.max(0,gr.bottom):0);
      disc.style.left=(-offX)+"px";disc.style.top=(discTop-offY)+"px";
+     if(discR){discR.style.right="auto";discR.style.left=(innerWidth-(discR.offsetWidth||120)-offX)+"px";discR.style.top=(discTop-offY)+"px";}
      if(fromGear&&back){
        const lr=bl?.getBoundingClientRect();
        if(lr){
@@ -184,19 +194,18 @@ function startBagDrag(e,row){
      g.style.opacity="0";
      setTimeout(()=>g.remove(),220);
      info.primary();
-     gs.classList.remove("equipBurst");void gs.offsetWidth;gs.classList.add("equipBurst");
-     setTimeout(()=>gs.classList.remove("equipBurst"),640);
      return;
    }
    if(h.disc&&info.discard){
-     const ox=x-startX,oy=y-startY;
+     const ox=x-startX,oy=y-startY,dir=h.discSide==="R"?1:-1;
      g.style.transition="transform .22s cubic-bezier(.35,.05,.35,1),opacity .22s ease-in";
-     g.style.transform="translate("+(ox-190)+"px,"+oy+"px) rotate(-16deg) scale(.5)";
+     g.style.transform="translate("+(ox+190*dir)+"px,"+oy+"px) rotate("+(dir>0?16:-16)+"deg) scale(.5)";
      g.style.opacity="0";
      setTimeout(()=>g.remove(),240);
      info.discard();
-     bag.classList.add("discardBurst");
-     setTimeout(()=>bag.classList.remove("discardBurst"),400);
+     const zone=dir>0?(discR||disc):disc;
+     zone.classList.add("burst");
+     setTimeout(()=>zone.classList.remove("burst"),400);
      return;
    }
    started=false;
@@ -313,17 +322,37 @@ function inventory(message=""){
  updateBagClose();
  const acts=[];
  const act=fn=>{acts.push(fn);return acts.length-1};
- const tag=a=>a?.eagle?'<i class="eagleTag" title="大隐藏">◆</i>':a?.gradient?'<i class="prismTag" title="渐变"></i>':"";
+ const tag=a=>a?.eagle?'<i class="eagleTag" title="大隐藏">◆</i>':"";
+ const gradCls=a=>a?.eagle?' eagleIco':a?.gradient?' prismIco':"";
+ // Armor icons are tinted by grade, ordered by current in-game damage reduction (protect):
+ // <13 normal (default), 13-16 white, 17-20 blue, 21-24 purple, 25-27 gold, 28+ iridescent
+ const armorCls=a=>{
+   if(!a||a.kind!=="armor")return "";
+   if(a.effect==="plate")return " armorRed";
+   const p=a.protect||0;
+   return p>=28?" armorPrism":p>=25?" armorGold":p>=21?" armorPurple":p>=17?" armorBlue":p>=13?" armorWhite":" normalIco";
+ };
+ // Ordinary (non-gradient, non-eagle) weapons and all boots share the dark slate normal background
+ const itemCls=a=>{
+   const c=armorCls(a);if(c)return c;
+   if(a?.gradient||a?.eagle)return gradCls(a);
+   if(a?.kind==="weapon"||a?.kind==="boots")return " normalIco";
+   if(a?.kind==="tool")return " armorWhite";
+   return "";
+ };
  const stats=a=>a?.power?"威力 "+a.power+" · "+a.reach+" m":a?.protect?"减伤 "+a.protect+"%":a?.desc||"";
  // Compact stats for bag cards: no attack reach / ammo / bound text
  const bagStats=a=>a?.power?"威力 "+a.power:a?.protect?"减伤 "+a.protect+"%":a?.desc||"";
- const glyph=a=>!a?"fist":a.power?weaponGlyph(a):a.kind;
+ const bootsGlyph=a=>a?.effect==="insulated"?"bootInsulated":a?.effect==="speed"?"bootSpeed":a?.effect==="spring"?"bootSpring":"boots";
+const toolGlyph=a=>a?.effect==="long"?"grapple":a?.effect==="repair"?"screwdriver":"tool";
+const glyph=a=>!a?"fist":a.power?weaponGlyph(a):a.kind==="tool"?toolGlyph(a):a.kind==="boots"?bootsGlyph(a):a.kind;
  const btn=(text,fn,kind="",off=false)=>l.infinite&&/^(丢弃|出售)/.test(text)?"":'<button type="button" class="'+kind+'" data-a="'+act(fn)+'"'+(off?" disabled":"")+'>'+text+'</button>';
- const row=({ico,name,meta="",actions="",drag=null,slot=null})=>{
+ const row=({ico,name,meta="",actions="",drag=null,slot=null,grad=""})=>{
    const ds=slot?' data-slot="'+slot+'"':'';
-   if(!drag)return '<div class="bRow"'+ds+'><span class="bIco">'+ico+'</span><span class="bMain"><b>'+name+'</b>'+(meta?'<small>'+meta+'</small>':'')+'</span>'+(actions?'<span class="bActs">'+actions+'</span>':'')+'</div>';
+   const ic='<span class="bIco'+(grad||'')+'">'+ico+'</span>';
+   if(!drag)return '<div class="bRow"'+ds+'>'+ic+'<span class="bMain"><b>'+name+'</b>'+(meta?'<small>'+meta+'</small>':'')+'</span>'+(actions?'<span class="bActs">'+actions+'</span>':'')+'</div>';
    const d=dragFns.push(drag)-1;
-   return '<div class="bRow bDragRow'+(drag.worn?' worn':'')+'"'+ds+' data-drag="'+d+'" tabindex="0"><span class="bIco">'+ico+'</span><span class="bMain"><b>'+name+'</b>'+(meta?'<small>'+meta+'</small>':'')+'</span>'+(actions?'<span class="bActs">'+actions+'</span>':'')+'</div>';
+   return '<div class="bRow bDragRow'+(drag.worn?' worn':'')+'"'+ds+' data-drag="'+d+'" tabindex="0">'+ic+'<span class="bMain"><b>'+name+'</b>'+(meta?'<small>'+meta+'</small>':'')+'</span>'+(actions?'<span class="bActs">'+actions+'</span>':'')+'</div>';
  };
  const sec=(title,rows,extra="")=>'<section class="bSec"><h3>'+title+extra+'</h3><div class="bRows">'+(rows.length?rows.join(""):'<p class="bEmpty">暂无</p>')+'</div></section>';
  const bind=()=>{
@@ -358,14 +387,14 @@ function inventory(message=""){
    const equipped=[];
    const g=l.gear;
    equipped.push(g
-     ?row({slot:"weapon",ico:icon(weaponGlyph(g)),name:g.name+tag(g),meta:bagStats(g),
+     ?row({slot:"weapon",grad:itemCls(g),ico:icon(weaponGlyph(g)),name:g.name+tag(g),meta:bagStats(g),
         drag:bagMode?{slot:"weapon",worn:true,fromGear:true,primaryLabel:"卸下",
           primary:()=>{l.gear=null;inventory("切换至徒手")},discard:drop(g)}:null})
      :emptySlot("fist","徒手","赤手空拳","weapon"));
    for(const [kind,label] of [["armor","护甲"],["boots","靴子"]]){
      const a=l[kind];
      equipped.push(a
-       ?row({slot:kind,ico:icon(kind),name:a.name+tag(a),meta:bagStats(a),
+       ?row({slot:kind,grad:itemCls(a),ico:icon(kind==="boots"?bootsGlyph(a):kind),name:a.name+tag(a),meta:bagStats(a),
           drag:bagMode?{slot:kind,worn:true,fromGear:true,primaryLabel:"卸下",
             primary:()=>{l[kind]=null;inventory("已卸下 "+a.name)},discard:drop(a)}:null})
        :emptySlot(kind,label,null,kind));
@@ -375,10 +404,10 @@ function inventory(message=""){
    if(bagMode){
      const slots=[0,1,2].map(i=>{
        const a=mats[i];
-       return a?'<button type="button" class="czSlot filled" data-rm="'+i+'" title="'+a.name+' · 点击移出"><span class="czIco">'+icon(weaponGlyph(a))+'</span></button>':'<span class="czSlot"><i>+</i></span>';
+       return a?'<button type="button" class="czSlot filled'+(a.gradient?' prismSlot':'')+'" data-rm="'+i+'" title="'+a.name+' · 点击移出"><span class="czIco">'+icon(weaponGlyph(a))+'</span></button>':'<span class="czSlot"><i>+</i></span>';
      }).join("");
      craftHtml='<div id="craftZone" class="bRow craftCard'+(mats.length?' has':'')+(mats.length>=3?' full':'')+'">'
-       +'<span class="bIco craftIco">'+icon("rope")+'<em class="craftCount">'+(l.ropes||0)+'</em></span>'
+       +'<span class="bIco craftIco'+((l.ropes||0)>0?' ropeGold':'')+'">'+icon("rope")+'<em class="craftCount">'+(l.ropes||0)+'</em></span>'
        +'<span class="bMain craftBody"><b class="craftTitle">合成绳索</b><span class="craftSlots">'+slots+'</span></span>'
        +'</div>';
    }
@@ -406,13 +435,13 @@ function inventory(message=""){
      inventory("已收纳 "+a.name);
    };
    const need=!free;
-   let html='<div class="bBanner"><span class="bIco">'+icon(glyph(item))+'</span><span class="bMain"><b>'+item.name+'</b><small>'+[stats(item),incoming.purchase?item.price+" 金币":""].filter(Boolean).join(" · ")+'</small></span>'+(incoming.purchase?btn("取消",()=>{incoming=null;chosenDrop=null;inventory()}):"")+'</div>';
+   let html='<div class="bBanner"><span class="bIco'+itemCls(item)+'">'+icon(glyph(item))+'</span><span class="bMain"><b>'+item.name+'</b><small>'+[stats(item),incoming.purchase?item.price+" 金币":""].filter(Boolean).join(" · ")+'</small></span>'+(incoming.purchase?btn("取消",()=>{incoming=null;chosenDrop=null;inventory()}):"")+'</div>';
    if(need){
      const options=[...l.weapons.filter(a=>!a.eagle),...l.equipment];
      for(const [kind,count,name] of [["med",l.packs,"急救包"],["shield",+l.shield,"能量护盾"],["rope",l.ropes,"牵引绳"],["kit",l.kits,"牵引组件"]])
        if(count)options.push({kind,name,desc:"持有 "+count+" · 每次一件",stack:true});
      html+=sec("选择一件物品替换",options.map(o=>row({
-       ico:icon(glyph(o)),name:o.name,meta:stats(o),
+       ico:icon(glyph(o)),name:o.name,meta:stats(o),grad:itemCls(o),
        actions:btn(incoming.purchase?"替换购入":"替换",()=>takeIncoming(o),"pri")
      })));
    }else html+='<p class="bEmpty">背包有空位，可直接领取。</p>';
@@ -428,7 +457,7 @@ function inventory(message=""){
  if(shopMode){
    let html="";
    const stockRows=shop.stock.map(a=>row({
-     ico:icon(glyph(a)),name:a.name+tag(a),meta:stats(a),
+     ico:icon(glyph(a)),name:a.name+tag(a),meta:stats(a),grad:itemCls(a),
      actions:btn("购买 · "+a.price,()=>{
        if(l.money<a.price)return inventory("余额不足");
        if(l.used>=l.limit){incoming={purchase:true,item:a};chosenDrop=null;inventory();return}
@@ -464,7 +493,7 @@ function inventory(message=""){
    html+='<section class="bSec"><h3>摇奖'+btn("摇奖 · 50",()=>startSpin(),"pri",l.money<50)+'</h3><div class="bRows bReels"><div id="reels"></div></div></section>';
    const mine=[];
    for(const a of [...l.weapons,...l.equipment])if(l.sellPrice(a))mine.push(row({
-     ico:icon(glyph(a)),name:a.name+tag(a),meta:stats(a),
+     ico:icon(glyph(a)),name:a.name+tag(a),meta:stats(a),grad:itemCls(a),
      actions:btn("出售 · "+l.sellPrice(a),()=>{l.sell(a);materials.clear();inventory("已售出 "+a.name)},"pri")+btn("丢弃",()=>{l.discard(a);materials.clear();inventory("已丢弃 "+a.name)},"danger")
    }));
    if(l.packs){
@@ -488,7 +517,7 @@ function inventory(message=""){
  for(const a of l.weapons){
    // 已手持的武器 / 已放入合成区的武器只在右侧显示
    if(a===l.gear||materials.has(a))continue;
-   weapons.push(row({ico:icon(weaponGlyph(a)),name:a.name+tag(a),meta:bagStats(a),
+   weapons.push(row({ico:icon(weaponGlyph(a)),name:a.name+tag(a),meta:bagStats(a),grad:itemCls(a),
      drag:{slot:"weapon",primaryLabel:"装备",
        primary:()=>{l.gear=a;inventory("已装备 "+a.name)},
        craftAdd:canCraft(a)?()=>{
@@ -510,7 +539,7 @@ function inventory(message=""){
        discard:a.eagle||l.infinite?null:()=>{l.discard(a);materials.delete(a);inventory("已丢弃 "+a.name)}}}));
  }
  // 护甲、靴子各占一列；工具不占装备槽，常驻显示在右侧装备栏
- const armorRow=a=>row({ico:icon(a.kind),name:a.name+tag(a),meta:stats(a),
+ const armorRow=a=>row({ico:icon(a.kind==="boots"?bootsGlyph(a):a.kind),name:a.name+tag(a),meta:stats(a),grad:itemCls(a),
    drag:{slot:a.kind,primaryLabel:"装备",primary:()=>{l[a.kind]=a;inventory("已装备 "+a.name)},
      discard:l.infinite?null:()=>{l.discard(a);inventory("已丢弃 "+a.name)}}});
  const armorRows=l.equipment.filter(a=>a.kind==="armor"&&l[a.kind]!==a).map(armorRow);
@@ -521,7 +550,7 @@ function inventory(message=""){
    if(a.effect==="repair"){label="使用";fn=()=>inventory(l.useRepair(a)?"通道已修复":"请靠近断裂的梯子或楼梯")}
    else if(a.effect==="long"){label="说明";fn=()=>inventory("关闭背包，按 G 发射 120 m 牵引器")}
    else fn=()=>inventory(a.name+(a.desc?" · "+a.desc:""));
-   return row({ico:icon("tool"),name:a.name+tag(a),meta:a.desc||"工具",
+   return row({ico:icon(toolGlyph(a)),name:a.name+tag(a),meta:a.desc||"工具",grad:itemCls(a),
      drag:{noEquip:true,primaryLabel:label,primary:fn,discard:l.infinite?null:()=>{l.discard(a);inventory("已丢弃 "+a.name)}}});
  });
  list.className="bagMode";list.innerHTML=sec("手持",weapons)+sec("护甲",armorRows)+sec("靴子",bootRows)+sec("工具",toolRows);
@@ -576,8 +605,10 @@ function padMenus(pad){
  if(now.some(Boolean)||pad.axes.some(x=>Math.abs(x)>.25)){
    if(!padMode){padMode=true;document.body.classList.add("padMode");if($("bag").open)updateBagClose()}
  }
- if(panel.open){if(now[padBindings.map]&&press(padBindings.inspect))closeDeveloper();else devPad(press);return}
- if(!infoOpen()&&now[padBindings.map]&&press(padBindings.inspect)){openDeveloper();return}
+ // Developer panel combo: press both physical stick clicks (L3 + R3) together, either order.
+ const devCombo=()=>!!((now[10]&&!last[10]&&now[11])||(now[11]&&!last[11]&&now[10]));
+ if(panel.open){if(devCombo())closeDeveloper();else devPad(press);return}
+ if(!infoOpen()&&devCombo()){openDeveloper();return}
  function infoOpen(){return $("settingsOverlay").open||$("info").open}
  if($("settingsOverlay").open){
    // The settings overlay uses fixed UI controls so a rebound game button

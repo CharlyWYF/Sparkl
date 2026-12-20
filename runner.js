@@ -343,11 +343,11 @@ class Run {
   }
   launch(){
     if(this.mode?.type==="rope"){this.releaseRope();return}
-    if(this.mode)return;
+    if(this.mode){this.event("ropeFail");return}
     const l=this.life;
-    if(!l.ropes&&!l.long)return this.say("绳索不足 · 打开背包合成");
+    if(!l.ropes&&!l.long){this.say("绳索不足 · 打开背包合成");this.event("ropeFail");return}
     const a=this.anchor();
-    if(!a)return this.say("请瞄准 "+(l.long?120:80)+" 米内的建筑面或空中巴士");
+    if(!a){this.say("请瞄准 "+(l.long?120:80)+" 米内的建筑面或空中巴士");this.event("ropeFail");return}
     if(!l.infinite){
       if(l.long)l.equipment.splice(l.equipment.indexOf(l.long),1);else l.ropes--;
     }
@@ -892,15 +892,15 @@ const PAD_ACTIONS=[
  {id:"right",label:"右移",key:"KeyD",button:15},
  {id:"jump",label:"跳跃 / 翻越",key:"Space",button:0},
  {id:"crouch",label:"下蹲 / 滑铲",key:"KeyC",button:1},
- {id:"interact",label:"交互 / 抓沿",key:"KeyE",button:2},
- {id:"inspect",label:"武器检视",key:"KeyR",button:11},
-  {id:"melee",label:"破窗 / 近战",key:"KeyF",button:3},
- {id:"fly",label:"切换飞行",key:"KeyV",button:4},
- {id:"heal",label:"使用急救包",key:"KeyH",button:5},
- {id:"grapple",label:"发射牵引绳",key:"KeyG",button:7},
+ {id:"interact",label:"交互 / 抓沿",key:"KeyE",button:5},
+ {id:"inspect",label:"武器检视",key:"KeyR",button:2},
+  {id:"melee",label:"破窗 / 近战",key:"KeyF",button:7},
+ {id:"fly",label:"切换飞行",key:"KeyV",button:11},
+ {id:"heal",label:"使用急救包",key:"KeyH",button:4},
+ {id:"grapple",label:"发射牵引绳",key:"KeyG",button:6},
  {id:"map",label:"查看城市地图",key:"KeyM",button:8},
  {id:"sprint",label:"按住疾跑",key:"ShiftLeft",button:10},
- {id:"bag",label:"背包 / 装备",key:"KeyB",button:6},
+ {id:"bag",label:"背包 / 装备",key:"KeyB",button:3},
  {id:"pause",label:"暂停",key:"Start",button:9}
 ];
 const PAD_BINDINGS_KEY="highwater.padBindings.v1";
@@ -911,6 +911,13 @@ try{
    const v=saved[a.id];
    if(Number.isInteger(v)&&v>=0&&v<=16)padBindings[a.id]=v;
  }
+ // Migrate the old defaults where X toggled flight and R3 inspected the weapon.
+ try{
+   if(!localStorage.getItem("highwater.padBindings.v2")){
+     if(padBindings.fly===2&&padBindings.inspect===11){padBindings.fly=11;padBindings.inspect=2;localStorage.setItem(PAD_BINDINGS_KEY,JSON.stringify(padBindings))}
+     localStorage.setItem("highwater.padBindings.v2","1");
+   }
+ }catch{}
 }catch{}
 // Rebinding a button already in use swaps the two actions instead of leaving
 // two actions on one button.
@@ -924,10 +931,10 @@ function setPadBinding(id,button){
 // Keyboard/mouse bindings translate physical input into the stable codes the
 // simulation already uses, so gameplay logic never needs to change.
 const KEY_ACTIONS=[
- {id:"forward",label:"前进",key:"KeyW",codes:["KeyW"]},
- {id:"back",label:"后退",key:"KeyS",codes:["KeyS"]},
- {id:"left",label:"左移",key:"KeyA",codes:["KeyA"]},
- {id:"right",label:"右移",key:"KeyD",codes:["KeyD"]},
+ {id:"forward",label:"前进",key:"KeyW",codes:["KeyW"],fixed:true},
+ {id:"back",label:"后退",key:"KeyS",codes:["KeyS"],fixed:true},
+ {id:"left",label:"左移",key:"KeyA",codes:["KeyA"],fixed:true},
+ {id:"right",label:"右移",key:"KeyD",codes:["KeyD"],fixed:true},
  {id:"jump",label:"跳跃 / 翻越",key:"Space",codes:["Space"]},
  {id:"crouch",label:"下蹲 / 滑铲",key:"KeyC",codes:["KeyC","ControlLeft","ControlRight","KeyQ"]},
  {id:"interact",label:"交互 / 抓沿",key:"KeyE",codes:["KeyE"]},
@@ -939,7 +946,7 @@ const KEY_ACTIONS=[
  {id:"map",label:"查看城市地图",key:"KeyM",codes:["KeyM"]},
  {id:"sprint",label:"按住疾跑",key:"ShiftLeft",codes:["ShiftLeft","ShiftRight"]},
  {id:"bag",label:"背包 / 装备",key:"KeyB",codes:["KeyB","KeyI"]},
- ...["Up","Down","Left","Right"].map((d,i)=>({id:"look"+d,label:["视角向上","视角向下","视角向左","视角向右"][i],key:"Arrow"+d,codes:["Arrow"+d]})),
+ ...["Up","Down","Left","Right"].map((d,i)=>({id:"look"+d,label:["视角向上","视角向下","视角向左","视角向右"][i],key:"Arrow"+d,codes:["Arrow"+d],fixed:true})),
  {id:"shorten",label:"收绳 / 飞行加速",key:"KeyZ",codes:["KeyZ"]},
  {id:"lengthen",label:"放绳 / 飞行减速",key:"KeyX",codes:["KeyX"]},
  {id:"developer",label:"开发者面板",key:"F2",codes:["F2"]},
@@ -1126,8 +1133,9 @@ class Survival extends Expedition {
    if(!this.hp){this.r.end="dead";this.reason=reason}
  }
  heal(){
-   if(this.hp===100||!this.packs)return this.r.say(this.packs?"生命值已满":"未持有急救包");
-   this.hp=Math.min(100,this.hp+50);if(!this.infinite)this.packs--;this.r.say("已包扎");this.r.event("step");
+   if(!this.packs&&!this.infinite){this.r.say("未持有急救包");this.r.event("healEmpty");return}
+   if(this.hp===100){this.r.say("生命值已满");this.r.event("healFull");return}
+   this.hp=Math.min(100,this.hp+50);if(!this.infinite)this.packs--;this.r.say("已包扎");this.r.event("step");this.r.event("heal");
  }
  landing(drop,duck){
    const r=this.r,p=r.p;
