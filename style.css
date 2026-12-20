@@ -2617,3 +2617,252 @@ body.bagOpen #loadoutCenter{translate:0 28px}
 @media(max-width:760px),(max-height:550px){
   #hud.inspecting #inspectInfo{padding:6px 11px;border-radius:10px;font-size:12px;transform:translateX(-50%) perspective(760px) rotateX(11deg) scaleX(1.05)}
 }
+
+/* ===== Store v84: supply station & slot machine get separate two-pane views — machine on the left, backpack cards on the right, no equipped info ===== */
+#bag.machine #gearStatus{display:none}
+#bag.machine .bagPadHint{display:none}
+#bag.machine .bBody{grid-template-rows:minmax(0,1fr);gap:0}
+#bag.machine #bagList{grid-area:1/1}
+#bagList.storeMode,#bagList.slotsMode{
+  grid-template-columns:minmax(0,max-content) minmax(0,max-content);
+  justify-content:center;
+  gap:clamp(24px,3vw,64px);
+  height:100%;min-height:0;overflow:hidden;align-content:stretch;
+}
+#bagList.storeMode .mPane,#bagList.slotsMode .mPane{
+  display:flex;flex-direction:column;min-width:0;min-height:0;gap:12px;
+}
+#bagList.storeMode .mPane>.bSec,#bagList.slotsMode .mPane>.bSec{
+  flex:1 1 auto;min-height:0;min-width:0;display:flex;flex-direction:column;
+}
+#bagList.storeMode .mPane .bRows,#bagList.slotsMode .mPane .bRows{
+  flex:1 1 auto;min-height:0;overflow-y:auto;
+  display:grid;grid-template-columns:repeat(2,minmax(0,var(--bagCardW)));gap:10px;
+  align-content:start;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent;
+}
+/* machine side: a single column (slot machine sizes to its own reels) */
+#bagList.storeMode .mPane:first-child .bRows{grid-template-columns:minmax(0,var(--bagCardW))}
+#bagList.slotsMode .mPane:first-child .bRows{grid-template-columns:minmax(0,max-content)}
+#bagList.storeMode .mPane .bRows .bRow,#bagList.slotsMode .mPane .bRows .bRow{width:100%;margin:0}
+#bagList.slotsMode .mReels{flex:0 0 auto}
+#bagList.slotsMode .mReels .bRows{flex:none;overflow:visible;justify-content:center}
+#bag.machine #reels .machine{flex-wrap:wrap}
+@media(max-width:920px){
+  #bag.machine .window{width:92px;height:64px}
+  #bag.machine .window span,.machine .window div{font:900 42px/64px "Sparkl Mono","Sparkl Sans",Arial}
+}
+@media(max-width:780px){
+  #bagList.storeMode,#bagList.slotsMode{grid-template-columns:minmax(0,1fr);overflow-y:auto}
+  #bagList.storeMode .mPane>.bSec,#bagList.slotsMode .mPane>.bSec{flex:none;min-height:0}
+  #bagList.storeMode .mPane .bRows,#bagList.slotsMode .mPane .bRows{overflow:visible;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+
+/* ===== Store v85: machine cards match backpack card size and are dragged instead of buttoned ===== */
+#bag.machine .mHint{
+  margin-left:10px;font:600 10.5px/1.2 var(--mono);letter-spacing:.08em;
+  color:rgba(214,233,242,.5);white-space:nowrap;
+}
+#bag.machine .mPane .bSec h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+@media(max-width:780px){
+  #bag.machine .mPane .bRows{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ===== Store v86: shelf stays one column, backpack cards tile in two columns ===== */
+@media(max-width:780px){
+  #bagList.storeMode .mPane:first-child .bRows{grid-template-columns:minmax(0,var(--bagCardW))}
+  #bagList.slotsMode .mPane:first-child .bRows{grid-template-columns:minmax(0,max-content)}
+  #bagList.storeMode .mPane:last-child .bRows,#bagList.slotsMode .mPane:last-child .bRows{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ===== Store v87: shelf cards get a gold price chip and a slightly wider column; slot machine shows only the machine ===== */
+#bag .bPrice{
+  margin-left:auto;flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;
+  padding:4px 10px;border-radius:99px;white-space:nowrap;
+  background:linear-gradient(135deg,rgba(255,214,130,.26),rgba(176,124,32,.16));
+  box-shadow:inset 0 0 0 1px rgba(255,206,120,.42),0 2px 10px rgba(0,0,0,.28);
+  font:800 12.5px/1 var(--mono);color:#ffd58a;
+  text-shadow:0 1px 4px rgba(0,0,0,.6);
+}
+#bag .bPrice svg{width:14px;height:14px;flex:0 0 auto;stroke:#ffd58a;filter:drop-shadow(0 0 6px rgba(255,190,90,.45))}
+#bag .bPrice b{font-weight:900;letter-spacing:.02em}
+#bagList.storeMode .mPane:first-child .bRows{grid-template-columns:minmax(0,calc(var(--bagCardW) + 56px))}
+#bagList.slotsMode{grid-template-columns:minmax(0,max-content);justify-content:center}
+#bagList.slotsMode .mPane{width:max-content}
+
+/* ===== Store v89: sell value on machine backpack cards uses a matching silver chip ===== */
+#bag .bPrice.sell{
+  background:linear-gradient(135deg,rgba(226,239,250,.24),rgba(132,152,176,.16));
+  box-shadow:inset 0 0 0 1px rgba(214,228,242,.46),0 2px 10px rgba(0,0,0,.28);
+  color:#e4edf7;
+  text-shadow:0 1px 4px rgba(0,0,0,.62);
+}
+#bag .bPrice.sell svg{stroke:#dbe7f3;filter:drop-shadow(0 0 6px rgba(200,222,245,.45))}
+#bag .bPrice.sell{padding:3px 7px;gap:4px;font-size:11.5px}
+#bag .bPrice.sell svg{width:12px;height:12px}
+
+/* ===== Store v90: reserve glow room around machine card viewports, same idea as bag v46, so the gamepad focus zoom/outline is never clipped ===== */
+#bagList.storeMode,#bagList.slotsMode{overflow:visible}
+#bagList.storeMode .mPane .bRows,#bagList.slotsMode .mPane .bRows{
+  padding:14px 18px;
+  margin:-14px -18px;
+}
+#bagList.storeMode .mPane>.bSec,#bagList.slotsMode .mPane>.bSec{overflow:visible}
+@media(max-width:780px){
+  #bagList.storeMode,#bagList.slotsMode{overflow-y:auto;overflow-x:hidden;padding:14px 16px;margin:-14px -16px}
+  #bagList.storeMode .mPane .bRows,#bagList.slotsMode .mPane .bRows{
+    padding:0;margin:0;
+  }
+}
+
+/* ===== Store v91: bigger machine section titles; restock button carries a coin icon, sits at the row's right edge; gamepad legend for machine views; drop the drag hint text ===== */
+#bag.machine .mPane .bSec>h3{
+  font-size:16px;letter-spacing:.18em;color:rgba(232,245,255,.9);
+  padding:0 2px 11px;margin-bottom:12px;
+}
+#bag.machine .mPane .bSec>h3 button{
+  display:inline-flex;align-items:center;gap:5px;margin-left:auto;
+  padding:6px 13px;font-size:12px;
+}
+#bag.machine .mPane .bSec>h3 button svg{
+  width:13px;height:13px;flex:0 0 auto;fill:none;
+  stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;
+}
+.machinePadHint{display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px clamp(12px,1.6vw,22px);color:rgba(214,233,242,.72);font:600 11.5px/1.4 var(--mono);letter-spacing:.04em}
+.machinePadHint>span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.machinePadHint .padSlot{margin:0}
+.machinePadHint .padGlyph.icon.inline{height:1.7em;vertical-align:0;margin:0}
+#bag.machine:has(#bagList.storeMode) .storePadHint,
+#bag.machine:has(#bagList.slotsMode) .slotsPadHint{display:flex}
+@media(max-width:640px),(max-height:520px){
+  #bag.machine .mPane .bSec>h3{font-size:14px}
+  .machinePadHint{font-size:10px;gap:4px 10px}
+  .machinePadHint .padGlyph.icon.inline{height:1.45em}
+}
+
+/* ===== Store v92: backpack cards on the right match the wider shelf card width ===== */
+#bagList.storeMode .mPane:last-child .bRows{grid-template-columns:repeat(2,minmax(0,calc(var(--bagCardW) + 56px)))}
+@media(max-width:780px){
+  #bagList.storeMode .mPane:last-child .bRows{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ===== Store v93: roomier slot cabinet; price chip under the machine replaces the spin button ===== */
+#bagList.slotsMode .mPane.mSlots{width:min(640px,86vw);max-width:100%}
+#bagList.slotsMode .mSlots .bSec>.bRows{padding:0;margin:0;display:block;overflow:visible}
+#bagList.slotsMode #reels{
+  padding:26px 12px 28px;border-radius:20px;
+  background:radial-gradient(ellipse at 50% 30%,rgba(24,52,74,.55),rgba(0,0,0,.34));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),inset 0 1px 0 rgba(255,255,255,.08);
+}
+#bag.machine #reels .machine{gap:16px;padding:14px 0 10px}
+#bag.machine #reels .leverCol{display:flex;flex-direction:column;align-items:center;flex:0 0 auto}
+#bag.machine #reels .machine .lever{scale:1.2}
+#bag.machine .window{width:140px;height:100px;border-radius:10px}
+#bag.machine .window span,#bag.machine .window div{font:900 66px/100px "Sparkl Mono","Sparkl Sans",Arial}
+#bag #reels strong{margin-top:18px;font-size:15px}
+.slotCost{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  margin:10px 0 2px;font:900 22px/1 var(--mono);color:#ffe3a3;letter-spacing:.02em;
+  text-shadow:0 1px 6px rgba(0,0,0,.65);
+}
+.slotCost svg{
+  width:23px;height:23px;flex:0 0 auto;fill:none;stroke:#ffd37c;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 8px rgba(255,190,90,.5));
+}
+@media(max-width:920px){
+  #bagList.slotsMode .mPane.mSlots{width:min(520px,88vw)}
+  #bag.machine .window{width:108px;height:78px}
+  #bag.machine .window span,#bag.machine .window div{font:900 50px/78px "Sparkl Mono","Sparkl Sans",Arial}
+  #bag.machine #reels .machine{gap:12px}
+  #bag.machine #reels .machine .lever{scale:1.08}
+}
+@media(max-width:780px){
+  #bagList.slotsMode .mPane.mSlots{width:min(460px,92vw)}
+  #bag.machine .window{width:86px;height:62px}
+  #bag.machine .window span,#bag.machine .window div{font:900 40px/62px "Sparkl Mono","Sparkl Sans",Arial}
+  #bag.machine #reels .machine{gap:10px;flex-wrap:nowrap}
+  #bag.machine #reels .machine .lever{scale:1;margin-left:0}
+}
+
+/* ===== Store v96: slot machine rewards play the chest loot pop inside the open machine dialog ===== */
+.lootPop.lootInBag{z-index:80}
+
+/* ===== Store v97: slot heading shows the live wallet on its right; spin cost sits in its own gold capsule; wallet numbers roll like the HUD counter ===== */
+#bag .coinAmt{
+  display:inline-block;transform-origin:100% 50%;backface-visibility:hidden;
+  transition:transform .3s cubic-bezier(.22,.9,.3,1.06),color .2s ease,text-shadow .2s ease;
+}
+#bag .coinAmt.coinRoll{
+  transform:scale(1.28);color:#fff6da;
+  text-shadow:0 0 10px rgba(255,214,130,.78),0 0 20px rgba(255,180,80,.36),0 1px 5px rgba(0,0,0,.7);
+}
+#bag.machine .slotBank{
+  margin-left:auto;display:inline-flex;align-items:center;gap:6px;
+  padding:5px 12px;border-radius:999px;white-space:nowrap;
+  background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.13);
+  font:900 14px/1 var(--mono);letter-spacing:.04em;color:#ffd98c;
+  text-shadow:0 1px 4px rgba(0,0,0,.55);
+}
+#bag.machine .slotBank svg{
+  width:15px;height:15px;flex:0 0 auto;fill:none;stroke:#ffce76;stroke-width:1.9;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+#bag .slotCost{
+  width:fit-content;margin:12px auto 2px;padding:8px 20px;border-radius:999px;gap:7px;
+  font-size:19px;letter-spacing:.03em;
+  background:linear-gradient(135deg,rgba(255,206,120,.2),rgba(160,110,30,.12));
+  box-shadow:inset 0 0 0 1px rgba(255,206,120,.45),0 4px 14px rgba(0,0,0,.28);
+}
+#bag .slotCost svg{width:19px;height:19px}
+@media(max-width:640px),(max-height:520px){
+  #bag.machine .slotBank{font-size:12.5px;padding:4px 10px}
+  #bag .slotCost{font-size:16px;padding:6px 16px}
+  #bag .slotCost svg{width:16px;height:16px}
+}
+@media(prefers-reduced-motion:reduce){
+  #bag .coinAmt{transition:none}
+  #bag .coinAmt.coinRoll{transform:none}
+}
+
+/* ===== Store v100: spin cost moves inside the machine right under the lever; wallet readout loses its pill and doubles in size ===== */
+#bag.machine .slotBank{
+  padding:0;border-radius:0;background:none;box-shadow:none;
+  gap:8px;font-size:28px;font-weight:900;letter-spacing:.02em;color:#ffd98c;
+  text-shadow:0 2px 8px rgba(0,0,0,.55);
+}
+#bag.machine .slotBank svg{width:29px;height:29px;stroke-width:1.85}
+#bag #reels .slotCost{margin:18px 0 0}
+#bag #reels strong{margin-top:0}
+@media(max-width:640px),(max-height:520px){
+  #bag.machine .slotBank{font-size:22px;gap:5px}
+  #bag.machine .slotBank svg{width:23px;height:23px}
+  #bag #reels .slotCost{margin:12px 0 0}
+}
+
+/* ===== Bag v104: plain backpack panels unfold out of the bottom-right bag icon ===== */
+#bag.unfold[open]:not(.machine):not(.closing) .bHead{animation:bagPanelIn .44s cubic-bezier(.16,1,.3,1) both}
+#bag.unfold[open]:not(.machine):not(.closing) #bagList{animation:bagPanelIn .48s cubic-bezier(.16,1,.3,1) .04s both}
+#bag.unfold[open]:not(.machine):not(.closing) #gearStatus{animation:bagPanelIn .48s cubic-bezier(.16,1,.3,1) .07s both}
+#bag.unfold[open]:not(.machine):not(.closing) .bFoot{animation:bagPanelIn .42s cubic-bezier(.16,1,.3,1) .09s both}
+@keyframes bagPanelIn{
+  from{opacity:0;transform:translate3d(var(--bx,0px),var(--by,0px),0) scale(.86)}
+  to{opacity:1;transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  #bag.unfold[open] .bHead,#bag.unfold[open] #bagList,#bag.unfold[open] #gearStatus,#bag.unfold[open] .bFoot{animation:none}
+}
+
+/* ===== Bag v105: closing folds the plain backpack panels back into the bottom-right bag icon ===== */
+#bag.closing:not(.machine){animation:bagOut .16s ease-in .11s both}
+#bag.closing:not(.machine)::backdrop{animation:bagBackOut .16s ease-in .11s both}
+#bag.closing:not(.machine) .bHead,
+#bag.closing:not(.machine) #bagList,
+#bag.closing:not(.machine) #gearStatus,
+#bag.closing:not(.machine) .bFoot{animation:bagPanelOut .25s cubic-bezier(.5,0,.9,.45) both}
+@keyframes bagPanelOut{
+  from{opacity:1;transform:none}
+  to{opacity:0;transform:translate3d(var(--bx,0px),var(--by,0px),0) scale(.86)}
+}
+@media(prefers-reduced-motion:reduce){
+  #bag.closing:not(.machine) .bHead,#bag.closing:not(.machine) #bagList,#bag.closing:not(.machine) #gearStatus,#bag.closing:not(.machine) .bFoot{animation:none}
+}

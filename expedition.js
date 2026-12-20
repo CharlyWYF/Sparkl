@@ -198,7 +198,7 @@ class Expedition {
    }
    const a=catalog(this.pick(this.shield?["med","kit"]:["shield","med","kit"]));
    if(!this.take(a))shop.pending={reward:a};
-   return {symbol:{shield:5,med:6,kit:7}[a.kind],label:a.name};
+   return {symbol:{shield:5,med:6,kit:7}[a.kind],label:a.name,item:a};
  }
  // The same insulating mats drive the render, radar and foot contact.
  // The main aisle is kept clear by the floor planner. Neighbouring mats

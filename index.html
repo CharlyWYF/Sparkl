@@ -188,6 +188,8 @@
   </div>
   <div class="bFoot">
     <div class="bagPadHint" aria-hidden="true"><span><span class="padSlot" data-pad-extra="dpad"></span>选择卡片</span><span><span class="padSlot" data-pad-index="0"></span>装备 / 卸下</span><span><span class="padSlot" data-pad-index="3"></span>加入合成</span><span><span class="padSlot" data-pad-index="2"></span>丢弃</span></div>
+    <div class="machinePadHint storePadHint" aria-hidden="true"><span><span class="padSlot" data-pad-extra="dpad"></span>选择卡片</span><span><span class="padSlot" data-pad-index="0"></span>购买 / 出售</span><span><span class="padSlot" data-pad-index="2"></span>丢弃</span><span><span class="padSlot" data-pad-index="1"></span>关闭</span></div>
+    <div class="machinePadHint slotsPadHint" aria-hidden="true"><span><span class="padSlot" data-pad-extra="dpad"></span>选择</span><span><span class="padSlot" data-pad-index="0"></span>摇奖</span><span><span class="padSlot" data-pad-index="1"></span>关闭</span></div>
     <div class="bOps"><button id="packUse"></button><button id="craft">合成绳索</button></div>
   </div>
 </dialog>
@@ -236,6 +238,7 @@
             <div class="setting-row" hidden><div class="settingText"><b>开发者初始金币</b><small>下次开局生效</small></div><div class="settingControl"><input id="devCoins" aria-label="开发者初始金币" type="number" min="0" step="1" value="390"></div></div>
             <div class="setting-row" hidden><div class="settingText"><b>本局金币</b><small>即时调整，不改变下局初始金币</small></div><div class="settingControl"><input id="liveCoins" aria-label="本局金币" type="number" min="0" step="1"></div></div>
             <div class="setting-row" hidden><div class="settingText"><b>飞行</b><small id="flightHint">V / R3 切换，关闭后恢复重力</small></div><div class="settingControl"><input id="devFlight" aria-label="开发者飞行" type="checkbox"></div></div>
+            <div class="setting-row" id="devTeleportRow" hidden><div class="settingText"><b>传送到折线建筑 30F</b><small>中央商务区 · 回字天井</small></div><div class="settingControl"><button id="devTeleport" type="button">传送</button></div></div>
              <div class="setting-row"><div class="settingText"><b>开发者无敌</b><small>开发者局即时切换，逃生总时限仍有效</small></div><div class="settingControl"><input id="invincible" type="checkbox"></div></div>
  <div class="setting-row"><div class="settingText"><b>无限物品</b><small>使用不消耗，保留所有装备</small></div><div class="settingControl"><input id="infinite" type="checkbox" checked></div></div>
  <div class="setting-row"><div class="settingText"><b>显示碰撞框 · Hitbox</b><small>青色实体　黄色斜面　红色可破坏物</small></div><div class="settingControl"><input id="hitbox" aria-label="显示碰撞框" type="checkbox"></div></div>

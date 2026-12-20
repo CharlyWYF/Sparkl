@@ -559,8 +559,28 @@ function syncCoinRows(){
  $("devCoins").closest(".setting-row").hidden=!$("developer").checked;
  $("devFlight").closest(".setting-row").hidden=!live;
  $("devFlight").checked=run.flying;
+ $("devTeleportRow").hidden=!live||!teleportTarget();
  $("liveCoins").closest(".setting-row").hidden=!live;
  if(live)$("liveCoins").value=run.life.money;
+}
+function teleportTarget(){
+ const b=world.buildings.find(b=>b.zone===4&&b.owner?.zh==="折线建筑");
+ if(!b)return null;
+ const level=29;
+ return {b,x:b.x,z:b.z,y:level*4,level};
+}
+function devTeleport(){
+ if(!run||run.extraction||(state!=="pause"&&state!=="dev"))return;
+ const t=teleportTarget();if(!t)return;
+ const p=run.p;
+ run.flying=false;
+ Object.assign(p,{x:t.x,z:t.z,y:t.y,vx:0,vy:0,vz:0,ground:true,yaw:-Math.PI/2,pitch:.045,slide:0,wall:0,wallTime:0,wallLock:0,glide:false,roll:0,land:0,stride:0,bob:0,coyote:0,eye:1.61,hit:0,track:null,kickTime:0,wallEnded:false});
+ Object.assign(run,{mode:null,near:null,glass:null,inspect:null,keys:{},pad:{},jump:0,use:false,punch:false,stun:0,fallPeak:null,wet:0,action:"",toast:"",toastTime:0});
+ const l=run.life;
+ if(l){l.trial=null;l.alarm=null;l.hunter=null;l.b=null;l.nextQuery=0;l.hurt=0;l.attack=0;l.room=null}
+ dirty=true;
+ $("devFlight").checked=false;
+ closeDeveloper();
 }
 function setDeveloperFlight(active){
  if(run.flying!==active)run.toggleFlight();
@@ -580,6 +600,7 @@ function applyDeveloper(){
  syncCoinRows();
 }
 $("devDone").onclick=closeDeveloper;
+$("devTeleport").onclick=devTeleport;
 $("devOpen").onclick=openDeveloper;
 panel.oncancel=e=>{e.preventDefault();closeDeveloper()};
 $("developer").onchange=applyDeveloper;
@@ -615,14 +636,22 @@ for(const id of ["devCoins","liveCoins"]){
 }
 choose(selected);
 const slotPulse={med:0,rope:0},slotShake={med:0,rope:0},slotSwap={bag:0};
-const coinRoll={shown:null,from:0,to:0,start:0,dur:0,raf:0};
+const coinRoll={shown:null,from:0,to:0,start:0,dur:0,raf:0,hold:false};
+function holdCoinDisplay(value){
+ if(coinRoll.raf){cancelAnimationFrame(coinRoll.raf);coinRoll.raf=0}
+ coinRoll.hold=true;coinRoll.shown=value;
+ const el=$("coinNum");if(el){el.classList.remove("coinRoll");el.textContent=value}
+}
+function releaseCoinDisplay(){coinRoll.hold=false}
 function setCoin(value){
  const el=$("coinNum");
  if(!el)return;
+ if(coinRoll.hold)return;
  const calm=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
  if(coinRoll.raf&&value===coinRoll.to)return;
+ if(coinRoll.shown===value)return;
  if(calm&&coinRoll.raf){cancelAnimationFrame(coinRoll.raf);coinRoll.raf=0;el.classList.remove("coinRoll")}
- if(coinRoll.shown===null||value<=coinRoll.shown||calm){
+ if(coinRoll.shown===null||calm){
    if(coinRoll.raf){cancelAnimationFrame(coinRoll.raf);coinRoll.raf=0}
    coinRoll.shown=value;
    el.classList.remove("coinRoll");
@@ -632,7 +661,7 @@ function setCoin(value){
  coinRoll.from=coinRoll.shown;
  coinRoll.to=value;
  coinRoll.start=performance.now();
- coinRoll.dur=Math.min(720,400+Math.log10(value-coinRoll.from+1)*120);
+ coinRoll.dur=Math.min(720,400+Math.log10(Math.abs(value-coinRoll.from)+1)*120);
  cancelAnimationFrame(coinRoll.raf);
  el.classList.remove("coinRoll");
  void el.offsetWidth;
@@ -782,7 +811,7 @@ function lootTarget(a){
  if(a.kind==="rope")return slot("rope")||{x:w*.58,y:h*.86};
  return spot(document.querySelector("#bagCorner .bcMark"))||{x:w-62,y:h-62};
 }
-function lootPop(a,onLand){
+function lootPop(a,onLand,opt={}){
  if(!a)return;
  let cls=" lootNormal",ico=icon("weapon"),label=a.name||"";
  if(a.kind==="cash"){cls=" lootCash";ico=icon("credit");label="+"+(a.coins||0)+" 金币"}
@@ -794,16 +823,18 @@ function lootPop(a,onLand){
  }else if(a.kind==="boots"){cls=" lootNormal";ico=icon(a.effect==="insulated"?"bootInsulated":a.effect==="speed"?"bootSpeed":a.effect==="spring"?"bootSpring":"boots")}
  else if(a.kind==="tool"){cls=" lootWhite";ico=icon(toolGlyph(a))}
  else if(a.kind==="med"){cls=" lootWhite";ico=icon("med")}
+ else if(a.kind==="kit"){cls=" lootWhite";ico=icon("tool")}
  else if(a.kind==="shield"){cls=" lootBlue";ico=icon("shield")}
  else ico=icon("weapon");
  const el=document.createElement("div");
- el.className="lootPop";
- const dest=lootTarget(a);
- el.style.setProperty("--dx",Math.round(dest.x-innerWidth/2)+"px");
- el.style.setProperty("--dy",Math.round(dest.y-innerHeight/2)+"px");
+ el.className="lootPop"+(opt.inBag?" lootInBag":"");
+ const from=opt.from||{x:innerWidth/2,y:innerHeight/2},dest=opt.to||lootTarget(a);
+ if(opt.from){el.style.left=from.x+"px";el.style.top=from.y+"px"}
+ el.style.setProperty("--dx",Math.round(dest.x-from.x)+"px");
+ el.style.setProperty("--dy",Math.round(dest.y-from.y)+"px");
  el.innerHTML='<div class="lootBadge'+cls+'">'+ico+'</div><span class="lootName"></span>';
  el.querySelector(".lootName").textContent=label;
- document.body.appendChild(el);
+ (opt.host||document.body).appendChild(el);
  let landed=false;
  const land=()=>{
    if(landed)return;landed=true;
@@ -936,6 +967,11 @@ function start(fresh=false,fromPad=false){
    }
  }
  hpShown=null;lastGearRef=undefined;clearInterval(hpCrossTimer);hpCrossTimer=0;hpHealToken++;
+ if(!wasPaused){
+   if(coinRoll.raf){cancelAnimationFrame(coinRoll.raf);coinRoll.raf=0}
+   coinRoll.shown=null;coinRoll.to=0;coinRoll.hold=false;
+   const coinEl=$("coinNum");if(coinEl)coinEl.classList.remove("coinRoll");
+ }
  sound.start();state="play";last=performance.now();sample=last;frames=0;acc=0;
  if((!carry&&fresh)||run.time===0){props(run,0);rescueView(run,cam)}
  clearTimeout(hudHideTimer);

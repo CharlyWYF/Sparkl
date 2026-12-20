@@ -41,6 +41,17 @@ function startBagDrag(e,row){
  const info=dragFns[+row.dataset.drag];if(!info||(!info.primary&&!info.discard&&!info.craftAdd))return;
  const bag=$("bag"),gs=$("gearStatus"),bl=$("bagList"),disc=$("dropDiscard"),discR=$("dropDiscardR"),eq=$("dropEquip"),back=$("dropBag"),cz=$("craftZone");
  const fromGear=!!info.fromGear,slot=info.slot||"",canEquipHint=!!(info.primary&&!info.noEquip);
+ // Machine panes: left = the machine itself, right = the backpack card list.
+ // Hit zones cover each pane's card area only (inset past the glow padding), so the
+ // section heading above and the outer edges stay inert.
+ const paneRect=sel=>{
+   const el=document.querySelector(sel);if(!el)return null;
+   const r=el.getBoundingClientRect(),cs=getComputedStyle(el);
+   const pl=parseFloat(cs.paddingLeft)||0,pr=parseFloat(cs.paddingRight)||0,pt=parseFloat(cs.paddingTop)||0,pb=parseFloat(cs.paddingBottom)||0;
+   return {left:r.left+pl,right:r.right-pr,top:r.top+pt,bottom:r.bottom-pb,width:r.width-pl-pr,height:r.height-pt-pb};
+ };
+ const machinePane=()=>paneRect("#bagList .mPane:first-child .bRows");
+ const bagPane=()=>paneRect("#bagList .mPane:last-child .bRows");
  const rect=row.getBoundingClientRect(),startX=e.clientX,startY=e.clientY;
  let ghost=null,card=null,started=false,tilt=0,lastX=startX,lastT=performance.now();
  // Fixed drag helpers live inside the dialog; if it becomes their containing block,
@@ -63,11 +74,11 @@ function startBagDrag(e,row){
    eq.classList.toggle("hot",h.eq);
    disc.classList.toggle("hot",h.discSide==="L");
    if(discR)discR.classList.toggle("hot",h.discSide==="R");
-   if(back)back.classList.toggle("hot",h.back);
+   if(back)back.classList.toggle("hot",h.back||h.buy);
    {const liveCz=craftEl();if(liveCz)liveCz.classList.toggle("hot",h.craft)}
    if(ghost){
      ghost.classList.toggle("willEquip",h.eq);ghost.classList.toggle("willDiscard",h.disc);
-     ghost.classList.toggle("willBack",h.back);ghost.classList.toggle("willCraft",h.craft);
+     ghost.classList.toggle("willBack",h.back||h.buy);ghost.classList.toggle("willCraft",h.craft);
    }
  };
  const hotAt=(x,y,moved)=>{
@@ -82,7 +93,10 @@ function startBagDrag(e,row){
    const onBack=!!(fromGear&&info.primary&&!onDisc&&lr&&x>=lr.left-8&&x<=lr.right+8&&y>=lr.top-8&&y<=lr.bottom+8);
    const er=eqRect();
    const onEq=!!(!fromGear&&canEquipHint&&er&&!inCraft&&x>=er.left-8&&x<=er.right+8&&y>=er.top-8&&y<=er.bottom+8);
-   return {eq:onEq,back:onBack,disc:onDisc,discSide,craft:onCraft};
+   const mr=machinePane(),br=bagPane();
+   const onSell=!!(info.onSell&&mr&&!onDisc&&x>=mr.left-8&&x<=mr.right+8&&y>=mr.top-8&&y<=mr.bottom+8);
+   const onBuy=!!(info.onBuy&&br&&!onDisc&&x>=br.left-8&&x<=br.right+8&&y>=br.top-8&&y<=br.bottom+8);
+   return {eq:onEq||onSell,back:onBack,disc:onDisc,discSide,craft:onCraft,sell:onSell,buy:onBuy};
  };
  const cleanup=()=>{
    row.classList.remove("isDragging");
@@ -110,7 +124,25 @@ function startBagDrag(e,row){
      discTop=fromGear?0:(narrow?Math.max(0,gr.bottom):0);
      disc.style.left=(-offX)+"px";disc.style.top=(discTop-offY)+"px";
      if(discR){discR.style.right="auto";discR.style.left=(innerWidth-(discR.offsetWidth||120)-offX)+"px";discR.style.top=(discTop-offY)+"px";}
-     if(fromGear&&back){
+     if(info.onSell&&eq){
+       const mr=machinePane();
+       if(mr){
+         eq.style.left=(mr.left-offX)+"px";eq.style.top=(mr.top-offY)+"px";
+         eq.style.width=mr.width+"px";eq.style.height=mr.height+"px";
+         eq.querySelector("b").textContent="松手出售";
+         eq.querySelector("small").textContent="拖到机器上回收";
+         bag.classList.add("canEquip");
+       }
+     }else if(info.onBuy&&back){
+       const br=bagPane();
+       if(br){
+         back.style.left=(br.left-offX)+"px";back.style.top=(br.top-offY)+"px";
+         back.style.width=br.width+"px";back.style.height=br.height+"px";
+         back.querySelector("b").textContent="松手购买";
+         back.querySelector("small").textContent="拖到背包购买";
+         bag.classList.add("canBack");
+       }
+     }else if(fromGear&&back){
        const lr=bl?.getBoundingClientRect();
        if(lr){
          back.style.left=(lr.left-offX)+"px";back.style.top=(lr.top-offY)+"px";
@@ -163,6 +195,32 @@ function startBagDrag(e,row){
    const liveCz=craftEl();
    const cr=craftReady&&liveCz?liveCz.getBoundingClientRect():null;
    cleanup();
+   if(h.sell&&info.onSell){
+     const mr=machinePane();
+     if(mr){
+       const dx=mr.left+mr.width/2-(rect.left+rect.width/2);
+       const dy=mr.top+mr.height/2-(rect.top+rect.height/2);
+       g.style.transition="transform .2s cubic-bezier(.45,.05,.25,1),opacity .2s ease-in";
+       g.style.transform="translate("+dx+"px,"+dy+"px) rotate(0deg) scale(.32)";
+       g.style.opacity="0";
+       setTimeout(()=>g.remove(),220);
+       info.onSell();
+       return;
+     }
+   }
+   if(h.buy&&info.onBuy){
+     const br=bagPane();
+     if(br){
+       const dx=br.left+br.width/2-(rect.left+rect.width/2);
+       const dy=br.top+br.height/2-(rect.top+rect.height/2);
+       g.style.transition="transform .2s cubic-bezier(.45,.05,.25,1),opacity .2s ease-in";
+       g.style.transform="translate("+dx+"px,"+dy+"px) rotate(0deg) scale(.42)";
+       g.style.opacity="0";
+       setTimeout(()=>g.remove(),220);
+       info.onBuy();
+       return;
+     }
+   }
    if(h.craft&&craftReady&&info.craftAdd&&cr){
      const dx=cr.left+cr.width/2-(rect.left+rect.width/2);
      const dy=cr.top+cr.height/2-(rect.top+rect.height/2);
@@ -238,7 +296,7 @@ function startBagDrag(e,row){
 function finishBagClose(relock=true){
  const bag=$("bag");
  if(bagCloseTimer){clearTimeout(bagCloseTimer);bagCloseTimer=0}
- bag.classList.remove("closing");
+ bag.classList.remove("closing","machine","unfold");
  if(bag.open)bag.close();
  if(!relock)return;
  document.body.classList.remove("bagOpen");
@@ -247,6 +305,24 @@ function finishBagClose(relock=true){
  incoming=chosenDrop=null;
  if(!padMode)lockMouse();
 }
+// Plain backpack panels start on top of the bottom-right bag icon and unfold from there.
+function bagUnfoldOffsets(bag){
+ const icon=document.querySelector("#bagCorner .bcMark");
+ const ir=icon?.getBoundingClientRect();
+ const ox=ir&&ir.width?ir.left+ir.width/2:innerWidth-58;
+ const oy=ir&&ir.height?ir.top+ir.height/2:innerHeight-58;
+ for(const el of bag.querySelectorAll(".bHead,#bagList,#gearStatus,.bFoot")){
+   const r=el.getBoundingClientRect();
+   if(!r.width||!r.height)continue;
+   el.style.setProperty("--bx",Math.round(ox-(r.left+r.width/2))+"px");
+   el.style.setProperty("--by",Math.round(oy-(r.top+r.height/2))+"px");
+ }
+}
+function primeBagUnfold(bag){
+ bagUnfoldOffsets(bag);
+ void bag.offsetWidth;
+ bag.classList.add("unfold");
+}
 function openBag(type="arms",offer=null){
  if(state!=="play"||run.extraction)return;
  if(bagCloseTimer||$("bag").classList.contains("closing"))finishBagClose(false);
@@ -254,8 +330,12 @@ function openBag(type="arms",offer=null){
  if(type==="slots"&&!trader)return;
  incoming=offer;chosenDrop=null;
  state="bag";pageKind=type;clearMouse();run.keys={};run.pad={};run.jump=0;run.use=run.punch=false;
+ $("bag").classList.toggle("machine",type==="store"||type==="slots");
  releaseMouse();$("map").hidden=true;
- materials.clear();inventory();$("bag").showModal();document.body.classList.add("bagOpen");
+ materials.clear();releaseCoinDisplay();resetBagCoins(run.life.money);inventory();
+ const bag=$("bag");bag.classList.remove("unfold");bag.showModal();
+ if(type!=="store"&&type!=="slots")primeBagUnfold(bag);
+ document.body.classList.add("bagOpen");
  ($("bagList").querySelector(".bDragRow")||$("bagList").querySelector("button:enabled")||$("bag")).focus();sound.update(0,0,false,false);
 }
 function updateBagClose(){
@@ -289,13 +369,58 @@ function showNote(html){
    },220);
  },1000);
 }
+let bagCoinShown=null,bagCoinRaf=0,bagCoinTo=null;
+function bagCoinEls(){
+ const out=[];
+ for(const id of ["balance","slotBank","bagBank"]){const el=$(id);if(el)out.push(el)}
+ return out;
+}
+function paintBagCoin(v,roll){
+ for(const el of bagCoinEls()){
+   if(!el.querySelector(".coinAmt"))el.innerHTML=icon("credit")+'<span class="coinAmt"></span>';
+   const n=el.querySelector(".coinAmt");
+   if(n.textContent!==String(v))n.textContent=v;
+   n.classList.toggle("coinRoll",!!roll);
+ }
+}
+function setBagCoins(value,instant=false){
+ const calm=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+ // Keep the HUD counter in step while the bag/machine dialogs are open (hud() only runs during play).
+ setCoin(value);
+ if(instant||bagCoinShown===null||value===bagCoinShown||calm){
+   if(bagCoinRaf){cancelAnimationFrame(bagCoinRaf);bagCoinRaf=0}
+   bagCoinShown=value;bagCoinTo=null;
+   paintBagCoin(value,false);return;
+ }
+ if(bagCoinRaf&&value===bagCoinTo){paintBagCoin(bagCoinShown,true);return}
+ const from=bagCoinShown,to=value;
+ if(bagCoinRaf)cancelAnimationFrame(bagCoinRaf);
+ bagCoinTo=to;
+ const start=performance.now(),dur=Math.min(680,360+Math.log10(Math.abs(to-from)+1)*130);
+ paintBagCoin(from,false);
+ const step=now=>{
+   const t=Math.min(1,(now-start)/dur),e=1-Math.pow(1-t,3);
+   const v=Math.round(from+(to-from)*e);
+   bagCoinShown=v;
+   paintBagCoin(v,true);
+   if(t<1)bagCoinRaf=requestAnimationFrame(step);
+   else{bagCoinRaf=0;bagCoinTo=null;bagCoinShown=to;paintBagCoin(to,false)}
+ };
+ bagCoinRaf=requestAnimationFrame(step);
+}
+function resetBagCoins(value){
+ if(bagCoinRaf){cancelAnimationFrame(bagCoinRaf);bagCoinRaf=0}
+ bagCoinTo=null;bagCoinShown=value;
+}
 function closeBag(){
  if(state!=="bag"||spinning)return;
  if(bagDragCancel){bagDragCancel();bagDragCancel=null}
  const bag=$("bag");
  if(!bag.open||bagCloseTimer)return;
+ const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ if(!bag.classList.contains("machine")&&!calm)bagUnfoldOffsets(bag);
  bag.classList.add("closing");
- bagCloseTimer=setTimeout(()=>finishBagClose(true),matchMedia("(prefers-reduced-motion: reduce)").matches?0:140);
+ bagCloseTimer=setTimeout(()=>finishBagClose(true),calm?0:bag.classList.contains("machine")?140:270);
 }
 function inventory(message=""){
  dragFns=[];
@@ -316,9 +441,9 @@ function inventory(message=""){
  if(shop?.pending&&!incoming){incoming={prize:shop.pending,item:shop.pending.reward};chosenDrop=null}
  const item=incoming?.item,swap=!!incoming,free=l.used<l.limit;
  const shopMode=!!shop&&!swap;
- $("bagTitle").textContent=item?(free?"领取奖励":"背包已满 · 选择替换"):shop?(shop.large?"50F 补给站":"30F 补给站"):"背包";
+ $("bagTitle").textContent=item?(free?"领取奖励":"背包已满 · 选择替换"):shop?(pageKind==="slots"?"摇奖机":shop.large?"50F 补给站":"30F 补给站"):"背包";
  $("bagCount").textContent=l.infinite?"无限物品":l.used+" / "+(l.developer?"∞":l.limit)+" 格";
- $("balance").innerHTML=icon("credit")+" "+l.money;
+ setBagCoins(l.money);
  updateBagClose();
  const acts=[];
  const act=fn=>{acts.push(fn);return acts.length-1};
@@ -347,12 +472,13 @@ function inventory(message=""){
 const toolGlyph=a=>a?.effect==="long"?"grapple":a?.effect==="repair"?"screwdriver":"tool";
 const glyph=a=>!a?"fist":a.power?weaponGlyph(a):a.kind==="tool"?toolGlyph(a):a.kind==="boots"?bootsGlyph(a):a.kind;
  const btn=(text,fn,kind="",off=false)=>l.infinite&&/^(丢弃|出售)/.test(text)?"":'<button type="button" class="'+kind+'" data-a="'+act(fn)+'"'+(off?" disabled":"")+'>'+text+'</button>';
- const row=({ico,name,meta="",actions="",drag=null,slot=null,grad=""})=>{
+ const row=({ico,name,meta="",actions="",drag=null,slot=null,grad="",price=null,priceTone=""})=>{
    const ds=slot?' data-slot="'+slot+'"':'';
    const ic='<span class="bIco'+(grad||'')+'">'+ico+'</span>';
-   if(!drag)return '<div class="bRow"'+ds+'>'+ic+'<span class="bMain"><b>'+name+'</b>'+(meta?'<small>'+meta+'</small>':'')+'</span>'+(actions?'<span class="bActs">'+actions+'</span>':'')+'</div>';
+   const ps=price!=null&&price!==""?'<span class="bPrice'+(priceTone?' '+priceTone:'')+'">'+icon("credit")+'<b>'+price+'</b></span>':"";
+   if(!drag)return '<div class="bRow"'+ds+'>'+ic+'<span class="bMain"><b>'+name+'</b>'+(meta?'<small>'+meta+'</small>':'')+'</span>'+ps+(actions?'<span class="bActs">'+actions+'</span>':'')+'</div>';
    const d=dragFns.push(drag)-1;
-   return '<div class="bRow bDragRow'+(drag.worn?' worn':'')+'"'+ds+' data-drag="'+d+'" tabindex="0">'+ic+'<span class="bMain"><b>'+name+'</b>'+(meta?'<small>'+meta+'</small>':'')+'</span>'+(actions?'<span class="bActs">'+actions+'</span>':'')+'</div>';
+   return '<div class="bRow bDragRow'+(drag.worn?' worn':'')+'"'+ds+' data-drag="'+d+'" tabindex="0">'+ic+'<span class="bMain"><b>'+name+'</b>'+(meta?'<small>'+meta+'</small>':'')+'</span>'+ps+(actions?'<span class="bActs">'+actions+'</span>':'')+'</div>';
  };
  const sec=(title,rows,extra="")=>'<section class="bSec"><h3>'+title+extra+'</h3><div class="bRows">'+(rows.length?rows.join(""):'<p class="bEmpty">暂无</p>')+'</div></section>';
  const bind=()=>{
@@ -435,13 +561,13 @@ const glyph=a=>!a?"fist":a.power?weaponGlyph(a):a.kind==="tool"?toolGlyph(a):a.k
      inventory("已收纳 "+a.name);
    };
    const need=!free;
-   let html='<div class="bBanner"><span class="bIco'+itemCls(item)+'">'+icon(glyph(item))+'</span><span class="bMain"><b>'+item.name+'</b><small>'+[stats(item),incoming.purchase?item.price+" 金币":""].filter(Boolean).join(" · ")+'</small></span>'+(incoming.purchase?btn("取消",()=>{incoming=null;chosenDrop=null;inventory()}):"")+'</div>';
+   let html='<div class="bBanner"><span class="bIco'+itemCls(item)+'">'+icon(glyph(item))+'</span><span class="bMain"><b>'+item.name+'</b><small>'+[bagStats(item),incoming.purchase?item.price+" 金币":""].filter(Boolean).join(" · ")+'</small></span>'+(incoming.purchase?btn("取消",()=>{incoming=null;chosenDrop=null;inventory()}):"")+'</div>';
    if(need){
      const options=[...l.weapons.filter(a=>!a.eagle),...l.equipment];
      for(const [kind,count,name] of [["med",l.packs,"急救包"],["shield",+l.shield,"能量护盾"],["rope",l.ropes,"牵引绳"],["kit",l.kits,"牵引组件"]])
        if(count)options.push({kind,name,desc:"持有 "+count+" · 每次一件",stack:true});
      html+=sec("选择一件物品替换",options.map(o=>row({
-       ico:icon(glyph(o)),name:o.name,meta:stats(o),grad:itemCls(o),
+       ico:icon(glyph(o)),name:o.name,meta:bagStats(o),grad:itemCls(o),
        actions:btn(incoming.purchase?"替换购入":"替换",()=>takeIncoming(o),"pri")
      })));
    }else html+='<p class="bEmpty">背包有空位，可直接领取。</p>';
@@ -455,16 +581,16 @@ const glyph=a=>!a?"fist":a.power?weaponGlyph(a):a.kind==="tool"?toolGlyph(a):a.k
  }
 
  if(shopMode){
-   let html="";
+   const buy=a=>{
+     if(l.money<a.price)return inventory("余额不足");
+     if(l.used>=l.limit){incoming={purchase:true,item:a};chosenDrop=null;inventory();return}
+     inventory(l.buy(shop,a)?"已购入 "+a.name:"未能购买");
+   };
    const stockRows=shop.stock.map(a=>row({
-     ico:icon(glyph(a)),name:a.name+tag(a),meta:stats(a),grad:itemCls(a),
-     actions:btn("购买 · "+a.price,()=>{
-       if(l.money<a.price)return inventory("余额不足");
-       if(l.used>=l.limit){incoming={purchase:true,item:a};chosenDrop=null;inventory();return}
-       inventory(l.buy(shop,a)?"已购入 "+a.name:"未能购买");
-     },"pri",l.money<a.price)
+     ico:icon(glyph(a)),name:a.name+tag(a),meta:bagStats(a),grad:itemCls(a),price:a.price,
+     drag:{noEquip:true,primaryLabel:"购买",primary:()=>buy(a),onBuy:()=>buy(a)}
    }));
-   html+=sec("货架",stockRows,btn("换一批 · "+l.fee(shop),()=>{if(l.restock(shop))inventory("已刷新货架")},"",l.money<l.fee(shop)));
+   const stockSec=sec("货架",stockRows,btn("换一批 "+icon("credit")+l.fee(shop),()=>{if(l.restock(shop))inventory("已刷新货架")},"",l.money<l.fee(shop)));
    const startSpin=()=>{
      if(spinning)return;
      const reels=$("reels");if(!reels)return;
@@ -474,40 +600,76 @@ const glyph=a=>!a?"fist":a.power?weaponGlyph(a):a.kind==="tool"?toolGlyph(a):a.k
      reels.querySelector(".lever i").animate([{transform:"rotateX(-22deg)"},{transform:"rotateX(-155deg)",offset:.42},{transform:"rotateX(-22deg)"}],650);
      list.querySelectorAll("button").forEach(b=>b.disabled=true);$("closeBag").disabled=true;
      reels.className="";reels.lastChild.textContent="滚动中";
-     $("balance").innerHTML=icon("credit")+" "+(l.money-(result.coins||0));
+     setBagCoins(l.money-(result.coins||0));
      const icons=["◆","♣","★","♛","7","⬡","✚","◎"];
+     const step=reels.querySelector(".window")?.getBoundingClientRect().height||80;
      reels.querySelectorAll(".window div").forEach((el,j)=>{
        const values=Array.from({length:18+j*5},()=>l.pick(icons));
        values.push(icons[result.symbol<0?(j+1)%8:result.symbol]);
        el.innerHTML=values.map(c=>'<span style="color:'+["#be4216","#11283b","#b15b08","#64337f","#c92a17","#135087","#147366","#134675"][icons.indexOf(c)]+'">'+c+'</span>').join("");
-       el.animate([{transform:"translateY(0)"},{transform:"translateY(-"+(values.length-1)*80+"px)"}],
+       el.animate([{transform:"translateY(0)"},{transform:"translateY(-"+(values.length-1)*step+"px)"}],
         {duration:1050+440*j,easing:"cubic-bezier(.13,.56,.28,1)",fill:"forwards"});
      });
      setTimeout(()=>{
-       spinning=false;$("closeBag").disabled=false;
-       $("balance").innerHTML=icon("credit")+" "+l.money;
+       $("closeBag").disabled=false;
        sound.event(result.symbol>=0?"gate":"miss");
+       const win=result.symbol>=0&&!shop.pending&&(result.coins||result.item);
+       if(win){
+         const reward=result.coins?{kind:"cash",coins:result.coins}:result.item;
+         if(result.coins)holdCoinDisplay(l.money-result.coins);
+         // Keep the machine open and play the reward flight inside the dialog:
+         // from the reels to the balance readout for coins, or a small upward settle for items.
+         const rr=reels.getBoundingClientRect();
+         const from={x:rr.left+rr.width/2,y:rr.top+rr.height/2};
+         // Reward bubble drifts downward out of the cabinet rather than rising.
+         let to={x:from.x,y:Math.min(innerHeight-64,from.y+124)};
+         if(result.coins){
+           const cr=$("coinNum")?.getBoundingClientRect();
+           if(cr&&cr.width&&cr.height)to={x:cr.left+cr.width/2,y:cr.top+cr.height/2};
+         }
+         lootPop(reward,()=>{
+           spinning=false;
+           if(result.coins){releaseCoinDisplay();setCoin(l.money)}
+           if($("bag").open)inventory(result.coins?"摇中 "+result.coins+" 金币":"摇中 "+result.label);
+           else setBagCoins(l.money);
+         },{inBag:true,host:$("bag"),from,to});
+         return;
+       }
+       spinning=false;
        inventory(shop.pending?"摇中 "+result.label+" · 请领取或替换":result.label);
      },2010);
    };
-   html+='<section class="bSec"><h3>摇奖'+btn("摇奖 · 50",()=>startSpin(),"pri",l.money<50)+'</h3><div class="bRows bReels"><div id="reels"></div></div></section>';
-   const mine=[];
-   for(const a of [...l.weapons,...l.equipment])if(l.sellPrice(a))mine.push(row({
-     ico:icon(glyph(a)),name:a.name+tag(a),meta:stats(a),grad:itemCls(a),
-     actions:btn("出售 · "+l.sellPrice(a),()=>{l.sell(a);materials.clear();inventory("已售出 "+a.name)},"pri")+btn("丢弃",()=>{l.discard(a);materials.clear();inventory("已丢弃 "+a.name)},"danger")
-   }));
+   const slotCostHTML='<div class="slotCost" aria-label="每次 50 金币">'+icon("credit")+'<b>50</b></div>';
+   const spinSec='<section class="bSec mReels"><h3>摇奖<span class="slotBank" id="slotBank" aria-label="当前金币">'+icon("credit")+'<span class="coinAmt">'+l.money+'</span></span></h3><div class="bRows bReels"><div id="reels"></div></div></section>';
+   const sellOne=a=>{l.sell(a);materials.clear();inventory("已售出 "+a.name)};
+   const discardOne=a=>{l.discard(a);materials.clear();inventory("已丢弃 "+a.name)};
+   const bagCards=[];
+   for(const a of [...l.weapons,...l.equipment])if(l.sellPrice(a)){
+     bagCards.push(row({ico:icon(glyph(a)),name:a.name+tag(a),meta:bagStats(a),grad:itemCls(a),price:l.sellPrice(a),priceTone:"sell",
+       drag:{noEquip:true,primaryLabel:"出售",primary:()=>sellOne(a),onSell:()=>sellOne(a),
+         discard:(a.eagle||l.infinite)?null:()=>discardOne(a)}}));
+   }
    if(l.packs){
      const med=catalog("med"),price=l.sellPrice(med);
-     mine.push(row({ico:icon("med"),name:"急救包"+(l.infinite?"":" × "+l.packs),meta:"每包回收 "+price+" 金币",
-       actions:btn("出售 · "+price,()=>{if(l.sell(med))inventory("已售出 1 包急救包")},"pri")+btn("丢弃 1",()=>{l.discard(med);inventory("已丢弃 1 包急救包")},"danger")}));
+     const sellMed=()=>{if(l.sell(med))inventory("已售出 1 包急救包")};
+     bagCards.push(row({ico:icon("med"),name:"急救包"+(l.infinite?"":" × "+l.packs),meta:"",price,priceTone:"sell",
+       drag:{noEquip:true,primaryLabel:"出售",primary:sellMed,onSell:sellMed,
+         discard:l.infinite?null:()=>{l.discard(med);inventory("已丢弃 1 包急救包")}}}));
    }
-   html+=sec("我的物品",mine);
-   list.className="shopMode";list.innerHTML=html;
+   const bagBankHTML='<span class="slotBank" id="bagBank" aria-label="当前金币">'+icon("credit")+'<span class="coinAmt">'+l.money+'</span></span>';
+   const bagSec=sec("背包"+bagBankHTML,bagCards);
+   const isSlots=pageKind==="slots";
+   let html=isSlots
+     ?'<div class="mPane mSlots">'+spinSec+'</div>'
+     :'<div class="mPane">'+stockSec+'</div><div class="mPane">'+bagSec+'</div>';
+   list.className=isSlots?"slotsMode":"storeMode";list.innerHTML=html;
+   if(isSlots||$("bagBank"))paintBagCoin(bagCoinShown===null?l.money:bagCoinShown,bagCoinTo!==null);
    const reels=$("reels");
-   if(reels){reels.className="";reels.innerHTML='<div class="machine">'+[0,1,2].map(()=>'<div class="window"><div>◆</div></div>').join("")+'<button type="button" class="lever" aria-label="拉杆摇奖"><i></i></button></div><strong>三连线即中奖</strong>';reels.querySelector(".lever").onclick=startSpin}
+   if(reels){reels.className="";reels.innerHTML='<div class="machine">'+[0,1,2].map(()=>'<div class="window"><div>◆</div></div>').join("")+'<div class="leverCol"><button type="button" class="lever" aria-label="拉杆摇奖"><i></i></button>'+slotCostHTML+'</div></div><strong>三连线即中奖</strong>';reels.querySelector(".lever").onclick=startSpin}
    bind();
    packBtn.hidden=true;action.hidden=true;
-   showNote(bagHintText(message||"选购或出售物品 · 摇奖 50 金币一次，三连线中奖 · 平均返还 60 金币"));
+   const hint=message||(isSlots?"":"选购或出售物品 · 换一批 "+l.fee(shop)+" 金币刷新货架");
+   showNote(hint?bagHintText(hint):"");
    restoreFocus();
    return;
  }
@@ -539,7 +701,7 @@ const glyph=a=>!a?"fist":a.power?weaponGlyph(a):a.kind==="tool"?toolGlyph(a):a.k
        discard:a.eagle||l.infinite?null:()=>{l.discard(a);materials.delete(a);inventory("已丢弃 "+a.name)}}}));
  }
  // 护甲、靴子各占一列；工具不占装备槽，常驻显示在右侧装备栏
- const armorRow=a=>row({ico:icon(a.kind==="boots"?bootsGlyph(a):a.kind),name:a.name+tag(a),meta:stats(a),grad:itemCls(a),
+ const armorRow=a=>row({ico:icon(a.kind==="boots"?bootsGlyph(a):a.kind),name:a.name+tag(a),meta:bagStats(a),grad:itemCls(a),
    drag:{slot:a.kind,primaryLabel:"装备",primary:()=>{l[a.kind]=a;inventory("已装备 "+a.name)},
      discard:l.infinite?null:()=>{l.discard(a);inventory("已丢弃 "+a.name)}}});
  const armorRows=l.equipment.filter(a=>a.kind==="armor"&&l[a.kind]!==a).map(armorRow);
