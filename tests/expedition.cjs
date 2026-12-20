@@ -4,6 +4,27 @@ const w=city(),r=new Run(w),tower=w.ranking[0],random=randomSequence(3407);
 const step=t=>{for(let i=0;i<Math.round(t*120);i++)r.step(1/120)};
 const reset=(b=tower)=>{r.reset(b);r.life.random=()=>1};
 const key=k=>{r.press(k);step(.025);r.keys[k]=false;step(.025)};
+for(const n of [.399999,.4]){
+ reset();
+ const a=w.districts3d.museum.works[0];
+ Object.assign(r.p,{x:a.x,y:8,z:a.z+3.25,yaw:0,ground:true});
+ step(.1);assert.equal(r.glass?.frag,"sculpture");
+ r.life.random=()=>n;
+ const before=r.life.money;
+ key("KeyF");assert(a.owner.broken);
+ r.smash(a.owner);
+ assert.equal(r.life.money,before+(n<.4?100:0));
+}
+reset();
+r.life.random=randomSequence(123);
+let boxes=0;
+for(const b of w.buildings)for(let f=0;f<b.floors;f++){
+ const loot=r.life.floor(b,f).loot;
+ assert(loot.length<=1);
+ if(loot.length){boxes++;assert(["med","weapon","armor","shield"].includes(loot[0].reward.kind))}
+}
+console.log(boxes,"item-only chests");
+assert(boxes>0);
 const wide=w.buildings.filter(b=>[[1,0],[-1,0],[0,1],[0,-1]].some(([x,z])=>{
   const n=w.at(b.i+x,b.j+z);
   return n&&Math.abs(x?b.x-n.x:b.z-n.z)>34;

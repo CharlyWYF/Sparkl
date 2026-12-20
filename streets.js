@@ -373,7 +373,7 @@ function parkedCar(w,{x,z,angle,paint},box){
  function hull(u,v,halfLength,halfWidth,low,top){
    const X=x+u*a-v*b,Z=z+u*b+v*a,A=Math.abs(a),B=Math.abs(b);
    const o=w.solid(X,(low+top)/2,Z,2*(A*halfLength+B*halfWidth),top-low,2*(B*halfLength+A*halfWidth),"prop");
-   o.vehicle=true;
+   o.vehicle=true;o.oriented={a,b,halfLength,halfWidth};
    o.touches=(px,pz,r)=>{
      const du=(px-X)*a+(pz-Z)*b,dv=(pz-Z)*a-(px-X)*b;
      const pad=r*(A+B);

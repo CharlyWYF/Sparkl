@@ -466,10 +466,12 @@ function routePlan(buildings,links,lines,solid){
    for(let f=3+b.index%3;f<b.floors-2;f+=b.h>80?6:8)reserve(f);
    b.atria.sort((a,b)=>a.f-b.f);
    // Alternate paths even in towers whose service cores repeat every six floors.
-   b.atria.forEach((a,i)=>{a.route=(b.index+2*i)%hallTypes.length});
+   b.atria.forEach((a,i)=>{a.route=(b.index+2*i)%12;
+     const crossing=b.links.some(l=>l.deck&&(l.a===b?l.level:l.level-1)===a.f);
+     if(!crossing&&a.route<9&&(b.index*13+i*7)%5===2)a.route=12+(b.index+i)%3});
    for(let j=0;j<b.atria.length;j++){
      const a=b.atria[j];
-     if(a.route<9)continue;
+     if(a.route<9||a.route>=12)continue;
      const last=Math.min(b.floors-(b.buildingSite?4:1),b.seal>=a.f?b.seal:b.floors);
      const rise=Math.min(last-a.f,5+(b.index+a.f)%3);
      if(rise<5)continue;
@@ -483,8 +485,50 @@ function routePlan(buildings,links,lines,solid){
  }
 }
 
-const hallTypes=["挑空中庭","折返书廊","悬挑画廊","百叶风道","钟摆展厅","回字天井","双肩桁架","交错书塔","折线悬庭","序列升降厅","并联配电厅","限时货运厅"];
-function atriumRoom(b,a,f,part,grips){
+const hallTypes=["挑空中庭","折返书廊","悬挑画廊","百叶风道","钟摆展厅","回字天井","双肩桁架","交错书塔","折线悬庭","序列升降厅","并联配电厅","限时货运厅","植庭回梯","断桥折梯","双翼叠梯"];
+// All coordinates are local to the bottom floor. Flights stop at landing edges.
+function gardenStairs(b,a,part,slope){
+ const base=a.f*4,dir=a.dir,style=a.route-12;
+ const stone=[0xe1dacc,0xaabac3,0xdedbd6][style],width=2.2;
+ a.flights=[];
+ function slab(x,z,h,w,d,t=.22,col=stone){
+   return part(dir*x,base+h-t/2,z,w,t,d,col,"slab",true);
+ }
+ function landing(x,z,h){if(h)slab(x,z,h,width,width)}
+ function flight(x,z,h,X,Z,H){
+   const along=z!==Z,reverse=along?Z<z:dir*X<dir*x;
+   const len=Math.hypot(X-x,Z-z)-width;
+   const ramp=slope(b.x+dir*(x+X)/2,base+(reverse?H:h),b.z+(z+Z)/2,len,reverse?h-H:H-h,width,along);
+   a.flights.push({ramp,stone});
+ }
+ const front=3.38,back=9.42;
+ if(style===2){
+   for(const sign of [-1,1]){
+     const x=sign*8;
+     flight(0,front,0,x,front,1.8);landing(x,front,1.8);
+     flight(x,front,1.8,x,back,3.4);landing(x,back,3.4);
+     flight(x,back,3.4,sign*2.2,back,4.8);landing(sign*2.2,back,4.8);
+   }
+   landing(0,back,6.8);
+   flight(0,back,6.8,0,front,8);landing(0,front,8);
+ }else{
+   const end=style?-4:-8;
+   flight(-8,front,0,8,front,3);landing(8,front,3);
+   flight(8,front,3,8,back,4.6);landing(8,back,4.6);
+   if(style){
+     flight(8,back,4.6,3,back,5.6);landing(3,back,5.6);
+     // Real void between the two stone lips, no invisible ramp underneath.
+     landing(-1,back,5.6);flight(-1,back,5.6,end,back,5.9);
+   }else flight(8,back,4.6,end,back,6.5);
+   const h=style?5.9:6.5;
+   landing(end,back,h);flight(end,back,h,end,front,8);landing(end,front,8);
+ }
+ const cx=style===1?2:0,w=style===1?9:12;
+ slab(cx,6.4,.48,w,3.2,.48,0x485054);
+ slab(cx,6.4,.56,w-.26,2.94,.08,0x456349);
+ a.garden={x:b.x+dir*cx,y:base+.56,z:b.z+6.4,w};
+}
+function atriumRoom(b,a,f,part,grips,slope){
  const {dir,variant}=a;
  const y=a.f*4,s=f-a.f,items=[];
  b.plans[f]={name:hallTypes[a.route],items};
@@ -495,6 +539,7 @@ function atriumRoom(b,a,f,part,grips){
  item(4.6,1.36,-10.1,3.6,2.72,1.24,c);
  item(-.55,3.59,1.65,12,.11,.29,0xffffee);
  if(s)return;
+ if(a.route>=12)return gardenStairs(b,a,part,slope);
  // Leave the central landing and the route through the void completely clear.
  if(a.route>=5){
    const pier=(x,z,h,w,d,col)=>part(dir*x,y+h-.2,z,w,.4,d,col,"ledge",true);

@@ -197,10 +197,35 @@ function construct(scene,light,w){
        box(o.x-2+t*4,y-.02,o.z,.367,.19,1.78,0xc4cacc);
        box(o.x-2+t*4-Math.sign(o.rise)*.155,y+.08,o.z,.047,.02,1.76,RED);
      }
-     beam(V(o.x-2,o.base+.85,o.z+Math.sign(o.rise)*.81),V(o.x+2,o.base+o.rise+.85,o.z+Math.sign(o.rise)*.81),.055,metal);
-     for(let j=0;j<3;j++)box(o.x-2+2*j,o.base+o.rise*j/2+.44,o.z+Math.sign(o.rise)*.81,.038,.87,.038,metal);
    }
    fragile=null;
+   for(const hall of b.atria)if(hall.garden){
+     for(const {ramp:o,stone} of hall.flights){
+       const n=Math.max(Math.ceil(Math.abs(o.rise)/.18),Math.ceil(o.len/.42));
+       const step=o.len/n;
+       const span=Math.hypot(o.len,o.rise),angle=Math.atan2(o.rise,o.len);
+       box(o.x,o.base+o.rise/2-.21,o.z,o.alongZ?2.12:span,.14,o.alongZ?span:2.12,
+         0x777976,o.alongZ?-angle:0,0,o.alongZ?0:angle);
+       for(let j=0;j<n;j++){
+         const offset=(j+.5)*step-o.len/2;
+         const u=o.x+(o.alongZ?0:offset),v=o.z+(o.alongZ?offset:0);
+         const top=o.base+o.rise*(j+.5)/n;
+         box(u,top-.12,v,o.alongZ?o.width:step,.24,o.alongZ?step:o.width,stone);
+         const lip=Math.sign(o.rise)*(.028-step/2);
+         box(u+(o.alongZ?0:lip),top+.005,v+(o.alongZ?lip:0),o.alongZ?2.15:.045,.01,o.alongZ?.045:2.15,0x665e53);
+       }
+     }
+     const {x,y,z,w}=hall.garden;
+     for(let i=0;i<18;i++){
+       const u=x+(i-8.5)*(w-1.6)/17,v=z+.64*(i%2?1:-1)+.19*Math.sin(i*5);
+       box(u,y+.08,v,.82,.34,.64,0x66716b,.13,i,.22);
+       for(let j=0;j<7;j++){
+         const t=j*2.4+i,h=.75+.33*Math.cos(t*5);
+         box(u+.21*Math.cos(t),y+.24+h*.34,v+.21*Math.sin(t),.13,h,.055,
+           [0x38543b,0x688451,0x849b66][j%3],0,-t,-.75);
+       }
+     }
+   }
    for(const a of b.service.values()){
      for(const k of [-1,1])box(a.x+k*.42,a.base+2,a.z-a.exit*.33,.068,4,.07,metal);
      for(let j=0;j<13;j++)box(a.x,a.base+.24+j*.301,a.z-a.exit*.32,.88,.048,.095,j%4?white:amber);
@@ -211,7 +236,9 @@ function construct(scene,light,w){
      if(o.type==="prop")box(o.x,o.hi+.035,o.z,o.w+.06,.09,o.d+.06,white);
    }
    for(let f=0;f<floors;f++)for(const s of [-1,1]){
-     box(x+s*5,4*f+3.65,z-s*5,5.4,.09,.18,0xffffee);
+     if(s<0&&b.atria.some(a=>f>=a.f&&f<a.f+(a.rise||2))){
+       box(x,4*f+3.66,z+2.09,10,.09,.14,0xffedd0);
+     }else box(x+s*5,4*f+3.65,z-s*5,5.4,.09,.18,0xffffee);
      box(x+s*8.9,4*f+.017,z,2.5,.026,3.6,0xd8dfe1);
      if(b.shaft[f])box(x+9,4*f+2,z-3.8+s*.62,.073,4,.1,RED);
      box(x+10.36,4*f+2,z-3.8+s*1.4,.13,4,.13,metal);

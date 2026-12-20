@@ -170,7 +170,17 @@ function ascend(b,floor){
        r.press("KeyW");step(.12);r.keys.KeyW=false;step(.45);
      };
      const right=dir*Math.PI*.5;
-     if(atrium.car){
+     if(atrium.garden){
+       const k=atrium.route;
+       X(k===14?0:-8);Z(3.38);X(8);Z(9.42);
+       if(k===14){
+         X(1.6);climb(-right);X(0);
+       }else if(k===13){
+         X(4);const key=dir===1?"KeyA":"KeyD";
+         r.press(key);step(.29);r.press("Space");step(.78);
+         r.keys.Space=r.keys[key]=false;step(.25);X(-4);
+       }else X(-8);
+     }else if(atrium.car){
        const c=atrium.car;
        const tap=()=>{r.press("KeyE");step(.05);r.keys.KeyE=false;step(.05)};
        for(const id of (c.route===9?c.order:c.route===10?[0,2]:[0,1,2])){
@@ -234,7 +244,7 @@ function ascend(b,floor){
  }
 }
 if(process.argv.includes("--halls")){
- for(const route of [5,6,7,8,9,10,11,1,2,3,4,0])for(const dir of [-1,1]){
+ for(const route of [12,13,14,5,6,7,8,9,10,11,1,2,3,4,0])for(const dir of [-1,1]){
    const b=w.buildings.find(b=>b.atria.some(a=>a.route===route&&a.dir===dir));
    const a=b.atria.find(a=>a.route===route&&a.dir===dir);
    r.reset(b,"free");Object.assign(r.p,{x:b.x,y:4*a.f,z:b.z});
@@ -298,7 +308,7 @@ for(const a of w.ladders.slice(0,30)){
 for(const kind of ["tube","bar","light"]){
  const g=w.districts3d.grips.find(a=>a.kind===kind);
  r.reset(null,"free");
- Object.assign(r.p,{x:g.x-(g.axis?0:1.4),z:g.z-(g.axis?1.4:0),y:g.y-2.7});
+ Object.assign(r.p,{x:g.x-(g.axis?0:1.4),z:g.z-(g.axis?1.4:0),y:g.y-2.7,yaw:g.axis?Math.PI:Math.PI/2});
  r.press("KeyE");step(.08);assert.equal(r.mode?.type,"swing");r.press('KeyW');step(.26);r.press('Space');step(.01);
  assert(!r.mode&&r.p.vy>0&&Math.hypot(r.p.vx,r.p.vz)>3);
 }

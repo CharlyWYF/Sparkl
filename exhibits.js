@@ -165,11 +165,11 @@ function artCollection(scene,w,{grid,pipe,take}){
    sculpture.position.set(x,y,z);sculpture.scale.setScalar(size);sculpture.rotation.y=angle;
    label.position.set(x,y-.245*size,z+depth);label.scale.setScalar(.83*size);label.rotation.y=0;
  }
- const lit=[];
+ const lit=[],statues=[];
  for(const [i,work] of museum.works.entries()){
    const art=mount(work.id);
    place(art,work.x,9,work.z,2.67,.23*i,2.033);
-   west.add(art.sculpture,art.label);
+   west.add(art.sculpture,art.label);statues.push(art.sculpture);
    const rim=new THREE.Mesh(new THREE.BoxGeometry(4.46,.095,4.06),new THREE.MeshBasicMaterial({color:0x41ffdb}));
    rim.position.set(work.x,8.944,work.z);west.add(rim);lit.push(rim);
  }
@@ -204,17 +204,20 @@ function artCollection(scene,w,{grid,pipe,take}){
  return p=>{
    west.visible=Math.hypot(p.x+104,p.z)<175;
    if(west.visible){
+     statues.forEach((mesh,i)=>mesh.visible=!museum.works[i].owner.broken);
      cage.position.set(lift.x,lift.y,lift.z);
      for(const light of lights)light.material.color.setHex(museum.progress===3?0x44ffda:gold);
      for(const {band,k} of luminous)band.visible=k<museum.progress;
      lit.forEach((rim,i)=>{const k=museum.order.indexOf(museum.works[i].id);rim.visible=k>=0&&k<museum.progress});
    }
-   const b=w.nearest(p.x,p.z),f=Math.floor(p.y/4),token=b.index+"/"+f;
+   const b=w.nearest(p.x,p.z),f=Math.floor(p.y/4),token=b.index+"/"+f+"/"+w.revision;
    if(token===last)return;
    last=token;
    const used=models.map(()=>0);
    for(let k=Math.max(0,f-2);k<Math.min(b.floors,f+2);k++){
-     for(const [i,x,y,z,size,angle,depth] of b.plans[k].art||[]){
+     for(const work of b.plans[k].art||[]){
+       if(work.owner.broken)continue;
+       const [i,x,y,z,size,angle,depth]=work;
        const n=used[i]++,art=pool[i][n]??(pool[i][n]=mount(i));
        place(art,b.x+x,k*4+y,b.z+z,size,angle,depth);
      }

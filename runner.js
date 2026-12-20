@@ -137,6 +137,12 @@ class Run {
     g.broken=true;this.broken.push(g);this.w.revision++;this.p.hit=.28;
     for(const item of g.payloads||[])this.smash(item);
     this.event(g.type==="glass"?"glass":"impact",g);
+    if(g.frag==="sculpture"){
+      const reward=this.life.random()<.4?100:0;
+      this.life.money+=reward;
+      this.say(reward?"雕塑破碎 · +100 金币":"雕塑破碎");
+      return;
+    }
     this.say(g.type==="glass"?"玻璃破裂":g.frag==="books"?"书本散落":"撞碎物件");
   }
   positionCar(c,y){

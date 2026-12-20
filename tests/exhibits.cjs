@@ -12,7 +12,7 @@ const {pathToFileURL}=require('url');
  const snap=async name=>page.screenshot({path:"tests/"+name+".jpg",type:"jpeg",quality:91,timeout:60000});
  console.log(await page.evaluate(()=>{const gl=renderer.getContext();return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL)}));
  await page.evaluate(()=>{$('menu').hidden=true;$('daytime').value='day'});
- const poses={museum:1,gallery:7,atrium:0,stacks:1,frieze:2,plenum:3,pendulum:4};
+ const poses={garden:14,breach:13,wings:12,museum:1,gallery:7,atrium:0,stacks:1,frieze:2,plenum:3,pendulum:4};
  for(const [name,k] of Object.entries(poses)){
    await page.evaluate(({name,k})=>{
      view=['museum','gallery'].includes(name)?k:views.length-1-k;

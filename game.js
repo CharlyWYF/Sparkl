@@ -121,15 +121,16 @@ views.push([-120,16,245,-63,9,176,2,"游艇码头","MARINA"]);
 visits.push([-65-39*world.marina.boats[3].S,.1,world.marina.boats[3].z-11,Math.PI]);
 views.push([195,17,305,218,7,243,1,"东岸游艇 · 艉甲板","EAST MARINA"]);
 visits.push([218-39*world.marina.boats[5].S,1.22*world.marina.boats[5].S,world.marina.boats[5].z,Math.PI/2]);
-for(const k of [5,6,7,8,9,10,11,4,3,2,1,0]){
+for(const k of [12,13,14,5,6,7,8,9,10,11,4,3,2,1,0]){
  const tower=world.ranking.find(b=>b.atria.some(h=>h.route===k));
  const a=tower.atria.find(h=>h.route===k);
  const y=a.f*4;
- views.push([tower.x-8.4*a.dir,y+2.28,tower.z+2.91,tower.x,y+4.87,tower.z+6.8,tower.zone,hallTypes[k],["ATRIUM","STACKS","FRIEZE","PLENUM","PENDULUM","CLOISTER","TRUSS","STACK","OFFSET","SEQUENCE","CIRCUIT","EXPRESS"][k]]);
- visits.push([tower.x-([7.5,6.75,7.45,6.94,7.96][k]??3)*a.dir,y,tower.z+1.1,Math.PI]);
+ views.push([tower.x-8.4*a.dir,y+2.28,tower.z+2.91,tower.x,y+4.87,tower.z+6.8,tower.zone,hallTypes[k],["ATRIUM","STACKS","FRIEZE","PLENUM","PENDULUM","CLOISTER","TRUSS","STACK","OFFSET","SEQUENCE","CIRCUIT","EXPRESS","GARDEN","BREACH","WINGS"][k]]);
+ if(a.garden)views.at(-1).splice(0,6,tower.x-9.5*a.dir,y+10.4,tower.z+2.7,tower.x,y+2.6,tower.z+6.8);
+ visits.push([tower.x-([7.5,6.75,7.45,6.94,7.96][k]??(k===14?0:k>=12?8:3))*a.dir,y,tower.z+1.1,Math.PI]);
 }
 const settingsKey="highwater.settings.v1";
-const prefs=[...document.querySelectorAll("#devCoins,#invincible,#infinite,#settingsOverlay input[id],#settingsOverlay select[id]")];
+const prefs=[...document.querySelectorAll("#devCoins,#invincible,#infinite,#hitbox,#settingsOverlay input[id],#settingsOverlay select[id]")];
 function saveSettings(){
  const data={audio:sound.enabled};
  for(const el of prefs)data[el.id]=el.type==="checkbox"?el.checked:el.value;
@@ -456,6 +457,76 @@ for(const [id,digits] of [["sens",2],["padSens",1],["fov",0]]){
 for(const id of ["minutes","seconds"])$(id).onchange=()=>{
  const t=roundSeconds();$("minutes").value=Math.floor(t/60);$("seconds").value=t%60;choose(selected);
 };
+// Debug only. Draw the same spatial-query bounds used for player movement.
+let hitLines,hitTime=0;
+function updateHitboxes(now){
+ const enabled=run.life.developer&&$("hitbox").checked&&!run.extraction&&["play","dev","pause"].includes(state);
+ if(!enabled){if(hitLines)hitLines.visible=false;return}
+ if(hitLines?.visible&&now-hitTime<75)return;
+ hitTime=now;
+ if(!hitLines){
+   hitLines=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({
+     vertexColors:true,transparent:true,opacity:.86,depthWrite:false,depthTest:false
+   }));
+   hitLines.frustumCulled=false;hitLines.renderOrder=999;
+   scene.add(hitLines);
+ }
+ const p=run.p,coords=[],colors=[];
+ function edge(a,b,c){
+   coords.push(...a,...b);colors.push(...c,...c);
+ }
+ const solid=[.02,.86,1],ramp=[1,.69,.04],fragile=[1,.08,.12];
+ for(const o of world.around(p.x,p.z,14)){
+   if(o.open||o.hi<p.y-4||o.lo>p.y+6)continue;
+   const {l,r,n,s,hi,lo}=o;
+   if(o.surface){
+     const sample=(x,z)=>[x,o.surface(x,z),z];
+     for(let x=l;x<=r;x++)for(let z=n;z<=s;z++){
+       const a=sample(x,z);
+       if(!Number.isFinite(a[1]))continue;
+       for(const b of [sample(x+1,z),sample(x,z+1)])
+         if(b[0]<=r&&b[2]<=s&&Number.isFinite(b[1]))edge(a,b,ramp);
+     }
+     continue;
+   }
+   const incline=o.type==="slope",c=incline?ramp:o.frag||o.type==="glass"?fragile:solid;
+   let corners=[[l,n],[r,n],[r,s],[l,s]];
+   if(o.oriented){
+     const {a,b,halfLength:u,halfWidth:v}=o.oriented;
+     corners=[[-u,-v],[u,-v],[u,v],[-u,v]].map(([i,j])=>[o.x+a*i-b*j,o.z+b*i+a*j]);
+   }
+   const top=corners.map(([x,z])=>[x,incline?slopeY(o,x,z):hi,z]);
+   const bottom=top.map(([x,y,z])=>[x,incline?y-.13:lo,z]);
+   for(let i=0;i<4;i++){
+     const j=(i+1)%4;
+     edge(top[i],top[j],c);edge(bottom[i],bottom[j],c);edge(top[i],bottom[i],c);
+   }
+ }
+ const life=run.life;
+ for(const d of [...(life.alarm?.units||[]),life.hunter]){
+   if(!d?.hp||Math.hypot(p.x-d.x,p.y-d.y,p.z-d.z)>18)continue;
+   for(let axis=0;axis<3;axis++){
+     let last;
+     for(let i=0;i<=20;i++){
+       const t=i*Math.PI/10,q=[d.x,d.y,d.z];
+       q[axis]+=.46*Math.cos(t);q[(axis+1)%3]+=.46*Math.sin(t);
+       if(last)edge(last,q,[1,.2,.85]);
+       last=q;
+     }
+   }
+ }
+ if(!hitLines.geometry.attributes.position||hitLines.geometry.attributes.position.count<coords.length/3){
+   hitLines.geometry.dispose();
+   hitLines.geometry=new THREE.BufferGeometry();
+   for(const key of ["position","color"])hitLines.geometry.setAttribute(key,
+     new THREE.BufferAttribute(new Float32Array(Math.max(3072,coords.length*2)),3).setUsage(THREE.DynamicDrawUsage));
+ }
+ const {position,color}=hitLines.geometry.attributes;
+ position.array.set(coords);color.array.set(colors);
+ position.needsUpdate=color.needsUpdate=true;
+ hitLines.geometry.setDrawRange(0,coords.length/3);
+ hitLines.visible=true;
+}
 const panel=$("devPanel");
 let panelFrom=null;
 function openDeveloper(){
@@ -512,6 +583,7 @@ $("devDone").onclick=closeDeveloper;
 $("devOpen").onclick=openDeveloper;
 panel.oncancel=e=>{e.preventDefault();closeDeveloper()};
 $("developer").onchange=applyDeveloper;
+$("hitbox").onchange=()=>{dirty=true;hitTime=0};
 $("infinite").onchange=$("invincible").onchange=syncDev;
 function devPad(press){
  const controls=[...panel.querySelectorAll("button,input")].filter(x=>x.getClientRects().length);
@@ -1482,6 +1554,7 @@ function loop(now){
  if(dirty||playing||state==="pause"&&pauseMoved||state==="menu"&&now-(loop.menuTime||0)>66){
    loop.menuTime=now;
    if(state==="menu")tour();
+   updateHitboxes(now);
    light.setTime($("daytime").value,$("weather").value==="rain",run.time/TIME);
    advanceCity(now/1000,run,light.basic.uniforms.night.value);updateScene(cam.position,quality);light.draw(state==="menu"?-4:run.water,now/1000,quality);
    if(playing&&!run.flying&&!run.extraction)drawHands(run,dt,$("motion").checked);

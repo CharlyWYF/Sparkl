@@ -189,6 +189,14 @@ function city(){
   }
   routePlan(buildings,links,lines,solid);
   const districts3d=cityBlocks({at,buildings,solid,slope,links});
+  function sculpture(x,y,z,size){
+    const o=solid(x,y+.78*size,z,1.13*size,1.56*size,1.13*size,"loose");
+    o.frag="sculpture";o.origin=[x,y,z];o.visual=[];
+    for(let i=0;i<12;i++)o.visual.push([((i%2)-.5)*.42*size,(.25+Math.floor(i/4)*.5)*size,
+      (Math.floor(i/2)%2-.5)*.42*size,.38*size,.45*size,.38*size,[0xc9c6ba,0x496071,0xb19564][i%3]]);
+    return o;
+  }
+  for(const work of districts3d.museum.works)work.owner=sculpture(work.x,9,work.z,2.67);
   districts3d.byCell=at;
   const sites=planRoofs(ranking,solid,slope,districts3d);
   for(const b of buildings){
@@ -255,9 +263,6 @@ function city(){
         b.ramps.push(slope(x-4.4,y,z-4.7,4,2,1.8),slope(x-4.4,y+4,z-2.9,4,-2,1.8));
         b.ramps.at(-2).stair=true;
         b.ramps.at(-1).returnFlight=true;
-        // Separate the flights, leaving the turning landing clear.
-        // A low rail follows each incline. Collision stops lateral falls.
-        solid(x-4.4,y+2,z-3.8,4,4,.08,"rail");
         part(-1.5,y+1.9,-3.8,1.8,.2,3.6,0xbac5c9,"slab");
       }else part(-6.31,y+1.85,-4.7,.22,3.7,1.8,graphite,"shutter",true);
       if(!b.shaft[f]&&!b.shaft[f-1])part(7.44,y+1.35,-3.8,.14,2.7,2.2,graphite,"shutter",true);
@@ -268,7 +273,8 @@ function city(){
       part(9,y+1.86,-1.96,3.22,3.72,.12,graphite,"wall",true);
       for(const side of [-1,1])part(7.4,y+1.86,-3.8+side*1.45,.16,3.72,.72,graphite,"wall",true);
       part(7.4,y+3.2,-3.8,.16,1,2.26,accent,"wall",true);
-      if(hall)atriumRoom(b,hall,f,part,districts3d.grips);else floorPlan(b,f,part);
+      if(hall)atriumRoom(b,hall,f,part,districts3d.grips,slope);else floorPlan(b,f,part);
+      for(const art of b.plans[f].art||[])art.owner=sculpture(x+art[1],y+art[2],z+art[3],art[4]);
       for(let side=0;side<4;side++){
         const S=side<2?1:-1,alongZ=side%2===0;
         function facade(u,height,len,t,d,col,type){

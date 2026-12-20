@@ -88,11 +88,10 @@ class Expedition {
    return {kind,quality,name:["纤维护甲","复合护甲","钛片护甲","层压护甲"][quality],protect,value:Math.min(200,100+6*(protect-9)+this.roll(0,10))};
  }
  prize(k){
-   const n=this.random();
-   if(n<.3)return {kind:"cash",coins:this.random()<.84?this.roll(5,20):this.roll(21,50)};
-   if(n<.6)return catalog("med");
-   if(n<.75)return catalog("shield");
-   return n<.9?this.chestWeapon(k):this.normal("armor",k);
+   const n=this.random()*70;
+   if(n<30)return catalog("med");
+   if(n<45)return catalog("shield");
+   return n<60?this.chestWeapon(k):this.normal("armor",k);
  }
  take(a,replace=null){
    if(a.coins){this.money+=a.coins;return "+"+a.coins+" 金币"}
@@ -248,28 +247,22 @@ class Expedition {
    room.lock=challenge==="lock";
    room.trial=challenge==="trial";
    if(this.random()<.18){
-     // Spread containers over accessible floor cells, away from switches and stairs.
-     const count=this.roll(1,3);
-     const zones=[[[-8,7],[7,7],[-7,-8],[8,-8]],[[4,6],[-4,6],[2,-8],[-3,-8]],[[9,1.3],[-9,1],[4,1.25]]];
-     for(let i=0;i<count;i++){
-       const candidates=zones[i],start=this.roll(0,candidates.length-1);
-       let site;
-       for(let j=0;j<candidates.length;j++){
-         const [u,v]=candidates[(j+start)%candidates.length],x=b.x+u,z=b.z+v;
-         const solids=this.r.w.around(x,z,.64);
-         if((!f||solids.some(o=>Math.abs(o.hi-y)<.05&&o.type!=="slope"))&&!solids.some(o=>o.hi>y+.1&&o.lo<y+1.4)){
-           site={x,z};break;
-         }
+     const candidates=[[-8,7],[7,7],[-7,-8],[8,-8],[4,6],[-4,6],[2,-8],[-3,-8],[9,1.3],[-9,1],[4,1.25]];
+     const start=this.roll(0,candidates.length-1);
+     let site;
+     for(let j=0;j<candidates.length;j++){
+       const [u,v]=candidates[(j+start)%candidates.length],x=b.x+u,z=b.z+v;
+       const solids=this.r.w.around(x,z,.64);
+       if((!f||solids.some(o=>Math.abs(o.hi-y)<.05&&o.type!=="slope"))&&!solids.some(o=>o.hi>y+.1&&o.lo<y+1.4)){
+         site={x,z};break;
        }
-       if(i===0&&room.shop==null){
-         const wing=b.wings.find(a=>a.f===f&&a.depth>4.5&&Math.abs(a.shift)<4&&a.side%2===0);
-         if(wing){
-           const [x,,z]=wing.point(wing.shift,wing.curve(0)*.64,y);
-           if(!this.r.w.around(x,z,.6).some(o=>o.type!=="slope"&&o.hi>y+.1&&o.lo<y+1.4))site={x,z};
-         }
-       }
-       room.loot.push({...site||{x:b.x+[-5.7,1,8.4][i],z:b.z-.84},y,kind:"chest",reward:this.prize(k)});
      }
+     const wing=!room.shop&&b.wings.find(a=>a.f===f&&a.depth>4.5&&Math.abs(a.shift)<4&&a.side%2===0);
+     if(wing){
+       const [x,,z]=wing.point(wing.shift,wing.curve(0)*.64,y);
+       if(!this.r.w.around(x,z,.6).some(o=>o.type!=="slope"&&o.hi>y+.1&&o.lo<y+1.4))site={x,z};
+     }
+     room.loot.push({...site||{x:b.x-5.7,z:b.z-.84},y,kind:"chest",reward:this.prize(k)});
    }
    return room;
  }
