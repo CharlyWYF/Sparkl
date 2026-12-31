@@ -20,7 +20,7 @@ function buildWings(b,districts3d,part,solid){
    const out=axis?false:b.i*sign===16;
    const neighbor=districts3d.byCell?.(b.i+X,b.j+Z);
    const gap=neighbor?Math.abs(axis?neighbor.z-z:neighbor.x-x)-22:10;
-   const setback=out?Math.min(18,635-11-x*sign):Math.min(12,Math.max(3.5,gap*.43));
+   const setback=out?Math.min(10,635-11-x*sign):Math.min(7,Math.max(3.5,gap*.43));
    const podium=districts3d.campuses.find(p=>p.axis===axis&&(sign>0?p.a:p.b)===b);
    const link=b.links.find(l=>l.axis===axis&&(sign>0?l.a:l.b)===b);
    const ad=(!b.buildingSite&&(index%3===1||b.owner||b.zone===4))&&side===(b.zone===4&&(b.j>0||index===60)?1:2);
@@ -38,7 +38,7 @@ function buildWings(b,districts3d,part,solid){
      if((index+side+phase*2)%6===0)continue;
      if(depth<2)continue;
      const style=(index+side)%5;
-     const curve=t=>depth*(style===0?1-.58*t*t:style===1?.63+.37*Math.sqrt(Math.max(0,1-t*t)):style===2?.68+.32*t:style===3?1-.63*Math.max(0,t):.4+.6*Math.abs(t));
+     const curve=t=>depth*(1-[.19,.13,.11,.16,.08][style]*t*t+(style===2?.07*t:style===3?-.06*t:0));
      const y=4*f;
      const point=(u,d,h)=>[x+axis*u+X*(11+d),h,z+(1-axis)*u+Z*(11+d)];
      const ratio=[.25,.155,.31,.195,.12][b.use];
@@ -84,6 +84,53 @@ function floorPlan(b,f,part){
  const rng=randomSequence(91827+i*104729+f*3779);
  const plan={name:f?programmes[use][1+variant]:["公寓门厅","前台","展览序厅","酒店大堂","接待展厅"][use],items:[]};
  b.plans[f]=plan;
+ if(f===29||f===49){
+   plan.name=f===49?"港湾便利 · 旗舰店":"港湾便利 · 快取店";
+   const ink=0x213340,oak=0xb89367,white=0xeeeae0,teal=0x008581;
+   const bit=(...args)=>plan.items.push(args);
+   const fixture=(x,z,w,h,d,c)=>part(x,y+h/2,z,w,h,d,c,"slab",true);
+   const wide=f===49?8:6;
+   bit(0,.033,6,wide*2,.04,7.6,0xbabdb4);
+   bit(0,3.24,2.35,wide*2,.73,.42,ink);
+   for(const s of [-1,1]){
+     fixture(s*(wide-.15),2.35,.3,3.2,.42,teal);
+     bit(s*(wide-1.7),3.23,2.11,2.9,.19,.08,0xffb32b);
+     bit(s*3.5,3.57,6.3,.24,.12,6.45,0xfff7db);
+   }
+   fixture(-3,5.38,3.65,1,.92,teal);
+   bit(-3,1.035,5.38,3.75,.11,1.04,oak);
+   bit(-3,1.25,5.33,.17,.38,.21,ink);
+   bit(-3,1.52,5.33,.99,.59,.13,ink);
+   fixture(3,5.38,1.55,2.1,.85,ink);
+   const colors=[0xf0ae41,0x1b9691,0xc64530,white,0x6176aa];
+   for(let j=0;j<(f===49?6:4);j++){
+     const x=(j-(f===49?2.5:1.5))*2.39;
+     fixture(x,9.27,2.36,2.48,.36,ink);
+     bit(x,2.34,9,2.28,.18,.26,j%2?teal:white);
+     for(let row=0;row<4;row++){
+       bit(x,.32+row*.49,8.9,2.36,.063,.59,white);
+       for(let k=0;k<8;k++){
+         const u=x+(k-3.5)*.277,h=.23+.14*rng(),v=.36+row*.49;
+         bit(u,v+h/2,8.87,.23,h,.29,colors[(j+row+Math.floor(k/2))%5]);
+         bit(u,v+h*.65,8.713,.205,.064,.018,0xffefd1);
+       }
+     }
+   }
+   for(const s of [-1,1]){
+     fixture(s*(wide-.55),6,.65,2.38,3.9,ink);
+     for(let j=0;j<3;j++){
+       const z=4.72+j*1.28;
+       bit(s*(wide-.9),1.28,z,.08,1.9,1.18,0x397080);
+       bit(s*(wide-.96),1.28,z+.44,.055,.65,.048,white);
+       for(let k=0;k<4;k++)bit(s*(wide-.952),.62+.41*k,z,.026,.043,1.15,0x8bb5bf);
+     }
+     bit(s*(wide-.55),2.24,4.015,.64,.15,.06,teal);
+     bit(s*(wide-.55),1.38,4.015,.56,1.32,.06,0x397080);
+     for(let k=0;k<3;k++)bit(s*(wide-.55),1.12+.24*k,3.97,.37,.048,.03,white);
+     for(const z of [3.1,7.65])bit(s*3.75,3.51,z,6.48,.08,.17,white);
+   }
+   return;
+ }
  if(b.buildingSite&&f>=b.floors-3){plan.name="施工层";return}
  const wall=0xeeeef2,ink=0x1e3444,oak=0xbb8759,linen=0xfff7ea,tone=[0xb57042,0x227d9f,0x973e2b,0x455172,0xe7971c][use];
  const p=(x,h,z,a,t,d,col,kind="wall")=>part(x,y+h,z,a,t,d,col,kind,true);
@@ -369,9 +416,9 @@ function routeCables(links,around){
            if(Number.isFinite(y0))y=Math.max(y,y0+.85);
          }else y=Math.max(y,o.hi+.66);
        }
-       if(Math.abs(z+100)<15&&Math.abs(x)<62)y=Math.max(y,28);
-       if(Math.abs(z-104)<25&&Math.abs(x)<65)y=Math.max(y,35);
-       if(Math.abs(x+104)<23&&Math.abs(z)<58)y=Math.max(y,27);
+       if(Math.abs(z+198)<15&&Math.abs(x-335)<67)y=Math.max(y,28);
+       if(Math.abs(z-158)<25&&Math.abs(x-427)<65)y=Math.max(y,35);
+       if(Math.abs(x+510)<23&&Math.abs(z+160)<58)y=Math.max(y,27);
        if(arena.coords(x,z)[1]<25)y=Math.max(y,31);
      }
      while(hull.length>1){
@@ -455,6 +502,7 @@ function routePlan(buildings,links,lines,solid){
  for(const b of buildings){
    b.atria=[];
    const reserve=(start)=>{
+     if([29,49].some(f=>start<=f&&start+2>=f))return;
      if(b.links.some(l=>(l.deck||l.ledges)&&[start+1,start+2].includes(l.b===b?(l.arrival??l.level-1):l.level)))return;
      if(start<(b.owner?3:1)||start+2>=b.floors-(b.buildingSite?3:0)||b.atria.some(a=>Math.abs(a.f-start)<4))return;
      if(b.seal>=start&&b.seal<=start+1)return;
@@ -466,14 +514,12 @@ function routePlan(buildings,links,lines,solid){
    for(let f=3+b.index%3;f<b.floors-2;f+=b.h>80?6:8)reserve(f);
    b.atria.sort((a,b)=>a.f-b.f);
    // Alternate paths even in towers whose service cores repeat every six floors.
-   b.atria.forEach((a,i)=>{a.route=(b.index+2*i)%12;
-     const crossing=b.links.some(l=>l.deck&&(l.a===b?l.level:l.level-1)===a.f);
-     if(!crossing&&a.route<9&&(b.index*13+i*7)%5===2)a.route=12+(b.index+i)%3});
+   b.atria.forEach((a,i)=>{a.route=(b.index+2*i)%hallTypes.length});
    for(let j=0;j<b.atria.length;j++){
      const a=b.atria[j];
-     if(a.route<9||a.route>=12)continue;
+     if(a.route<9)continue;
      const last=Math.min(b.floors-(b.buildingSite?4:1),b.seal>=a.f?b.seal:b.floors);
-     const rise=Math.min(last-a.f,5+(b.index+a.f)%3);
+     const rise=Math.min(last-a.f,...[29,49].filter(f=>f>a.f).map(f=>f-a.f-1),5+(b.index+a.f)%3);
      if(rise<5)continue;
      a.rise=rise;
      // A longer open shaft supersedes any short puzzle intersecting it.
@@ -485,50 +531,17 @@ function routePlan(buildings,links,lines,solid){
  }
 }
 
-const hallTypes=["挑空中庭","折返书廊","悬挑画廊","百叶风道","钟摆展厅","回字天井","双肩桁架","交错书塔","折线悬庭","序列升降厅","并联配电厅","限时货运厅","植庭回梯","断桥折梯","双翼叠梯"];
-// All coordinates are local to the bottom floor. Flights stop at landing edges.
-function gardenStairs(b,a,part,slope){
- const base=a.f*4,dir=a.dir,style=a.route-12;
- const stone=[0xe1dacc,0xaabac3,0xdedbd6][style],width=2.2;
- a.flights=[];
- function slab(x,z,h,w,d,t=.22,col=stone){
-   return part(dir*x,base+h-t/2,z,w,t,d,col,"slab",true);
- }
- function landing(x,z,h){if(h)slab(x,z,h,width,width)}
- function flight(x,z,h,X,Z,H){
-   const along=z!==Z,reverse=along?Z<z:dir*X<dir*x;
-   const len=Math.hypot(X-x,Z-z)-width;
-   const ramp=slope(b.x+dir*(x+X)/2,base+(reverse?H:h),b.z+(z+Z)/2,len,reverse?h-H:H-h,width,along);
-   a.flights.push({ramp,stone});
- }
- const front=3.38,back=9.42;
- if(style===2){
-   for(const sign of [-1,1]){
-     const x=sign*8;
-     flight(0,front,0,x,front,1.8);landing(x,front,1.8);
-     flight(x,front,1.8,x,back,3.4);landing(x,back,3.4);
-     flight(x,back,3.4,sign*2.2,back,4.8);landing(sign*2.2,back,4.8);
-   }
-   landing(0,back,6.8);
-   flight(0,back,6.8,0,front,8);landing(0,front,8);
- }else{
-   const end=style?-4:-8;
-   flight(-8,front,0,8,front,3);landing(8,front,3);
-   flight(8,front,3,8,back,4.6);landing(8,back,4.6);
-   if(style){
-     flight(8,back,4.6,3,back,5.6);landing(3,back,5.6);
-     // Real void between the two stone lips, no invisible ramp underneath.
-     landing(-1,back,5.6);flight(-1,back,5.6,end,back,5.9);
-   }else flight(8,back,4.6,end,back,6.5);
-   const h=style?5.9:6.5;
-   landing(end,back,h);flight(end,back,h,end,front,8);landing(end,front,8);
- }
- const cx=style===1?2:0,w=style===1?9:12;
- slab(cx,6.4,.48,w,3.2,.48,0x485054);
- slab(cx,6.4,.56,w-.26,2.94,.08,0x456349);
- a.garden={x:b.x+dir*cx,y:base+.56,z:b.z+6.4,w};
+const hallTypes=["挑空中庭","折返书廊","悬挑画廊","百叶风道","钟摆展厅","回字天井","双肩桁架","交错书塔","折线悬庭","备件仓","配重工坊","转轮档案厅"];
+const liftMarks=["▲","◆","●","■"];
+const liftLoad=c=>c.state.reduce((sum,on,i)=>sum+on*c.weights[i],0);
+function liftPlate(c){
+ if(c.ready)return "已解锁　↑  "+c.rise+" F";
+ if(c.route===9)return "缺件   "+c.required.map(i=>c.state[i]?"✓":liftMarks[c.key[i]]).join("   ");
+ if(c.route===10)return "配重   "+liftLoad(c)+" / "+c.target+" kg";
+ // Looking into the hall (+Z), the left pedestal has the largest X.
+ return "锁孔   "+[...c.key].reverse().map(i=>liftMarks[i]).join("  ");
 }
-function atriumRoom(b,a,f,part,grips,slope){
+function atriumRoom(b,a,f,part,grips){
  const {dir,variant}=a;
  const y=a.f*4,s=f-a.f,items=[];
  b.plans[f]={name:hallTypes[a.route],items};
@@ -539,7 +552,6 @@ function atriumRoom(b,a,f,part,grips,slope){
  item(4.6,1.36,-10.1,3.6,2.72,1.24,c);
  item(-.55,3.59,1.65,12,.11,.29,0xffffee);
  if(s)return;
- if(a.route>=12)return gardenStairs(b,a,part,slope);
  // Leave the central landing and the route through the void completely clear.
  if(a.route>=5){
    const pier=(x,z,h,w,d,col)=>part(dir*x,y+h-.2,z,w,.4,d,col,"ledge",true);
@@ -574,19 +586,30 @@ function atriumRoom(b,a,f,part,grips,slope){
      const lift=part(0,y-.105,4.08,3.6,.22,3.6,slate,"lift",true);
      lift.inside=false;
      a.car={x:b.x,y:y+.005,z:b.z+4.08,base:y+.005,slab:lift,route:a.route,
-       switches:[-5,0,5].map((x,id)=>({x:b.x+x,z:b.z+8.5,y,id})),order:[[1,0,2],[2,0,1],[0,2,1]][a.variant]};
-     const car=a.car;
+       switches:[-7,2.6*dir,7].map((x,id)=>({x:b.x+x,z:b.z+(id===1?9.3:7.9),y,id}))};
+     const car=a.car,seed=17*b.index+a.f*7;
+     if(car.route===9){
+       // Tool benches occupy the side bays, with one part stored by the entrance.
+       const back=car.switches[seed%3];
+       back.x=b.x+dir*8.65;back.z=b.z+3.6;
+       const others=car.switches.filter(q=>q!==back);
+       others[0].x=b.x-7.2*dir;others[0].z=b.z+7.1;
+       others[1].x=b.x+2.6*dir;others[1].z=b.z+9;
+     }
      car.rise=a.rise||2;car.top=car.base+4*car.rise;
-     if(a.rise)car.order.push(car.order[1],car.order[0]);
+     car.required=[seed%3,(seed+1)%3];
+     car.weights=[3,5,7].map(n=>n+seed%4);
+     car.target=car.required.reduce((sum,i)=>sum+car.weights[i],0);
+     car.key=[0,1,2].map(i=>(seed+3*i)%4);
+     car.initial=car.key.map((k,i)=>a.route===11?(k+1+(seed+i)%3)%4:0);
+     car.state=[...car.initial];
      const height=car.rise*4+3.68;
      for(const u of [-1,1]){
        item(u*1.93,height/2,4.08,.14,height,.34,slate);
        item(u*1.93,height/2,3.88,.075,height,.05,0xfff9dc);
      }
-     for(const x of [-5,0,5]){
-       part(x,y+.62,8.5,1.12,1.24,.75,slate,"prop",true);
-       for(let j=0;j<2+x/5;j++)item(dir*(x+j*.22-.22),.82,8.105,.11,.39,.05,0xfff8e2);
-     }
+     for(const q of car.switches)
+       part(q.x-b.x,y+.47,q.z-b.z,1.22,.94,.86,slate,"slab",true);
    }
    return;
  }

@@ -9,7 +9,7 @@ r.reset=(...args)=>{reset(...args);r.life.random=()=>1;
 };
 landscape(noop,noop,noop,noop,w);
 for(const b of w.buildings)ornaments(b,noop,noop,w);
-console.log(w.buildings.length,w.buildings.reduce((s,b)=>s+b.h,0)/225,w.panes.length,w.links.length,...["deck","pads","line","drop","ramp"].map(k=>w.links.filter(a=>a[k]).length));
+console.log(w.buildings.length,w.buildings.reduce((s,b)=>s+b.h,0)/w.buildings.length,w.panes.length,w.links.length,...["deck","pads","line","drop","ramp"].map(k=>w.links.filter(a=>a[k]).length));
 const step=(time)=>{for(let i=0;i<Math.round(time*120);i++)r.step(1/120)};
 const m=w.districts3d.museum;
 r.reset(null,"free");
@@ -26,7 +26,7 @@ for(const id of [1,3,5])selectWork(id);
 assert.equal(m.progress,3);
 Object.assign(r.p,{...m.lift});use();step(2.58);assert.equal(r.p.y,16);
 r.press("KeyA");step(.91);r.keys.KeyA=false;step(.25);
-assert.equal(r.p.y,16);assert(r.p.x< -110.4);
+assert.equal(r.p.y,16);assert(r.p.x< -516.4);
 step(3);assert.equal(m.lift.y,8.12);
 r.reset();assert.equal(m.progress,0);
 console.log("West gallery sequence, lift landing and reset passed");
@@ -42,15 +42,15 @@ for(let i=0;i<=512;i++){
  }
 }
 r.reset(null,"free");
-Object.assign(r.p,{x:101,y:.18,z:40,yaw:Math.PI});
+Object.assign(r.p,{x:101,y:.18,z:194,yaw:Math.PI});
 r.press("KeyW");step(1.92);
-assert(Math.abs(r.p.y-12)<.02&&r.p.z>49,"stand aisle "+JSON.stringify(r.p));
+assert(Math.abs(r.p.y-12)<.02&&r.p.z>203,"stand aisle "+JSON.stringify(r.p));
 r.reset(null,"free");
-Object.assign(r.p,{x:73,y:0,z:0,yaw:Math.PI/2});
+Object.assign(r.p,{x:73,y:0,z:154,yaw:Math.PI/2});
 r.press("KeyW");step(3.3);
 assert(r.p.x>90&&r.p.y===.18,"tunnel "+JSON.stringify(r.p));
 console.log("amenities",w.sites.map(b=>[b.index,b.x,b.z,b.h]));
-assert.equal(new Set(w.buildings.map(b=>JSON.stringify(b.profile))).size,225);
+assert.equal(new Set(w.buildings.map(b=>JSON.stringify(b.profile))).size,w.buildings.length);
 for(const b of w.sites){
  r.reset(b,"free");
  Object.assign(r.p,{x:b.x-9.62,z:b.z+2.62,y:b.h,yaw:Math.PI/2});
@@ -60,13 +60,6 @@ for(const b of w.sites){
 const rot=w.sites[2];
 r.reset(rot,"free");Object.assign(r.p,{x:rot.x+10,z:rot.z,y:rot.place.y});
 step(2);assert(r.p.z<rot.z-.9&&r.p.y===rot.place.y);
-console.log("ducts",w.districts3d.ducts.length);
-for(const d of w.districts3d.ducts){
- r.reset(null,"free");
- Object.assign(r.p,{x:d.x-d.len/2-.53,z:d.z,y:d.base,yaw:Math.PI/2});
- r.press("KeyC");r.press("KeyW");step((d.len+1.32)/3);
- assert(r.p.x>d.x+d.len/2&&Math.abs(r.p.y-d.base-4)<.1,"duct "+JSON.stringify([d.x,d.z,r.p]));
-}
 let nDoors=0;
 for(let use=0;use<5;use++){
  const b=w.buildings.find(a=>a.use===use&&!a.buildingSite&&a.floors>5);
@@ -170,23 +163,16 @@ function ascend(b,floor){
        r.press("KeyW");step(.12);r.keys.KeyW=false;step(.45);
      };
      const right=dir*Math.PI*.5;
-     if(atrium.garden){
-       const k=atrium.route;
-       X(k===14?0:-8);Z(3.38);X(8);Z(9.42);
-       if(k===14){
-         X(1.6);climb(-right);X(0);
-       }else if(k===13){
-         X(4);const key=dir===1?"KeyA":"KeyD";
-         r.press(key);step(.29);r.press("Space");step(.78);
-         r.keys.Space=r.keys[key]=false;step(.25);X(-4);
-       }else X(-8);
-     }else if(atrium.car){
+     if(atrium.car){
        const c=atrium.car;
        const tap=()=>{r.press("KeyE");step(.05);r.keys.KeyE=false;step(.05)};
-       for(const id of (c.route===9?c.order:c.route===10?[0,2]:[0,1,2])){
-         Z(6.1);X((id-1)*5*dir);Z(7.5);tap();
+       X(0); // Enter via the central aisle, clear of the tool benches.
+       const ids=c.route===11?[0,1,2]:c.required;
+       for(const id of ids){
+         const q=c.switches[id];Z(5.7);X((q.x-b.x)*dir);Z(q.z-b.z+(q.z<b.z+5?1:-1));
+         const turns=c.route===11?(c.key[id]-c.state[id]+4)%4:1;
+         for(let n=0;n<turns;n++)tap();
        }
-       if(c.phase)for(const id of c.order){Z(6.1);X((id-1)*5*dir);Z(7.5);tap()}
        assert(c.ready,"power "+c.route);
        Z(5);X(0);Z(4.08);tap();step(Math.max(2.6,c.rise)+.1);
      }else if(atrium.path){
@@ -244,7 +230,7 @@ function ascend(b,floor){
  }
 }
 if(process.argv.includes("--halls")){
- for(const route of [12,13,14,5,6,7,8,9,10,11,1,2,3,4,0])for(const dir of [-1,1]){
+ for(const route of [5,6,7,8,9,10,11,1,2,3,4,0])for(const dir of [-1,1]){
    const b=w.buildings.find(b=>b.atria.some(a=>a.route===route&&a.dir===dir));
    const a=b.atria.find(a=>a.route===route&&a.dir===dir);
    r.reset(b,"free");Object.assign(r.p,{x:b.x,y:4*a.f,z:b.z});
@@ -269,7 +255,7 @@ console.log('full ascent and transfer tests ok. Sealed towers:',w.buildings.filt
 
 
 const roofs=new Set(w.buildings.filter(b=>b.seal<0));
-for(let i=0;i<225;i++)for(const l of w.links){
+for(let i=0;i<w.buildings.length;i++)for(const l of w.links){
  if(l.line||l.pads||l.ramp){
   if(roofs.has(l.a)||roofs.has(l.b)){roofs.add(l.a);roofs.add(l.b)}
  }else if(l.drop){
@@ -280,7 +266,7 @@ for(let i=0;i<225;i++)for(const l of w.links){
    if(roofs.has(l.b)&&l.level>l.a.seal)roofs.add(l.a);
  }else if(l.deck&&roofs.has(l.a)&&l.level-1>l.b.seal)roofs.add(l.b);
 }
-assert.equal(roofs.size,225,'unreachable roofs '+w.buildings.filter(b=>!roofs.has(b)).map(a=>a.index));
+assert.equal(roofs.size,w.buildings.length,'unreachable roofs '+w.buildings.filter(b=>!roofs.has(b)).map(a=>a.index));
 
 const mean=arr=>arr.reduce((n,b)=>n+b.h,0)/arr.length;
 const cbd=w.buildings.filter(b=>b.hub);

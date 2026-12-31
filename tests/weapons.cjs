@@ -30,7 +30,7 @@ const {pathToFileURL}=require('url');
  await equip("沙鹰");await page.waitForTimeout(400);await page.keyboard.press("r");
  await page.waitForTimeout(1320);await snap("eagle");
  await page.keyboard.press("f");
- assert(await page.evaluate(()=>!!run.life.shot&&!run.inspect&&sound.shotIndex===1));
+ await page.waitForFunction(()=>!!run.life.shot&&!run.inspect&&sound.shotIndex===1,null,{timeout:3000});
  await page.waitForTimeout(420);await snap("eagle-aim");
  await page.keyboard.press("b");await page.waitForSelector("#bag[open]");await snap("collection");
  await page.keyboard.press("b");await page.waitForFunction(()=>state==="play");
@@ -64,11 +64,11 @@ const {pathToFileURL}=require('url');
  for(const name of await page.evaluate(()=>[...new Set(run.life.weapons.map(a=>a.name))])){
    await equip(name);await page.keyboard.press("r");await page.waitForTimeout(80);
  }
- await page.evaluate(()=>{run.inspect=null;const buttons=Array.from({length:16},(_,i)=>({pressed:i===11}));
+ await page.evaluate(()=>{run.inspect=null;const buttons=Array.from({length:16},(_,i)=>({pressed:i===padBindings.inspect}));
    run.life.gear=run.life.weapons.find(a=>a.name==="震荡锤");
    Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>[{mapping:"standard",connected:true,axes:[0,0,0,0],buttons}]})});
  await page.waitForFunction(()=>run.inspect&&run.life.gear.name==="震荡锤");
  await page.waitForTimeout(640);await snap("hammer");
- await page.waitForFunction(()=>!run.inspect);assert.equal(errors,0);console.log("All weapon models, R / R3, interruption and return passed");
+ await page.waitForFunction(()=>!run.inspect);assert.equal(errors,0);console.log("All weapon models, R / bound controller button, interruption and return passed");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

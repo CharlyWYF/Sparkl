@@ -17,12 +17,28 @@ const sector=i=>i< -2?-1:i>2?1:0;
 function coastBend(x){
  return 41*Math.sin(x*.0085)+16*Math.sin(x*.0158+.45)+.00035*x*x;
 }
-function quay(x){
+function naturalQuay(x){
  const cape=(u,r,h)=>h*Math.exp(-(((x-u)/r)**2));
  return 137+coastBend(x)+7*Math.sin(.042*x)+3*Math.sin(.122*x+.31)+
-   1.7*Math.cos(.29*x)+cape(-270,53,47)+cape(74,30,25)+cape(426,45,39)-cape(193,46,22);
+   1.7*Math.cos(.29*x)+cape(-270,53,47)+cape(-46,40,43)+cape(351,25,22)+cape(501,32,14)+cape(74,30,25)+cape(116,53,72)+cape(426,45,39)-cape(193,46,22);
 }
-function ridge(x){return Math.min(-228,-233+coastBend(x)-13*Math.cos(x*.012))}
+// Each berth follows a parallel quay wall, blended back to the rocky shore.
+const berths=[[-493,53,1],[-342,86,0],[-184,64,2],[-65,92,0],[62,73,1],[218,101,2],[366,62,0],[506,80,1]].map(([x,len,variant])=>{
+ const S=len/80,dir=variant===1?-1:1;
+ const shore=Math.ceil(Math.max(...Array.from({length:len+1},(_,j)=>naturalQuay(x-len/2+j))));
+ return {x,len,variant,dir,S,shore,z:shore+18,exit:x-dir*24*S};
+});
+function quay(x){
+ let edge=naturalQuay(x);
+ for(const b of berths){
+   const d=Math.abs(x-b.x)-b.len/2;
+   if(d>24)continue;
+   const t=clamp(1-Math.max(0,d)/24,0,1);
+   edge=Math.max(edge,mix(edge,b.shore,t*t*(3-2*t)));
+ }
+ return edge;
+}
+function ridge(x){return Math.min(x< -460?-245:-228,-233+coastBend(x)-13*Math.cos(x*.012))}
 function portWater(x,z){return z>quay(x)}
 // Low frequency terraces with locally correlated setbacks. The station and
 // the two sports/museum entrances keep their surveyed coordinates.
@@ -121,6 +137,16 @@ function city(){
   let delta=3465-buildings.reduce((s,b)=>s+b.floors,0);
   while(delta)for(const b of stock)if(delta&&b.floors>5){b.floors+=Math.sign(delta);delta-=Math.sign(delta)}
   for(const b of buildings)b.h=b.floors*4;
+  // Subdivide the vacated civic parcels. Keep the original street grid IDs stable.
+  const parcels=[[-110,-43],[-110,-7],[-110,30],[108,-46],[108,-12],[108,22],[108,56],
+    [-61,-101],[-27,-101],[12,-101],[54,-101],[-32,99],[4,104],[44,102],[157,141],[157,173]];
+  for(const [x,z] of parcels){
+    const index=buildings.length,zone=x<0?0:1,floors=8+(index*7)%15+(index%2);
+    const b={index,zone,x,z,i:50+index*3,j:Math.round(z/32),infill:true,use:index%5,
+      floors,h:floors*4,parts:[],ramps:[],windows:[],portals:new Set(),bridges:{},links:[],
+      accent:districts[zone].color,curtain:index%7===0,buildingSite:false,obsidian:index%3===0};
+    buildings.push(b);
+  }
   const ranking=[...buildings].sort((a,b)=>b.h-a.h);
   assignCompanies(ranking);
   const target=ranking[2].h;
@@ -134,6 +160,9 @@ function city(){
     // alternate between stairs and short open stretches of lift shaft.
     b.seal=b.index===60?31:b.zone===4?10+Math.floor(rng()*10):
       (b.index%3===1||b.index===110||b.index===9)?-1:2+Math.floor(rng()*(b.floors-2));
+    if(b.infill){
+      b.seal=-1;b.next=buildings.slice(0,225).reduce((c,d)=>dist(c,b)<dist(d,b)?c:d);
+    }
     b.stairs=[];b.shaft=[];
     for(let f=0;f<b.floors;f++){
       const sealed=f===b.seal;
@@ -273,7 +302,7 @@ function city(){
       part(9,y+1.86,-1.96,3.22,3.72,.12,graphite,"wall",true);
       for(const side of [-1,1])part(7.4,y+1.86,-3.8+side*1.45,.16,3.72,.72,graphite,"wall",true);
       part(7.4,y+3.2,-3.8,.16,1,2.26,accent,"wall",true);
-      if(hall)atriumRoom(b,hall,f,part,districts3d.grips,slope);else floorPlan(b,f,part);
+      if(hall)atriumRoom(b,hall,f,part,districts3d.grips);else floorPlan(b,f,part);
       for(const art of b.plans[f].art||[])art.owner=sculpture(x+art[1],y+art[2],z+art[3],art[4]);
       for(let side=0;side<4;side++){
         const S=side<2?1:-1,alongZ=side%2===0;
@@ -381,20 +410,36 @@ function foothill(x,z){
  return Math.max(0,ridge(x)-z)*(.36+.08*Math.cos(x*.045));
 }
 function harborPlan(solid,slope){
- const decks=[],boats=[],ramps=[],steps=[];
+ const decks=[],boats=[],ramps=[],steps=[],cabins=[],fittings=[];
  const dock=(x,z,w,d,y=.1)=>decks.push(solid(x,y-.36,z,w,.72,d,"dock"));
- // Separate piers follow the shoreline. X is the keel axis.
- for(const [x,len,off,variant] of [[-493,53,41,1],[-342,86,68,0],[-184,64,52,2],[-65,92,49,0],[62,73,58,1],[218,101,64,2],[366,62,71,0],[506,80,48,1]]){
-   const low=quay(x)-6;
-   const z=Math.max(...[-.55,-.25,0,.25,.55].map(i=>quay(x+i*len)))+off;
-   const dir=variant===1?-1:1;
-   dock(x,(low+z-10)/2,5,z-10-low);
-   dock(x,z-11,len*1.01,4.6);
-   const S=len/80;
-   boats.push({x,z,len,dir,variant,S});
+ // Moor broadside, with a direct side gangway beside the cabin.
+ for(const berth of berths){
+   const {x,z,len,dir,variant,S,exit}=berth;
+   dock(x,z-16,len+3,5.2);
+   boats.push(berth);
+   const run=13.4-6.25*S;
+   ramps.push(slope(exit,.1,z-13.4+run/2,run,3.45*S-.1,3.25,true));
    const deck=(u,h,l,w)=>solid(x+dir*u*S,h*S-.32,z,l*S,.64,w*S,"yacht");
    deck(-37,1.22,5.8,11.1);deck(-3,3.45,63,13.1);
    deck(31,3.45,7,9.6);deck(36,3.45,5,5.1);
+   if(dir===1&&S>=.8){
+     const b={x:x-21*S-2,z:z-6.5,y:3.45*S,
+       name:["西湾号","白鹭号","潮汐号","东岬号"][cabins.length],
+       trim:[0x346087,0x1a7969,0x995234,0x694e81][cabins.length]};
+     cabins.push(b);
+     const h=3.25*S-.43;
+     const wall=(u,v,w,d,H=h,c=0xe1e6ea)=>{
+       const o=solid(b.x+u,b.y+H/2,b.z+v,w,H,d,"wall");
+       fittings.push([o.x,o.y,o.z,w,H,d,c]);
+     };
+     wall(6,3.1,8,.16,h,b.trim);wall(6,10,8,.16);
+     wall(2,4.55,.16,2.9);wall(2,9.35,.16,1.3);
+     wall(10,6.55,.16,7);wall(8,4.05,.16,1.9);wall(8,8.5,.16,3);
+     wall(9.28,6,1.05,1.72,1,0x274353);
+     b.locker=solid(b.x+8,b.y+h/2,b.z+6,.15,h,2,"wall");
+     fittings.push([b.x+5,b.y+Math.min(1.7,h-.85),b.z+3.27,4.14,1.68,.23,0x152535],
+       [b.x+5,b.y+h-.06,b.z+7.4,3.1,.09,.25,0xfff4d7]);
+   }
    let base=3.45;
    for(const [u,h,l,w] of yachtLevels(variant)){
      deck(u,h,l,w);
@@ -407,15 +452,15 @@ function harborPlan(solid,slope){
      }
      base=h;
    }
-   const ramp=slope(x-dir*39*S,.1,z-(11+5.96*S)/2,11-5.96*S,1.22*S-.1,2.4,true);
+   const ramp=slope(x-dir*39*S,.1,z-(13.4+5.96*S)/2,13.4-5.96*S,1.22*S-.1,2.4,true);
    ramps.push(ramp);
    for(const s of [-1,1])for(let i=0;i<12;i++){
      const y=(1.22+(i+1)*2.23/12)*S;
      steps.push(solid(x+dir*(-37.95+(i+.5)*3.45/12)*S,y-.13,z+s*4.12*S,.29*S,.26,1.7*S,"step"));
    }
-   for(const s of [-1,1])dock(x+s*len*.38,z-13.7,2,.98,-.42);
+
  }
- return {decks,boats,ramps,steps};
+ return {decks,boats,ramps,steps,cabins,fittings};
 }
 function yachtLevels(v){
  return [[-2,6.7,52,12.25],[-1,9.93,43,11],[1,13.08,32,9.64],...(v===1?[]:[[0,16,22,8]])];

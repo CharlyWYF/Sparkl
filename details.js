@@ -43,7 +43,11 @@ function ornaments(b,box,beam,w){
    }
  }
 }
-function landscape(box,beam,label,commit,w){
+function landscape(draw,span,sign,commit,world){
+ const [dx,dz]=venueOffsets[3];
+ const shift=fn=>(x,y,z,...args)=>fn(x+dx,y,z+dz,...args);
+ const box=shift(draw),label=shift(sign),w={solid:shift(world.solid)};
+ const beam=(a,b,...args)=>span(V(a.x+dx,a.y,a.z+dz),V(b.x+dx,b.y,b.z+dz),...args);
  const steel=0x405362,ice=0xeaf3ef,yellow=0xf8ad1c;
  // North interchange. A folded canopy rises from two low platforms.
  for(const s of [-1,1]){

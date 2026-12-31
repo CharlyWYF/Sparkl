@@ -113,7 +113,7 @@ function artCollection(scene,w,{grid,pipe,take}){
    for(const [geo,mat] of parts)g.add(new THREE.Mesh(geo,mat));
    scene.add(g);return g;
  }
- const west=new THREE.Group();scene.add(west);
+ const west=new THREE.Group();scene.add(west);west.position.set(-406,0,-160);
  west.add(make(suspended));
  // Original screen prints on the two side galleries. The same six canvas
  // textures are hung in different orders on the ground floor and balconies.
@@ -168,10 +168,10 @@ function artCollection(scene,w,{grid,pipe,take}){
  const lit=[],statues=[];
  for(const [i,work] of museum.works.entries()){
    const art=mount(work.id);
-   place(art,work.x,9,work.z,2.67,.23*i,2.033);
+   place(art,work.x+406,9,work.z+160,2.67,.23*i,2.033);
    west.add(art.sculpture,art.label);statues.push(art.sculpture);
    const rim=new THREE.Mesh(new THREE.BoxGeometry(4.46,.095,4.06),new THREE.MeshBasicMaterial({color:0x41ffdb}));
-   rim.position.set(work.x,8.944,work.z);west.add(rim);lit.push(rim);
+   rim.position.set(work.x+406,8.944,work.z+160);west.add(rim);lit.push(rim);
  }
  const cage=new THREE.Group();west.add(cage);
  function box(x,y,z,a,h,d,c){
@@ -202,10 +202,10 @@ function artCollection(scene,w,{grid,pipe,take}){
  for(let i=0;i<models.length;i++)pool.push([]);
  let last="";
  return p=>{
-   west.visible=Math.hypot(p.x+104,p.z)<175;
+   west.visible=Math.hypot(p.x+510,p.z+160)<175;
    if(west.visible){
      statues.forEach((mesh,i)=>mesh.visible=!museum.works[i].owner.broken);
-     cage.position.set(lift.x,lift.y,lift.z);
+     cage.position.set(lift.x+406,lift.y,lift.z+160);
      for(const light of lights)light.material.color.setHex(museum.progress===3?0x44ffda:gold);
      for(const {band,k} of luminous)band.visible=k<museum.progress;
      lit.forEach((rim,i)=>{const k=museum.order.indexOf(museum.works[i].id);rim.visible=k>=0&&k<museum.progress});

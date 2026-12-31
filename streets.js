@@ -1,12 +1,11 @@
 "use strict";
 // Coordinates are in metres. Each street ends on another street. Where two
 // terraces step past each other, intersect the shared spine at two different T's.
-function arenaRoad(t){return 135.23-25.5*Math.pow(Math.abs(t),3.15)}
 function streetPlan(w){
  const roads=[],walks=[],crossings=[],parks=[],trees=[],seats=[],pierPaths=[];
  const street=(width,...points)=>roads.push({width,points});
  const path=(width,...points)=>{const line={width,points};walks.push(line);return line};
- const civic=[[0,-100,86,13],[0,106,66,23],[-104,0,21,57],[105,0,28,53],[101,67,10,6],[-112,-67,4,11]];
+ const civic=[[335,-198,86,14],[427,158,66,24],[-510,-160,22,57],[105,154,28,53],[101,221,10,6],[-518,-227,4,11]];
  const lots=w.buildings.map(b=>[b.x,b.z,13.5,13.5]).concat(civic);
  const columns=Array.from({length:33},(_,k)=>w.at(k-16,0));
  const edges=new Map();
@@ -21,7 +20,7 @@ function streetPlan(w){
  for(const {i,x,z} of columns){
    const left=x-16,right=x+16;
    for(let j=Math.abs(i)===16?-1: -2;j<=3;j++){
-     if(i===2&&j>-2&&j<3){path(4,[left,z+j*32-16],[76,z+j*32-16]);continue}
+     if(i===2&&j>-2&&j<3){row(left,right,z+j*32-16);continue}
      if(j===3&&i===-3)continue; // The last quay here is only a pedestrian walk.
      const south=j===3,central=Math.abs(i)<=2;
      const center=z+j*32-16-(j<0?setbackAt(i):j===0?setbackAt(i)/2:0);
@@ -33,12 +32,19 @@ function streetPlan(w){
  row(-135,-80,-80,5.8);row(80,135,-80,5.8);
  row(-135,-80,80,5.8);row(80,135,80,5.8);
  row(-135,135,-123,6);
- for(const x of [-94,94])street(6,[x,-123],[x,-80]);
+ for(const x of [-89,89])street(5,[x,-123],[x,80]);
+ for(const x of [-44,-7,33])street(5,[x,-123],[x,-80]);
+ for(const x of [-89,89])for(const z of x<0?[-26,10,48]:[-28,5,41])street(4.6,[x,z],[x<0?-135:135,z]);
+ street(5,[-80,80],[-80,88],[-54,88],[-54,119],[-14,119],[24,122],[63,123],[63,80]);
+ for(const x of [-14,24])street(4.8,[x,80],[x,x===24?122:119]);
  path(3,[76,-80],[76,80]);
  // The two hillside rows are offset by another seven metres. A ridge drive
  // skirts the uppermost row; switchbacks cross only the matching pairs.
  const upper=columns.filter(b=>Math.abs(b.i)<16);
- const high=x=>Math.max(ridge(x)+6,Math.min(...upper.map(b=>b.z-204+.45*Math.max(0,Math.abs(x-b.x+19)-17))));
+ const originalHigh=x=>Math.max(ridge(x)+6,Math.min(...upper.map(b=>b.z-204+.45*Math.max(0,Math.abs(x-b.x+19)-17))));
+ const high=x=>Math.abs(x-335)<96?-174:Math.abs(x+510)<46?-98:originalHigh(x);
+ street(5,[-546,-98],[-546,-241],[-478,-241],[-478,-98]);
+ street(5,[244,-174],[244,-219],[426,-219],[426,-174]);
  const crest=[];
  for(let x=-602;x<=602;x+=4)crest.push([x,high(x)]);
  street(7,...crest);
@@ -70,9 +76,21 @@ function streetPlan(w){
  spine(-147,-118);spine(-92,-123);spine(123,-144);
  // Broad parkways close the seaward loops. Leave the slim western cap
  // and the mall's over-water terrace to pedestrians.
- const coastDrive=x=>(quay(x-12)+2*quay(x-6)+3*quay(x)+2*quay(x+6)+quay(x+12))/9-18;
+ const naturalDrive=x=>(naturalQuay(x-12)+2*naturalQuay(x-6)+3*naturalQuay(x)+2*naturalQuay(x+6)+naturalQuay(x+12))/9-18;
+ const coastDrive=x=>x>=80&&x<=198?83:x>=350&&x<=506?131:naturalDrive(x);
+ street(5,[351,131],[351,190],[501,190],[501,131]);
+ street(5,[167,83],[167,117],[176,123],[176,193],[134,193],[134,163],[136,138],[136,105],[134,83]);
+ const loop=[[134,193],[134,208],[128,211],[113,211],[89,211],[78,209],[75,207],[71,198],[64,186],[63,123]];
+ street(5.4,...loop);
+ crossings.push([101,211,5.4],[63.5,154,5.4,Math.PI/2],[134.7,154,5,Math.PI/2]);
+ path(3.6,[64,154],[76,154]);path(3.6,[125,154],[135,154]);
+ path(3,...Array.from({length:41},(_,i)=>[101+11.4*Math.cos(i*Math.PI/20),221+7.6*Math.sin(i*Math.PI/20)]));
+ path(3.4,[101,228.6],[101,quay(101)-3]);
+ path(3.2,[-518,-227],[-518,-240]);path(4,[335,-174],[335,-184]);
+ path(4,[427,131],[427,147]);path(4,[427,171],[427,190]);
+ path(4,[110,80],[110,102]);path(4,[101,207],[101,214]);
  function coastal(xs,junctions){
-   const points=xs.map(x=>[x,coastDrive(x)]);
+   const points=xs.flatMap(x=>x===199?[[199,83],[199,coastDrive(x)]]:[[x,coastDrive(x)]]);
    street(6.6,...points);
    for(const [x,z] of points)if(junctions.includes(x))spine(x,z);
  }
@@ -83,10 +101,10 @@ function streetPlan(w){
  }
  avenue(-583,-231,[-583,-487,-423,-359,-295,-231]);
  street(5.8,[80,80],[80,coastDrive(80)]);
- avenue(80,583,[135,199,263,327,391,455,519,583]);
+ avenue(80,583,[110,135,167,351,501,199,263,327,391,455,519,583]);
  for(const [x,z] of edges){
    const lo=Math.min(...z),hi=Math.max(...z);
-   if(x===80)continue;
+   if(x===80){street(4.8,[80,lo],[80,80]);continue;}
    if(hi>lo)street(4.8,[x,lo],[x,hi]);
  }
  // A walking route connects every gangway to a street across the lawns.
@@ -95,6 +113,7 @@ function streetPlan(w){
    const nearest=columns.reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b);
    const start=nearest.z+80;
    pierPaths.push(path(3.4,[x,start],[x,shore-3]));
+   path(4.2,[boat.exit,shore-1],[boat.exit,shore-6],[x,shore-3]);
    if(x<-231||x>80)crossings.push([x,coastDrive(x),6.6,Math.atan2(coastDrive(x+2)-coastDrive(x-2),4)]);
  }
  // Each park has a loop and a through path, with exits at the parkway or promenade.
@@ -112,16 +131,15 @@ function streetPlan(w){
  garden("山麓花园",-353,-209,32,10,[[-372,high(-372)],[-321,high(-321)]]);
  garden("东岭公园",453,-197,86,19,[[353,high(353)],[444,high(444)],[535,high(535)]]);
  garden("落日草坪",-267,127,24,26,[[-256,84],[-274,quay(-274)-4]]);
- garden("海风公园",106,120,22,25,[[111,80],[80,146],[111,quay(111)-4]]);
- garden("帆影花园",422,158,24,19,[[418,126],[442,quay(442)-4]]);
+ garden("海风公园",31,153,19,16,[[33,122],[51,149]]);
+ garden("帆影花园",296,137,22,15,[[296,109],[307,quay(307)-4]]);
  // Short paths run between the northern terraces, aligned with real underpasses.
  for(const {i,x,z} of upper)if(Math.abs(i)>2){
    path(2.6,[x-12,z-131],[x-6,z-106],[x,z-80-setbackAt(i)]);
  }
  // Keep plantings clear of terminals, tower entrances, runners and all paths.
  const segments=[];
- const arenaLane={width:9.4,points:Array.from({length:121},(_,i)=>[arenaRoad(i/60-1),i*164/120-82])};
- for(const {width,points} of roads.concat(walks,arenaLane))for(let k=1;k<points.length;k++){
+ for(const {width,points} of roads.concat(walks))for(let k=1;k<points.length;k++){
    const [x,z]=points[k-1],[u,v]=points[k],dx=u-x,dz=v-z;
    segments.push({x,z,dx,dz,d2:dx*dx+dz*dz,r:width*.5,
      l:Math.min(x,u)-10,h:Math.max(x,u)+10,n:Math.min(z,v)-10,s:Math.max(z,v)+10});
@@ -240,7 +258,26 @@ function streetCanvas(plan,chart=false){
    }
  }
  c.fillStyle=chart?"rgba(24,36,45,.15)":"#bac1bf";
- for(const [x,z,a,b] of lots)c.fillRect(x-a-.7,z-b-.7,a*2+1.4,b*2+1.4);
+ for(const [x,z,a,b] of lots){
+   if(x===101&&z===221)continue;
+   const stadium=x===105&&z===154;
+   const radius=stadium?29:a>20?7:2.5;
+   const X=stadium?101:x,W=stadium?25:a;
+   for(const [margin,color] of [[stadium?9:3.8,"#99a48d"],[stadium?7.8:2.6,"#bbb8a9"],[stadium?7:2.25,"#ebe7d8"],[stadium?6.6:1.85,"#b6bebd"],[stadium?4:1,"#cdd0c9"]]){
+     if(chart&&margin!==1&&margin!==4)continue;
+     c.fillStyle=chart?"rgba(24,36,45,.15)":color;
+     c.beginPath();c.roundRect(X-W-margin,z-b-margin,2*(W+margin),2*(b+margin),Math.min(radius+margin,W+margin));c.fill();
+   }
+ }
+ if(!chart){
+   disc(101,221,12,"#e5dfce");disc(101,221,10.8,"#bcc4c2");
+   c.save();c.strokeStyle="#8b948f";c.lineWidth=.1;
+   for(let k=0;k<32;k++){
+     const a=arena.pose(k,24),b=arena.pose(k,31);
+     c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();
+   }
+   c.restore();
+ }
  stroke(walks,chart?"rgba(24,36,45,.19)":"#897856",.44);
  stroke(walks,chart?"rgba(24,36,45,.3)":"#d9c7a3");
  for(const {x,z} of parks){

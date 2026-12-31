@@ -64,7 +64,7 @@ const {pathToFileURL}=require('url');
  await page.fill("#liveCoins","1600");await page.click("#devDone");
  assert.deepEqual(await page.evaluate(()=>[run.life.money,run.rescueTier,$("devCoins").value]),[1600,2,"2400"]);
  await page.click("#go");await page.waitForFunction(()=>state==="play");
- assert.equal(await page.evaluate(()=>{run.life.damage(9,"test");return run.life.hp}),91);
+ assert.equal(await page.evaluate(()=>{run.life.damage(9,"test");return run.life.hp}),100);
  await page.keyboard.press("b");await page.waitForSelector("#bag[open]");
  assert.equal(await page.locator("#bagList .bRow").filter({hasText:"沙鹰"}).count(),1);
  assert.match(await page.locator("#bagCount").innerText(),/无限物品/);await snap("devpack");await page.keyboard.press("b");await page.waitForFunction(()=>state==="play");

@@ -88,7 +88,7 @@ function harborScene(scene,light,w,box,beam,label){
    quad(a,b,V(x+2,-6,next),V(x,-6,shore),0x928a74);
    quad(a,b,V(x+2,.06,next-5),V(x,.06,shore-5),0xd9c7ab);
    quad(V(x,.082,shore),V(x+2,.082,next),V(x+2,.082,next-.32),V(x,.082,shore-.32),chalk);
-   if(Math.abs(x)<77||w.marina.boats.some(o=>Math.abs(o.x-x)<5))continue;
+   if(Math.abs(x)<77||w.marina.boats.some(o=>Math.abs(o.x-x)<o.len*.5+3))continue;
    if(x%6===0&&w.nearest(x,shore-7).z<shore-21){
      pine(x,0,shore-6,3+random()*4,random()<.57);
      if(x%18===0){
@@ -112,6 +112,7 @@ function harborScene(scene,light,w,box,beam,label){
    const island=(u,v)=>V(u,-16+Math.sin((v-650)*Math.PI/340)*(87+wave(u,v)*64+38*Math.sin(u*.011)),v);
    quad(island(x,z),island(x+10,z),island(x+10,z+10),island(x,z+10),0x425f5c);
  }
+ for(const part of w.marina.fittings)box(...part);
  for(const d of w.marina.steps){
    box(d.x,d.y,d.z,d.w,d.h,d.d,chalk);
    box(d.x,d.hi+.005,d.z,d.w,.024,d.d*.95,teak);
@@ -119,7 +120,7 @@ function harborScene(scene,light,w,box,beam,label){
  for(const r of w.marina.ramps){
    box(r.x,r.y-.09,r.z,r.width,.18,Math.hypot(r.rise,r.len),teak,-Math.atan2(r.rise,r.len));
    for(const s of [-1,1]){
-     const x=r.x+s*1.1;
+     const x=r.x+s*(r.width/2-.08);
      beam(V(x,r.base+.8,r.n),V(x,r.base+r.rise+.8,r.s),.055,chalk);
      for(let j=0;j<=4;j++)box(x,r.base+.4+j*r.rise/4,r.n+r.len*j/4,.055,.8,.055,steel);
    }
@@ -130,7 +131,7 @@ function harborScene(scene,light,w,box,beam,label){
      const h=d.w>d.d;
      box(d.x+(h?0:s*d.w/2),d.hi-.045,d.z+(h?s*d.d/2:0),h?d.w:.16,.19,h?.16:d.d,chalk);
    }
-   for(let i=5;i<d.w;i+=9)box(d.l+i,d.hi+.18,d.n+.19,.19,.36,.24,slate);
+   for(let i=5;i<d.w;i+=9)if(!w.marina.boats.some(b=>Math.abs(d.l+i-b.exit)<2))box(d.l+i,d.hi+.18,d.n+.19,.19,.36,.24,slate);
  }
  for(const {x,z,dir,len,variant,S} of w.marina.boats){
    const paint=[0xf5f3eb,0x203444,0xb0b9bd][variant],glass=0x122639,ice=0xf6f6f1;
@@ -151,12 +152,14 @@ function harborScene(scene,light,w,box,beam,label){
        tube(a(A,1),b(B,1),.16,ice);
        if(u>=-34){
          tube(a(A-.46,1.004),b(B-.46,1.004),.115,slate);
+         if(!(k<0&&u<=-22&&v>=-26)){
          tube(a(A+.94,1),b(B+.94,1),.06,steel);
          tube(a(A+.49,1),b(B+.49,1),.038,steel);
          const n=Math.ceil((v-u)/1.82);
          for(let i=0;i<n;i++){
            const p=a(A,1).lerp(b(B,1),i/n);
            tube(p,p.clone().add(V(0,.94*S,0)),.046,steel);
+         }
          }
          if(v<35){
            for(let i=0;i<Math.ceil((v-u)/3);i++){
@@ -199,7 +202,7 @@ function harborScene(scene,light,w,box,beam,label){
        const n=Math.ceil(d.distanceTo(c)/(1.9*S));
        for(let j=0;j<n;j++){const t=d.clone().lerp(c,j/n);tube(t,t.clone().add(V(0,.83*S,0)),.042,steel)}
      });
-     const left=lo+6,right=hi-.67;
+     const left=base===3.45&&dir===1&&S>=.8?-10:lo+6,right=hi-.67;
      outline(-1.1,h-base-1.22,left,right,base+.78,(a,b,c,d)=>{
        quad(a,b,c,d,glass);
        const n=Math.ceil(a.distanceTo(b)/(2.25*S));
@@ -207,7 +210,7 @@ function harborScene(scene,light,w,box,beam,label){
      });
      outline(0,.8,left,right,base,(a,b,c,d)=>quad(a,b,c,d,ice));
      for(const k of [-1,1]){
-       bar(lo+3,base+1.38,k*(r-.43),.48,3.08,.47,ice,0,-.46);
+       if(k>0||base!==3.45)bar(lo+3,base+1.38,k*(r-.43),.48,3.08,.47,ice,0,-.46);
        bar(right-4,base+1.44,k*(r-.015),.38,2.99,.25,ice,0,.39);
        bar(lo+2.5,h+.36,k*(r-.94),2.69,.71,1.09,0xe4dcca);
        for(let i=0;i<5;i++)bar(lo+1+i*.82,h-.45,k*(r-.43),.26,.08,.17,0xffffec);

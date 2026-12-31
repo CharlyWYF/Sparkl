@@ -16,6 +16,7 @@ const {pathToFileURL}=require('url');
    ['bowl',108,59,69,101,6,9],['pitch',94,2.2,18,104,7,-12],['pool',96,2,73,102,1,65],
    ['stands',119,10,-21,102,8,9],['towers',84,111,93,0,63,-20],
  ]){
+  if(name!=='towers'){pose[2]+=154;pose[5]+=154}
   await page.evaluate(p=>{views[0].splice(0,6,...p);dirty=true},pose);await page.waitForTimeout(470);await snap(name)
  }
  const numbers=await page.evaluate(()=>{
@@ -37,7 +38,7 @@ const {pathToFileURL}=require('url');
  await page.evaluate(()=>{view=views.length-1;dirty=true});
  await page.waitForTimeout(500);await snap("atrium");
  console.log("tenants",await page.evaluate(()=>[world.buildings.filter(b=>b.owner).length,world.buildings.flatMap(b=>b.atria).length,views.length,world.buildings.filter(b=>b.owner?.k===0).map(b=>b.index)]));
- await page.evaluate(()=>{state='play';run.reset(null,'free');Object.assign(run.p,{x:94,z:18,y:.18,pitch:.18,yaw:.31});sample=performance.now();frames=0});
+ await page.evaluate(()=>{state='play';run.reset(null,'free');Object.assign(run.p,{x:94,z:172,y:.18,pitch:.18,yaw:.31});sample=performance.now();frames=0});
  await page.waitForTimeout(6100);
  console.log("arena",await page.evaluate(()=>[$('fps').textContent,scale,run.p.y,renderer.info.render]));
  }finally{await browser.close()}

@@ -96,9 +96,14 @@ const views=[
  [-86,25,-99,-25,13,-106,2,"北站综合体","NORTH STATION"],
  [19,31,109,-23,13,101,3,"南岸商场","SOUTH GALLERIA"]
 ];
-// The escape mode always keeps its random street start. Free exploration
+// Free exploration
 // can begin at the location shown in the live tour.
 const visits=[null,[-99.5,8,30,-.25],[94,.18,18,.32],[-31,10,-92,1.57],[14,0,110,0]];
+for(let i=1;i<=4;i++){
+ const [x,z]=venueOffsets[i];
+ views[i][0]+=x;views[i][2]+=z;views[i][3]+=x;views[i][5]+=z;
+ visits[i][0]+=x;visits[i][2]+=z;
+}
 for(const [k,title] of uses.entries()){
  const b=k===1?world.ranking.find(a=>a.owner?.k===0&&!a.atria.some(h=>h.f<=2&&h.f+2>=2)):world.buildings.find(a=>a.use===k&&(k!==2||a.plans[2]?.art?.length===2)&&!a.buildingSite&&!a.curtain&&a.floors>5);
  const [x,z,u,v]=[[-1.82,1.16,3.49,5.84],[1.19,1.4,5.66,5.59],[2.88,5.71,5.94,3.92],[.7,.5,1.08,6.91],[.32,1.24,-3.45,6.76]][k];
@@ -117,17 +122,16 @@ for(let k=1;k<8;k++){
  views.push([b.x+2.2,9.77,b.z+.83,b.x+5.92,9.24,b.z+6.52,b.zone,b.owner.zh,b.owner.name]);
  visits.push([b.x+2.2,8,b.z+.83,2.52]);
 }
-views.push([-120,16,245,-63,9,176,2,"游艇码头","MARINA"]);
-visits.push([-65-39*world.marina.boats[3].S,.1,world.marina.boats[3].z-11,Math.PI]);
-views.push([195,17,305,218,7,243,1,"东岸游艇 · 艉甲板","EAST MARINA"]);
+views.push([-120,26,world.marina.boats[3].z+55,-63,7,world.marina.boats[3].z,2,"游艇码头","MARINA"]);
+visits.push([-65-39*world.marina.boats[3].S,.1,world.marina.boats[3].z-16,Math.PI]);
+views.push([195,17,world.marina.boats[5].z+62,218,7,world.marina.boats[5].z,1,"东岸游艇 · 艉甲板","EAST MARINA"]);
 visits.push([218-39*world.marina.boats[5].S,1.22*world.marina.boats[5].S,world.marina.boats[5].z,Math.PI/2]);
-for(const k of [12,13,14,5,6,7,8,9,10,11,4,3,2,1,0]){
+for(const k of [5,6,7,8,9,10,11,4,3,2,1,0]){
  const tower=world.ranking.find(b=>b.atria.some(h=>h.route===k));
  const a=tower.atria.find(h=>h.route===k);
  const y=a.f*4;
- views.push([tower.x-8.4*a.dir,y+2.28,tower.z+2.91,tower.x,y+4.87,tower.z+6.8,tower.zone,hallTypes[k],["ATRIUM","STACKS","FRIEZE","PLENUM","PENDULUM","CLOISTER","TRUSS","STACK","OFFSET","SEQUENCE","CIRCUIT","EXPRESS","GARDEN","BREACH","WINGS"][k]]);
- if(a.garden)views.at(-1).splice(0,6,tower.x-9.5*a.dir,y+10.4,tower.z+2.7,tower.x,y+2.6,tower.z+6.8);
- visits.push([tower.x-([7.5,6.75,7.45,6.94,7.96][k]??(k===14?0:k>=12?8:3))*a.dir,y,tower.z+1.1,Math.PI]);
+ views.push([tower.x-8.4*a.dir,y+2.28,tower.z+2.91,tower.x,y+4.87,tower.z+6.8,tower.zone,hallTypes[k],["ATRIUM","STACKS","FRIEZE","PLENUM","PENDULUM","CLOISTER","TRUSS","STACK","OFFSET","SEQUENCE","CIRCUIT","EXPRESS"][k]]);
+ visits.push([tower.x-([7.5,6.75,7.45,6.94,7.96][k]??3)*a.dir,y,tower.z+1.1,Math.PI]);
 }
 const settingsKey="highwater.settings.v1";
 const prefs=[...document.querySelectorAll("#devCoins,#invincible,#infinite,#hitbox,#settingsOverlay input[id],#settingsOverlay select[id]")];
@@ -505,7 +509,13 @@ function updateHitboxes(now){
  const life=run.life;
  for(const d of [...(life.alarm?.units||[]),life.hunter]){
    if(!d?.hp||Math.hypot(p.x-d.x,p.y-d.y,p.z-d.z)>18)continue;
+   const bounds=[.62,.27,.47],center=[d.x,d.y,d.z];
    for(let axis=0;axis<3;axis++){
+     for(const i of [-1,1])for(const j of [-1,1]){
+       const start=center.map((n,k)=>n+bounds[k]*[ -1,i,j ][(k-axis+3)%3]);
+       const end=start.slice();end[axis]+=bounds[axis]*2;
+       edge(start,end,[1,.62,.05]);
+     }
      let last;
      for(let i=0;i<=20;i++){
        const t=i*Math.PI/10,q=[d.x,d.y,d.z];
@@ -956,6 +966,10 @@ function start(fresh=false,fromPad=false){
    TIME=roundSeconds();
    if(state!=="menu")$("developer").checked=false;
    debris.clear();run.reset(null,selected);
+   if(selected==="escape"){
+     run.beginWatch();
+     if($("developer").checked&&run.watch)run.watch.intro=0;
+   }
    if($("developer").checked)run.life.developerKit($("devCoins").valueAsNumber);syncDev();
    if(selected==="flight"){
      const [x,y,z,tx,ty,tz]=view?views[view]:[79,183,220,-15,112,-40];
@@ -1190,6 +1204,12 @@ canvas.onmousedown=e=>{
  if(document.pointerLockElement!==canvas)drag={x:e.clientX,y:e.clientY};
  if(e.button<0||e.button>4)return;
  e.preventDefault();
+ if(e.button===0&&!run.flying&&!run.mode&&!run.extraction){
+   run.scan();
+   if(run.watch?.intro>0||run.watchHint().startsWith("E")||clickTypes.has(run.near?.type)){
+     run.use=true;run.punch=false;run.inspect=null;return;
+   }
+ }
  mouseButtons.add(e.button);
  const mapped=keyCode(mouseCode(e.button));
  if(mapped==="F2")openDeveloper();else if(mapped==="KeyP")stop("pause");else if(mapped==="KeyB")openBag();else if(mapped)run.press(mapped);
@@ -1290,8 +1310,8 @@ function radar(full){
    ctx.fillStyle="rgba(24,36,45,.1)";
    ctx.fillRect(c.x-(c.axis?10:5),c.z-(c.axis?5:10),c.axis?20:10,c.axis?10:20);
  }
- for(const [x,z,w,d,name] of [[0,-100,132,26,"北站"],[0,104,128,47,"商场"],[-104,0,44,114,"博物馆"],[101,0,46,108,"体育场"]]){
-   ctx.fillStyle="rgba(24,36,45,.16)";if(name==="体育场"){ctx.beginPath();ctx.roundRect(77,-52,48,104,24);ctx.fill()}else ctx.fillRect(x-w/2,z-d/2,w,d);
+ for(const [x,z,w,d,name] of [[335,-198,132,26,"北站"],[427,158,128,47,"商场"],[-510,-160,44,114,"博物馆"],[101,154,46,108,"体育场"]]){
+   ctx.fillStyle="rgba(24,36,45,.16)";if(name==="体育场"){ctx.beginPath();ctx.roundRect(77,102,48,104,24);ctx.fill()}else ctx.fillRect(x-w/2,z-d/2,w,d);
    ctx.fillStyle="#132029";ctx.textAlign="center";ctx.font='bold 9px "Sparkl Sans",Arial,sans-serif';ctx.fillText(name,x,z+3);
  }
  if(full){
@@ -1321,9 +1341,6 @@ function radar(full){
    if(b.place){ctx.strokeStyle="rgba(18,28,36,.5)";ctx.lineWidth=1;ctx.beginPath();ctx.arc(b.x,b.z,9.3,0,2*Math.PI);ctx.stroke()}
    ctx.fillStyle="#ffffff";ctx.font=full?'bold 10px "Sparkl Sans",Arial,sans-serif':'bold 7px "Sparkl Sans",Arial,sans-serif';ctx.textAlign="center";ctx.shadowColor="rgba(0,0,0,.85)";ctx.shadowBlur=full?4:3;ctx.fillText(b.h,b.x,b.z+2.3);ctx.shadowBlur=0;
 
- }
- for(const d of world.districts3d.ducts)if(Math.abs(d.y-p.y)<6&&dist(p,d)<34){
-   ctx.strokeStyle="#f8b238";ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(d.l,d.z);ctx.lineTo(d.r,d.z);ctx.stroke();
  }
  if(run.rule==="relay")run.gates.slice(run.gate).forEach((b,i)=>{
    ctx.strokeStyle=i===0?"#ffdf50":"#ff894d";ctx.lineWidth=i===0?2.4:1;
@@ -1372,10 +1389,11 @@ function radar(full){
  ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.stroke();ctx.fillStyle="#00e4ef";ctx.fill();
  ctx.restore();
 }
-const hints={chest:"E　打开补给箱",store:"E　进入补给站",slots:"E　三连摇奖",node:"E　破坏供电源",swing:"E　抓住悬杆",ladder:"E　攀爬",line:"E　搭乘滑索",pad:"空格　跳板起跳",drop:"空格　跃入沙坑"};
+const clickTypes=new Set(["store","slots","node","chest","terminal","car","door","art","lift"]);
+const hints={chest:"E　打开补给箱",store:"E　进入补给站",slots:"E　三连摇奖",node:"E　临时护盾 +10",swing:"E　抓住悬杆",ladder:"E　攀爬",line:"E　搭乘滑索",pad:"空格　跳板起跳",drop:"空格　跃入沙坑"};
 function hud(){
  const p=run.p,b=world.nearest(p.x,p.z);
- const venue=portWater(p.x,p.z)?"岬湾港":Math.abs(p.z+100)<15&&Math.abs(p.x)<66?"北站":Math.abs(p.z-104)<24&&Math.abs(p.x)<64?"南岸商场":Math.abs(p.x+104)<22&&Math.abs(p.z)<57?"西岸博物馆":arena.coords(p.x,p.z)[1]<24?"东岸体育场":dist(p,b)>21?"滨海公园":b.buildingSite?"施工楼":b.owner?b.owner.zh:uses[b.use];
+ const venue=run.watch&&run.watchHint()?run.watch.b.name+" · 值班舱":portWater(p.x,p.z)?"岬湾港":Math.abs(p.z+198)<15&&Math.abs(p.x-335)<66?"北站":Math.abs(p.z-158)<24&&Math.abs(p.x-427)<64?"南岸商场":Math.abs(p.x+510)<22&&Math.abs(p.z+160)<57?"西岸博物馆":arena.coords(p.x,p.z)[1]<24?"东岸体育场":dist(p,b)>21?"滨海公园":b.buildingSite?"施工楼":b.owner?b.owner.zh:uses[b.use];
  const destination=world.sites.find(a=>Math.abs(p.y-a.place.y)<2.5&&dist(a,p)<a.place.r+2);
  const floorEl=$("floor"),floorTag=$("floorTag"),subEl=$("placeSub"),locEl=$("location");
  let locText,floorText="—",subText="",tagText="楼层";
@@ -1419,8 +1437,12 @@ function hud(){
    else if(padMode)$("aim").innerHTML=padActionGlyph("grapple","inline")+"　"+aimText;
    else $("aim").textContent=keyLabel(keyBindings.grapple[0])+"　"+aimText;
  }
- $("armorLine").classList.toggle("active",life.shield);
- $("shieldNum").textContent=life.armor?life.armor.protect+"%":(life.shield?"就绪":"—");
+ const shield=life.totalShield;
+ const flowing=life.shield+life.shieldCharge;
+ const baseWidth=life.shield+"%",endWidth=Math.min(100,flowing)+"%";
+ $("armorLine").classList.toggle("active",shield>0);
+ $("armorLine").style.background=shield?"linear-gradient(90deg,#63cfff,#d6f6ff "+baseWidth+",#56f4d0 "+baseWidth+",#56f4d0 "+endWidth+",#ffffff25 "+endWidth+")":"";
+ $("shieldNum").textContent=shield||"—";
  if(lastGearRef!==undefined&&life.gear!==lastGearRef&&life.gear&&state==="play")slotSwap.bag=performance.now();
  lastGearRef=life.gear;
  const padSig=PAD_ACTIONS.map(a=>padBindings[a.id]).join(",");
@@ -1465,10 +1487,10 @@ function hud(){
  }
  const room=life.room;
  let brief="";
- if(room?.live&&!room.core.off){
+ if(room?.live){
    const safe=life.boots?.effect==="insulated"?"绝缘保护":life.insulated(room,p)?"绝缘区 · 注意激光":"全层带电";
    brief=safe+"　寻找检修梯";
- }else if(room?.shop)brief="补给站 · 青色商店 / 金色摇奖";
+ }else if(room?.shop)brief="港湾便利 · 右侧收银 / 左侧摇奖";
  if(life.reveal?.until>run.time)brief=life.reveal.title;
  if(life.hunter)brief="外墙追踪　"+brief;
  if(life.climbing)brief="攀爬保护　"+brief;
@@ -1486,7 +1508,9 @@ function hud(){
  const power=$("powerStatus"),recent=life.lastCore?.until>run.time;
  const core=recent?life.lastCore.core:room?.core;
  const remain=core?.points.filter(a=>!a.off);
- const powerText=core?.first>=10?(core.off?"五层安保断电":("电源　"+(3-remain.length)+" / 3　·　还差 "+remain.length+" 处　"+remain.map(q=>(q.f+1)+"F").join("　"))):"";
+ const count=(core?.points.length||0)-(remain?.length||0);
+ const powerText=core?.points.length?(remain.length?
+   "临时护盾　"+count+"/"+core.points.length+"　·　每次 +10"+"　"+remain.map(q=>(q.f+1)+"F").join("　"):"本区护盾终端已用完"):"";
  if(power.textContent!==powerText)power.textContent=powerText;
  power.classList.toggle("confirmed",recent);
  const hit=life.damageInfo,pop=$("damagePop");
@@ -1503,9 +1527,9 @@ function hud(){
  if(!run.wet&&life.alarm&&!lock)$("warn").textContent="警报　"+life.alarm.units.filter(d=>d.hp).length+" 架　"+[...new Set(life.alarm.units.filter(d=>d.hp).map(d=>(d.f+1)+"F"))].join(" / ")+"　"+(life.alarm.locked?"隔离封锁":Math.ceil(life.alarm.until-run.time)+"s");
  const shot=life.hunter?.charge||life.alarm?.units.find(d=>d.hp&&d.charge)?.charge;
  if(shot&&!life.climbing&&!run.wet)$("warn").textContent="激光锁定　"+Math.max(0,shot.at-run.time).toFixed(1)+" s　移开或跳跃";
- const tip=run.flying?"空格 ↑　 C ↓　 Shift 加速　 滚轮调速　 V 步行":run.mode?(run.mode.type==="hang"?(run.mode.covered?"上方受阻　 A / D 横移　 S 松手":"A / D 横移　 W 撑起　 S 松手"):run.mode.type==="swing"?"W / S 蓄势　 空格 腾跃　 E 松手":run.mode.type==="ladder"?(run.mode.a.kind==="shaft"?"E　上方楼层出井　 空格 脱离":"空格 脱离"):""):run.near?(run.near.type==="door"?"E　"+(run.near.a.open?"关门":"开门")+" · "+run.near.a.name:run.near.a.kind==="service"?"E　攀爬检修梯":run.near.a.kind==="shaft"?"E　攀爬电梯井":run.near.a.kind==="crane"?"E　攀登塔吊":hints[run.near.type]):run.glass?(run.glass.type==="glass"?"左键 / F　破窗":"左键 / F　击碎物品"):world.districts3d.ducts.some(d=>Math.abs(p.z-d.z)<1.4&&Math.abs(p.x-d.x)<d.len/2+2.4&&Math.abs(p.y-slopeY(d,p.x,p.z))<.6)?"按住 C　钻入通风管":run.time<15&&p.y<.3?"Shift 疾跑　 F 破窗　 E 互动　 M 地图":"";
+ const tip=run.flying?"空格 ↑　 C ↓　 Shift 加速　 滚轮调速　 V 步行":run.mode?(run.mode.type==="hang"?(run.mode.covered?"上方受阻　 A / D 横移　 S 松手":"A / D 横移　 W 撑起　 S 松手"):run.mode.type==="swing"?"W / S 蓄势　 空格 腾跃　 E 松手":run.mode.type==="ladder"?(run.mode.a.kind==="shaft"?"E　上方楼层出井　 空格 脱离":"空格 脱离"):""):run.near?(run.near.type==="door"?"E　"+(run.near.a.open?"关门":"开门")+" · "+run.near.a.name:run.near.a.kind==="service"?"E　攀爬检修梯":run.near.a.kind==="shaft"?"E　攀爬电梯井":run.near.a.kind==="crane"?"E　攀登塔吊":hints[run.near.type]):run.glass?(run.glass.type==="glass"?"左键 / F　破窗":"左键 / F　击碎物品"):run.time<15&&p.y<.3?"Shift 疾跑　 F 破窗　 E 互动　 M 地图":"";
  const museum=world.districts3d.museum;
- const inHall=!run.flying&&!run.mode&&Math.abs(p.x+104)<18&&Math.abs(p.z)<52&&p.y>=7.98&&p.y<10.5;
+ const inHall=!run.flying&&!run.mode&&Math.abs(p.x+510)<18&&Math.abs(p.z+160)<52&&p.y>=7.98&&p.y<10.5;
  const solved=museum.progress===museum.order.length;
  let puzzle="";
  if(run.near?.type==="lift"&&!run.mode&&!run.flying)puzzle=solved?"E　乘坐货梯":"货梯断电 · "+museum.progress+" / 3";
@@ -1517,21 +1541,20 @@ function hud(){
  const c=run.panel;
  if(c&&!run.flying&&!run.mode){
    const id=run.near?.type==="terminal"?run.near.a.id+1:0;
-   const lights=[0,1,2].map(i=>c.code&(1<<i)?"●":"○").join(" ");
-   puzzle=c.ready?(run.near?.type==="car"?"E　呼叫 / 乘坐 · S + E 下行":"供电恢复 · 返回升降台"):
-     (id?"E　切换 "+id+" 号　":"")+(c.phase||c.route===9?(c.phase?"复核电路 ":"依次启动 ")+c.order.map(i=>i+1).join(" → ")+"　"+c.code+"/"+c.order.length:
-     c.route===10?"联动相邻灯 · 点亮两端　"+lights:"9 秒内点亮三盏灯　"+lights+(c.code?"　"+Math.ceil(c.until-run.time)+"s":""));
+   const action=c.route===9?"取件":c.route===10?(c.state[id-1]?"卸下":"装载"):"旋转";
+   puzzle=c.ready?(run.near?.type==="car"?"E　呼叫 / 乘坐 · S + E 下行":"返回升降台"):
+     (id?"E　"+action+"　　":"")+liftPlate(c);
  }
  const help=run.mode?.type==="rope"?(padMode?"左摇杆 摆荡 · 方向键 ↑↓ 收放 · RT 松绳":"WASD 摆荡 · Z / X 收放 · G 松绳"):run.near?.type==="chest"&&run.near.a.open?"E　领取 "+run.near.a.reward.name:run.near?.custom?hints[run.near.type]:run.mode?.type==="lift"?"空格　脱离升降台":puzzle||(life.gear?.eagle&&!run.mode&&!run.near&&run.time<15?"左键 / F　射击 · 无限弹药":tip);
  $("hud").classList.toggle("inspecting",!!run.inspect);
  const inspected=run.inspect?.gear;
  $("inspectInfo").textContent=inspected?((inspected.eagle?"大隐藏 · ":inspected.gradient?"小隐藏 · ":"")+inspected.name+"　·　威力 "+inspected.power+"　范围 "+inspected.reach+" m"+(inspected.eagle?"　∞":"")+"　"+(padMode?padName(padBindings.inspect):keyLabel(keyBindings.inspect[0]))+" 收起"):"";
- const promptText=inspected?"":help||"";
+ const promptText=inspected?"":run.watchHint()||help||"";
  const pKey=(padMode?"p"+padSig:"k")+"|"+promptText;
  if(promptKey!==pKey){
    promptKey=pKey;
    if(padMode)$("prompt").innerHTML=padPrompt(promptText);
-   else $("prompt").innerHTML=keyPromptHTML(promptText);
+   else $("prompt").innerHTML=keyPromptHTML(clickTypes.has(run.near?.type)||run.watchHint().startsWith("E")?promptText.replace(/\bE\b/g,"左键"):promptText);
  }
  const peaks=world.ranking.slice(0,3);
  const target=run.rescue||run.gates[run.gate]||peaks.reduce((a,b)=>dist(a,p)<dist(b,p)?a:b);
@@ -1555,6 +1578,20 @@ function loop(now){
  pollController(dt);
  const pauseMoved=stepPauseTween(now);
  const playing=state==="play";
+ const watch=run.watch,note=$("watchNote");
+ note.hidden=!(playing&&watch?.intro>0);
+ if(!note.hidden){
+   watch.intro=run.use?0:Math.max(0,watch.intro-dt);
+   note.querySelector("strong").textContent=watch.order.join("  →  ");
+   note.hidden=!watch.intro;
+   run.keys={};run.use=run.punch=false;run.jump=0;clearMouse();
+   run.p.yaw=0;run.p.pitch=.06;camera(0);props(run,0);
+   $("hud").hidden=!note.hidden;
+   if(note.hidden)hud();
+   light.setTime($("daytime").value,$("weather").value==="rain",0);
+   updateScene(cam.position,quality);light.draw(run.water,now/1000,quality);
+   requestAnimationFrame(loop);return;
+ }
  if(playing){
    frames++;
    if(now-sample>=1000){

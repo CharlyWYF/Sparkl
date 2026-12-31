@@ -12,7 +12,7 @@ const {pathToFileURL}=require('url');
  const snap=async name=>page.screenshot({path:"tests/"+name+".jpg",type:"jpeg",quality:91,timeout:60000});
  console.log(await page.evaluate(()=>{const gl=renderer.getContext();return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL)}));
  await page.evaluate(()=>{$('menu').hidden=true;$('daytime').value='day'});
- const poses={garden:14,breach:13,wings:12,museum:1,gallery:7,atrium:0,stacks:1,frieze:2,plenum:3,pendulum:4};
+ const poses={museum:1,gallery:7,atrium:0,stacks:1,frieze:2,plenum:3,pendulum:4};
  for(const [name,k] of Object.entries(poses)){
    await page.evaluate(({name,k})=>{
      view=['museum','gallery'].includes(name)?k:views.length-1-k;
@@ -20,7 +20,7 @@ const {pathToFileURL}=require('url');
    },{name,k});await page.waitForTimeout(510);await snap(name);
  }
  console.log(await page.evaluate(()=>[world.buildings.flatMap(b=>b.plans).filter(p=>p.art?.length===2).length,hallTypes.map((name,i)=>[name,world.buildings.flatMap(b=>b.atria).filter(a=>a.route===i).length])]));
- await page.evaluate(()=>{state="play";run.reset(null,"free");Object.assign(run.p,{x:-99.5,y:8,z:30,yaw:-.23,pitch:.38});sample=performance.now();frames=0});
+ await page.evaluate(()=>{state="play";run.reset(null,"free");Object.assign(run.p,{x:-505.5,y:8,z:-130,yaw:-.23,pitch:.38});sample=performance.now();frames=0});
  await page.waitForTimeout(5300);
  console.log("museum",await page.evaluate(()=>[$("fps").textContent,scale,run.p.y]));await snap("whale");
  for(const id of [1,3,5]){
@@ -28,14 +28,14 @@ const {pathToFileURL}=require('url');
    await page.waitForTimeout(140);await page.keyboard.press("e");await page.waitForTimeout(130);
  }
  if(await page.evaluate(()=>world.districts3d.museum.progress)!==3)throw Error("Gallery order failed");
- await page.evaluate(()=>{Object.assign(run.p,{x:-108.05,y:8.12,z:16,yaw:0})});
+ await page.evaluate(()=>{Object.assign(run.p,{x:-514.05,y:8.12,z:-144,yaw:0})});
  await page.waitForTimeout(280);await page.keyboard.press("e");await page.waitForTimeout(2800);
  if(await page.evaluate(()=>run.p.y)!==16)throw Error("Lift landing failed");console.log("Gallery and lift passed");
  await page.evaluate(()=>{state="menu";view=1;dirty=true});
  await page.waitForTimeout(450);await snap("resonance");
- await page.evaluate(()=>{views[1].splice(0,6,-99.3,15.42,14,-104,14,-1);dirty=true});
+ await page.evaluate(()=>{views[1].splice(0,6,-505.3,15.42,-146,-510,14,-161);dirty=true});
  await page.waitForTimeout(520);await snap("installation");
- await page.evaluate(()=>{views[1].splice(0,6,-99.4,11.85,25,-105,12.6,9);dirty=true});
+ await page.evaluate(()=>{views[1].splice(0,6,-505.4,11.85,-135,-511,12.6,-151);dirty=true});
  await page.waitForTimeout(480);await snap("collection");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

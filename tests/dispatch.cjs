@@ -57,7 +57,7 @@ const {pathToFileURL}=require('url');
  await page.waitForFunction(()=>run.water>0&&$("tideClock").textContent.includes("开始进水"));
  await page.evaluate(()=>{run.reset(world.at(0,0),"escape")});
  await page.evaluate(()=>{
-   Object.assign(run.p,{x:-3,z:0,y:196,yaw:Math.PI,ground:true});
+   Object.assign(run.p,{x:-3,z:3.65,y:196,yaw:Math.PI,ground:true});
    run.life.money=1600;run.life.packs=2;
  });
  await page.waitForFunction(()=>run.near?.type==="store",null,{timeout:6000});

@@ -29,7 +29,7 @@ for(const k of ["lock","trial"]){
    for(const d of r.life.alarm.units)r.life.wound(d,10);
    step(.04);assert(!r.life.alarm&&r.life.room.cleared);
  }else{
-   assert(r.life.trial);r.time+=41;step(.02);assert.equal(r.end,"dead");
+   assert(r.life.trial);assert(Math.abs(r.life.trial.until-r.time-28)<.2);r.time+=28.1;step(.02);assert.equal(r.end,"dead");
    place(b,f);step(.05);r.p.y+=8;step(.01);assert(!r.life.trial&&!r.end);
  }
 }

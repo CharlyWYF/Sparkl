@@ -28,7 +28,7 @@ function liveGrid(scene){
  grid.frustumCulled=false;grid.visible=false;grid.renderOrder=2;scene.add(grid);
  let last=null;
  return (room,t)=>{
-   grid.visible=!!(room?.live&&!room.core.off);
+   grid.visible=!!(room?.live);
    if(!grid.visible)return;
    uniforms.time.value=t;
    if(last===room)return;

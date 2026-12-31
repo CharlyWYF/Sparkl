@@ -1,15 +1,18 @@
 "use strict";
 // Two tangent semicircles and two straights. U spans 8 bays per side.
 // Both the renderer and the movement solver use metres from the centreline.
+// Local construction drawings are shared by collision, geometry and tours.
+const venueOffsets=[[0,0],[-406,-160],[0,154],[335,-98],[427,54]];
 const arena={
  x:101, straight:28, start:14, rows:12, depth:.65, pitch:.985, edge:24,
  pose(u,r){
    u=(u+32)%32;
    const a=u<8?0:u<16?(u-8)*Math.PI/8:u<24?Math.PI:(u-16)*Math.PI/8;
    const z=u<8?7*u-28:u<16?28:u<24?28-7*(u-16):-28;
-   return [101+r*Math.cos(a),z+r*Math.sin(a),a];
+   return [101+r*Math.cos(a),z+r*Math.sin(a)+venueOffsets[2][1],a];
  },
  coords(x,z){
+   z-=venueOffsets[2][1];
    const dx=x-101,dz=z-clamp(z,-28,28),r=Math.hypot(dx,dz);
    const u=dz? (dz>0?8:32)+Math.atan2(dz,dx)*8/Math.PI : dx>0?4+z/7:20-z/7;
    return [u,r];
@@ -37,17 +40,27 @@ const arena={
 const plazas=[[101,67,8,4.65],[14,104,8,4]];
 // The connected plinths, landmarks, catwalks and their collider surfaces
 // are built from the same records, even when the surroundings switch LOD.
-function cityBlocks({at,buildings,solid,slope,links}){
+function cityBlocks({at,buildings,solid:put,slope:ramp,links}){
+ let dx=0,dz=0;
+ const locate=id=>{[dx,dz]=venueOffsets[id]};
+ const solid=(x,y,z,...args)=>put(x+dx,y,z+dz,...args);
+ const slope=(x,y,z,...args)=>ramp(x+dx,y,z+dz,...args);
  const forms=[],ramps=[],grips=[],campuses=[],signs=[];
  const white=0xf3f4f6,stone=0xb7c0cc,black=0x243446,steel=0x657381,amber=0xffb227;
  const trim=0x00a6b8;
  function shape(x,y,z,w,h,d,c,ry=0,rz=0,rx=0){
-   forms.push([x,y,z,w,h,d,c,rx,ry,rz]);
+   forms.push([x+dx,y,z+dz,w,h,d,c,rx,ry,rz]);
  }
  function mass(x,y,z,w,h,d,c=white,type="wall"){
    shape(x,y,z,w,h,d,c);return solid(x,y,z,w,h,d,type);
  }
  function deck(x,y,z,w,d,c=white,h=.42){
+   // Keep the walk plane continuous at 12 m. Tuck overlapping slabs under the ring.
+   if(dz===venueOffsets[2][1]&&y===12){
+     const lip=Math.abs(z)>28?.065:.035;
+     shape(x,y-(h+lip)/2,z,w,h-lip,d,c);
+     return solid(x,y-h/2,z,w,h,d,"slab");
+   }
    return mass(x,y-h*.5,z,w,h,d,c,"slab");
  }
  function incline(x,z,y,rise,len,width,alongZ=false){
@@ -55,12 +68,12 @@ function cityBlocks({at,buildings,solid,slope,links}){
    ramps.push(r);
  }
  function grip(x,y,z,axis=0,kind="bar"){
-   grips.push({x,y,z,axis,kind});
+   grips.push({x:x+dx,y,z:z+dz,axis,kind});
  }
  function portal(b,side,f){
    if(f>0&&f<b.floors)b.portals.add(side+"/"+f);
  }
- const signsAt=(x,y,z,width,h,angle,text,bg="#162e47")=>signs.push([x,y,z,width,h,angle,text,"#ffffff",bg]);
+ const signsAt=(x,y,z,width,h,angle,text,bg="#162e47")=>signs.push([x+dx,y,z+dz,width,h,angle,text,"#ffffff",bg]);
  // Full-width infill wings over street arcades. No finger bridges stacked
  // at the sealed level. Shared roofs remain accessible from several towers.
  for(const a of buildings)for(const axis of [0,1]){
@@ -135,6 +148,7 @@ function cityBlocks({at,buildings,solid,slope,links}){
    }
  }
  // Museum on the western waterfront. Deep galleries over a sculpture hall.
+ locate(1);
  const mx=-104;
  const museum={
    works:[],order:[1,3,5],progress:0,
@@ -196,6 +210,8 @@ function cityBlocks({at,buildings,solid,slope,links}){
    shape(mx+9*Math.cos(a),16.2+8*Math.sin(a),51,1.36,.63,.6,black,0,a+Math.PI/2);
  }
  signsAt(mx,5.3,57.26,22,3.1,0,"MUSEUM   /   04","#2249a0");
+ for(const a of [...museum.works,lift]){a.x+=dx;a.z+=dz}
+ locate(2);
  // Elliptical terraces and canopy each use one spatial query, including the tunnels.
  function surface(x,z,w,d,top,sample){
    const o=solid(x,top/2,z,w,top,d,"slope");
@@ -203,21 +219,25 @@ function cityBlocks({at,buildings,solid,slope,links}){
  }
  surface(101,0,48,104,12,arena.floor.bind(arena));
  surface(101,0,49,105,26,arena.canopy.bind(arena));
- for(const [x,z,a,b] of plazas)surface(x,z,a*2,b*2,.29,(px,pz)=>{
-   const t=Math.hypot((px-x)/a,(pz-z)/b);
+ for(const [x,z,a,b] of plazas){
+   locate(x===101?2:4);
+   const cx=x+dx,cz=z+dz;
+   surface(x,z,a*2,b*2,.29,(px,pz)=>{
+   const t=Math.hypot((px-cx)/a,(pz-cz)/b);
    return t>1?-Infinity:t>.88?.29:.11;
- });
+ });}
+ locate(2);
  for(let i=0;i<32;i++){
    const [x,z]=arena.pose(i+.5,23.4);
-   solid(x,5.65,z,.44,11.3,.44);
+   put(x,5.65,z,.44,11.3,.44);
  }
  signsAt(101,10.55,52.06,8,1.65,0,"EAST   /   ARENA","#124693");
  // The west arcade is shared with the arena rim. A public concourse on
- // the east leads up to the saddle or into the hotel service ducts.
+ // the east leads up to the saddle or into the hotel footbridge.
  deck(76.38,12,0,2.92,58,white,.55);
  for(const j of [-1,1]){
    deck(77.4,12,j*32,5.2,7.3,white);
-   portal(at(2,j),0,3);
+
    for(let k=0;k<6;k++)mass(76.55,5.8,j*(5.55+4.52*k),.29,11.6,.38,steel);
  }
  // Ascend from the northern promenade to the eastern crown landing.
@@ -235,50 +255,18 @@ function cityBlocks({at,buildings,solid,slope,links}){
  // A sloped catwalk exits the upper east sail to the finance block.
  deck(124.92,23.35,-13,1.28,4,white);
  incline(134.4,-13,23.35,4.65,11.4,3.5);
- portal(at(3,0),2,7);
+ deck(143,28,-13,6,4,white);
  // East promenade stairs and a shaded street under the deck.
  incline(128,16,12,-12,24,4,true);
  for(const s of [-1,1])for(let k=0;k<9;k++)
    shape(128+s*1.93,11.4-k*1.328,5.22+k*2.65,.12,.14,1.19,amber,0,0,0);
  signsAt(128,10.65,29.15,7,1.5,0,"EAST   /   WALK","#1259a5");
- // Short, offset service tubes. Only the access slots in the two walls open.
- const ducts=[];
- function tunnel(a,b,f,x0,x1,z){
-   if(b)portal(b,2,f+1);
-   if(a)portal(a,0,f);
-   const x=(x0+x1)/2,len=x1-x0,y=f*4,angle=Math.atan2(4,len),L=Math.hypot(len,4);
-   const base=slope(x,y,z,len,4,2.12);
-   base.duct=true;ducts.push(base);
-   for(const h of [-.08,1.27])shape(x,y+2+h,z,L,.14,2.17,steel,0,angle);
-   for(const s of [-1,1]){
-     const side=solid(x,y+2.6,z+s*1.05,len,5.46,.105,"ventSide");
-     side.baseRamp=base;
-     shape(x,y+2.61,z+s*1.05,L,1.44,.107,0x98adbc,0,angle);
-     shape(x,y+2.76,z+s*1.112,L,.14,.03,amber,0,angle);
-   }
-   const lid=slope(x,y+1.35,z,len,4,2.17);
-   lid.lid=true;
-   for(let i=0;i<=Math.ceil(len/1.45);i++){
-     const t=i/Math.ceil(len/1.45),px=mix(x0,x1,t),py=y+4*t;
-     shape(px,py+1.12,z,.079,.039,1.23,i%2?white:0xffffdb,0,angle);
-     shape(px,py+.017,z,.079,.03,1.94,amber,0,angle);
-     for(const s of [-1,1])shape(px,py+.6,z+1.11*s,.085,1.58,.09,black,0,angle);
-   }
- }
- // First walk up to the outer east platform before crawling to the next storey.
+ // The high approach stays open to the sea breeze.
  incline(131.34,10.9,12,4,12,2.54,true);
  deck(130.74,16,19,3.06,4.35,white);
- tunnel(null,at(3,1),4,132.16,140,19);
- for(const a of buildings){
-   const b=at(a.i+1,a.j);
-   if(!b||b.x-a.x!==32||b.z!==a.z||a.index%3!==1||a.hub||b.hub)continue;
-   if(a.links.some(l=>l.b===b&&l.deck))continue;
-   const lower=campuses.find(p=>p.a===a&&!p.axis)?.high||0;
-   for(let f=lower/4+2;f<Math.min(a.floors-1,b.floors-2);f++){
-     if(Math.abs(f-a.seal)<=1||Math.abs(f+1-b.seal)<=1||a.portals.has("0/"+f)||b.portals.has("2/"+(f+1)))continue;
-     tunnel(a,b,f,a.x+11,b.x-11,a.z);break;
-   }
- }
+ incline(136.08,19,16,4,7.84,2.12);
+ deck(143,20,19,6,4,white);
+ locate(3);
  // Central interchange. Walk below trains or ascend to either track.
  for(const k of [-1,1]){
    const z=-100+8*k;
@@ -307,6 +295,7 @@ function cityBlocks({at,buildings,solid,slope,links}){
    }
  }
  signsAt(0,14.5,-86,22,3.2,0,"NORTH   /   RAIL","#163248");
+ locate(4);
  // Mall. Three gallery rings around a large void, with criss-cross ramps.
  for(const y of [8,16,24]){
    for(const s of [-1,1]){
@@ -334,15 +323,11 @@ function cityBlocks({at,buildings,solid,slope,links}){
    for(const s of [-1,1])shape(x+s*1.1,y+1.32,104,.05,2.5,.05,steel);
  }
  signsAt(0,21.6,128.05,32,4.1,0,"SOUTH    GALLERIA","#bd275e");
- // Landmarks connect to the city at selected terraces, not at every floor.
- for(const [i,j,side,f,x,z,w,d] of [
-   [2,0,0,3,77,0,4,4],[-2,0,2,4,-79,0,8,5],[-2,1,2,6,-79,32,8,5],
-   [0,2,1,6,0,78,6,6],[-1,2,1,4,-32,78,6,6],[1,2,1,2,32,78,6,6],
-   [0,-2,3,3,0,-80,5,10]
- ]){
-   const b=at(i,j);
-   if(f>=b.floors||Math.abs(b.seal-f)<=1)continue;
-   portal(b,side,f);deck(x,f*4,z,w,d);
+ locate(0);
+ for(const b of buildings.filter(b=>b.infill)){
+   if(b.x===157){
+     portal(b,2,b.z===141?7:5);
+   }
  }
- return {forms,ramps,grips,campuses,signs,ducts,museum};
+ return {forms,ramps,grips,campuses,signs,museum};
 }

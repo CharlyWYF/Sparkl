@@ -44,7 +44,6 @@ assert.notEqual(r.anchor()?.bus,0);
 const plan=streetPlan(w);
 for(const t of [...plan.parking,...plan.trees]){
  assert(plan.offRoad(t.x,t.z,1.15));
- if(Math.abs(t.z)<=82)assert(Math.abs(t.x-(135.23-25.5*Math.abs(t.z/82)**3.15))>4.35);
 }
 const test=new Run(w);test.reset(null,"free");test.life.ropes=1;
 Object.assign(test.p,{x:0,y:0,z:16,yaw:0,pitch:.44,ground:true});

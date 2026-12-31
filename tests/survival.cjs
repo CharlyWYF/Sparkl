@@ -18,19 +18,23 @@ r.press("Space");step(.1);assert(r.p.y>.5&&!r.p.slide);
 const tower=w.at(0,0);
 free(0,8,0);
 const room=r.life.floor(tower,2);
+// Complete the HUD pickup animation in the headless simulation.
+r.event=(type,data)=>{if(type==="loot")data.land?.()};
 room.secure=true;room.loot=["med","shield","shield"].map((kind,i)=>({x:0,z:0,y:8,reward:{kind,name:kind}}));
 r.time=(Math.PI-2)/1.55;step(.02);assert.equal(r.life.packs,0);
 function interact(){r.press("KeyE");step(.02);r.keys.KeyE=false}
 interact();interact();interact();assert.equal(r.life.packs,1);
-assert.equal(r.life.alarm.units.length,4);assert(r.life.shield&&!room.loot.at(-1).taken);
-r.life.laser();assert(!r.life.shield);assert.equal(r.life.hp,100);
-r.life.laser();assert.equal(r.life.hp,86);
+assert.equal(r.life.alarm.units.length,4);assert.equal(r.life.shield,20);assert(room.loot.at(-1).taken);assert.equal(r.life.alarm.units[0].hp,4.5);
+r.life.laser();assert.equal(r.life.shield,6);assert.equal(r.life.hp,100);
+r.life.laser();assert.equal(r.life.hp,92);
 r.press("KeyH");assert.equal(r.life.hp,100);
-interact();assert(r.life.shield);
+r.life.take({kind:"shield"});r.life.damage(4,"地面漏电");assert.equal(r.life.shield,16);
+r.life.limit=r.life.used;assert(r.life.canClaim({kind:"shield"}));
+r.life.take({kind:"shield"});assert.equal(r.life.shield,20);r.life.limit=24;
 const team=r.life.alarm.units;
 step(6);
 assert(team.some(d=>d.f===2),"pursuit via service core");
-r.life.gear={reach:3,power:3};r.press("KeyF");step(.02);
+r.life.gear={reach:3,power:5};r.press("KeyF");step(.02);
 assert(team.some(d=>!d.hp));
 free();
 const life=r.life;

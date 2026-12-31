@@ -122,7 +122,7 @@ function citySurfaces(scene,light,w){
          #endif
          col+=gloss*vis*pow(max(0.,dot(n,normalize(v+sun))),power)*(1.-rain*.84)*(1.-night);
          // Floodlight spill over the pitch.
-         col+=c*night*vec3(.41,.47,.54)*(1.-smoothstep(10.,23.,wp.y))*(1.-smoothstep(21.,26.,abs(wp.x-101.)))*(1.-smoothstep(46.,55.,abs(wp.z)));
+         col+=c*night*vec3(.41,.47,.54)*(1.-smoothstep(10.,23.,wp.y))*(1.-smoothstep(21.,26.,abs(wp.x-101.)))*(1.-smoothstep(46.,55.,abs(wp.z-154.)));
          gl_FragColor=vec4(mix(col,hazeColor(),1.-exp(-max(d-8.,0.)*(.0017+.0035*rain))),alpha);
        }`
    });
@@ -147,7 +147,10 @@ function citySurfaces(scene,light,w){
    for(const [k,data,size] of [["position",b.p,3],["uv",b.uv,2],["color",b.c,3]])g.setAttribute(k,new THREE.Float32BufferAttribute(data,size));
    g.setIndex(b.i);g.computeVertexNormals();g.computeBoundingSphere();return g;
  }
+ let siteOffset=2;
  function add(mesh,range){
+   const [x,z]=venueOffsets[siteOffset];
+   mesh.position.set(x,0,z);
    scene.add(mesh);
    if(mesh.material.transparent||mesh.material===mats.get("MESHNET"))clear.push(mesh);
    if(range)lod.push({mesh,range});
@@ -165,7 +168,7 @@ function citySurfaces(scene,light,w){
      return [mix(a[0],b[0],t)+n.x*u+m.x*v,mix(a[1],b[1],t)+n.y*u+m.y*v,mix(a[2],b[2],t)+n.z*u+m.z*v];
    });
  }
- const pt=(u,r,y)=>{const [x,z]=arena.pose(u,r);return [x,y,z]};
+ const pt=(u,r,y)=>{const [x,z]=arena.pose(u,r);return [x,y,z-154]};
  const white=0xf4f6f9,blue=0x1457b4,navy=0x16365b,silver=0xabc0cc;
  // Sweep one profile along all four tangent arcs. Split only at real portals.
  function band(r,y,R,Y,c,kind="STONE",u=0,v=32){
@@ -207,7 +210,7 @@ function citySurfaces(scene,light,w){
      }
      const len=(b-a)*(bay%8<4?7:(r+.33)*pi/8),n=Math.floor(len/.54);
      for(let i=0;i<n;i++){
-       const t=mix(a,b,(i+.5)/n),[x,z,angle]=arena.pose(t,r+.32);
+       const t=mix(a,b,(i+.5)/n),[x,Z,angle]=arena.pose(t,r+.32),z=Z-154;
        const stripe=Math.sin(t*1.57-j*.41);
        chairs.push([x,y+.985,z,angle,rnd()<.07?0xc3e7f6:stripe>.7?0x23abd9:stripe>-.28?0x1372ca:0x123f98]);
      }
@@ -222,7 +225,7 @@ function citySurfaces(scene,light,w){
  band(21.8,12,24,12,white);
  band(21.8,11.52,24,10.1,0xb0bfcc);
  band(24,10.1,24,12,white);
- band(24.01,10.4,24.01,11.45,blue,"METAL");
+ band(24.065,10.4,24.065,11.45,blue,"METAL");
  for(const [a,b] of [[.375,3.4],[4.6,15.5],[16.5,19.52],[20.48,23.5],[24.5,31.625]]){
    band(23.84,12,23.84,13.22,0x94d8ed,"GLAZING",a,b);
    band(23.84,13.22,23.79,13.28,white,"METAL",a,b);
@@ -268,6 +271,7 @@ function citySurfaces(scene,light,w){
  });
  add(seats,104);
  for(const [x,z,a,b] of plazas){
+   siteOffset=x===101?2:4;
    function oval(r,y,R,Y,c,kind="TILE"){
      grid(kind,c,128,1,(s,t)=>[x+mix(r,R,t)*a*Math.cos(tau*s),mix(y,Y,t),z+mix(r,R,t)*b*Math.sin(tau*s)]);
    }
@@ -286,18 +290,9 @@ function citySurfaces(scene,light,w){
    }
    flush();
  }
- // Curved lane and shared pedestrian forecourt at the arena.
- const road=arenaRoad;
- grid("STONE",0xc8d0d4,1,1,(s,t)=>[75+64*s,.068,151*t-76]);
- for(const [offset,width,h,c] of [[0,8.7,.095,0x3c4954],[-3.94,.13,.105,white],[3.94,.13,.105,white],[-4.44,.23,.112,0xffad24]]){
-   grid("STONE",c,120,1,(s,t)=>[road(2*s-1)+offset+width*(t-.5),h,s*164-82]);
- }
- for(let i=-20;i<20;i++){
-   const a=i/20;
-   pipe([road(a),.108,a*82],[road(a+.026),.108,(a+.026)*82],.046,white,"STONE",5);
- }
+ // Road and paving now share the continuous ground texture.
+ siteOffset=2;
  for(const k of [-1,1]){
-   for(let i=-4;i<=4;i++)grid("STONE",white,1,1,(s,t)=>[131.69+7.1*s,.108,k*37+i*.64+.34*t]);
    pipe([128.3+1.87*k,12,-31],[128.3+1.87*k,23.35,-15],.107,white);
    pipe([128+1.88*k,12,4],[128+1.88*k,.14,27.77],.09,white);
    pipe([128.75,23.35,-13+1.67*k],[139.83,27.98,-13+1.67*k],.13,white);
@@ -306,18 +301,20 @@ function citySurfaces(scene,light,w){
  }
  flush();
  // Arched skylight over the south shopping arcade.
+ siteOffset=4;
  const arch=(x,t)=>[x,27.12+6.4*Math.sin(pi*t),104+13.55*Math.cos(pi*t)];
  grid("GLAZING",0x95d3ee,1,44,(s,t)=>arch(108*s-54,t));
  for(let i=-12;i<=12;i++)for(let j=0;j<22;j++)pipe(arch(i*4.5,j/22),arch(i*4.5,(j+1)/22),.097,white);
  for(let j=1;j<10;j++)pipe(arch(-54,j/10),arch(54,j/10),.058,silver);
  flush();
+ siteOffset=0;
  // Sweep the same depth profile used by the collision sampler. Each building
  // owns its strips so the renderer can cull them with the outer-wall LOD.
  const envelopes=[];
  for(const b of w.buildings){
    for(const wing of b.wings){
      const {span,shift,curve,point,y,f,style,above,below}=wing;
-     const n=style===2?2:10;
+     const n=10;
      const sample=(s,t,h)=>point(shift+span*(2*s-1),curve(2*s-1)*t,h);
      const edge=(a,A,c,from=0,to=1,N=n)=>grid("STONE",c,N,1,(s,t)=>sample(mix(from,to,s),1,y+mix(a,A,t)));
      const slab=(h,other)=>{
@@ -416,6 +413,6 @@ function citySurfaces(scene,light,w){
  return {
    beforeBake(){for(const {mesh} of envelopes)mesh.visible=true;for(const o of clear)o.visible=false},
    afterBake(){for(const o of clear)o.visible=true},
-   update(p){exhibition(p);for(const {b,mesh} of displays)mesh.visible=dist(b,p)<36;for(const m of revolving)m.rotation.y=spinRate*(state==="menu"?performance.now()/1000:run.time);for(const {b,mesh} of envelopes)mesh.visible=b.outer.visible;for(const {mesh,range} of lod)mesh.visible=Math.hypot(p.x-101,p.z,Math.max(p.y-18,0))<range}
+   update(p){exhibition(p);for(const {b,mesh} of displays)mesh.visible=dist(b,p)<36;for(const m of revolving)m.rotation.y=spinRate*(state==="menu"?performance.now()/1000:run.time);for(const {b,mesh} of envelopes)mesh.visible=b.outer.visible;for(const {mesh,range} of lod)mesh.visible=Math.hypot(p.x-101,p.z-154,Math.max(p.y-18,0))<range}
  };
 }

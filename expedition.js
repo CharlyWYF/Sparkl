@@ -12,7 +12,7 @@ const stockBook={
  frost:["霜刃","weapon",450,"冻结目标 3 秒"],
  drain:["虹吸镰","weapon",680,"命中修复 6 HP"],
  pulse:["震荡锤","weapon",800,"命中击晕附近守卫"],
- shield:["能量护盾","shield",120,"抵挡一次激光 · 不叠加"],
+ shield:["能量护盾","shield",120,"吸收各类伤害 · 上限 20 点"],
  med:["急救包","med",70,"恢复 50 HP"],
  kit:["牵引组件","kit",150,"含三件材料 · 背包合成 80 m 绳索"]
 };
@@ -50,14 +50,14 @@ class Expedition {
    this.weapons.push(...this.weapons.map((a,i)=>({...a,gradient:true,colors:auroras[i%auroras.length]})));
    this.weapons.push(this.eagleWeapon());
    for(const a of this.weapons)a.rewarded=true;
-   this.shield=true;this.packs=10;this.ropes=5;this.kits=3;
+   this.shield=20;this.packs=10;this.ropes=5;this.kits=3;
  }
  leaveDeveloper(){
    if(!this.developer)return;
    Object.assign(this,this.savedPack);
    this.savedPack=null;this.invincible=this.developer=this.infinite=false;
  }
- get used(){return this.weapons.length+this.equipment.length+this.packs+this.ropes+this.kits+Number(this.shield)}
+ get used(){return this.weapons.length+this.equipment.length+this.packs+this.ropes+this.kits+Number(!!this.shield)}
  get long(){return this.equipment.find(o=>o.effect==="long")}
  pick(array){return array[Math.min(array.length-1,Math.floor(this.random()*array.length))]}
  roll(a,b){return Math.min(b,a+Math.floor(this.random()*(b-a+1)))}
@@ -95,15 +95,14 @@ class Expedition {
  }
  take(a,replace=null){
    if(a.coins){this.money+=a.coins;return "+"+a.coins+" 金币"}
-   if(a.kind==="shield"&&this.shield)return false;
    if(a.kind==="weapon"&&a.rewarded)return false;
    if(a.eagle&&this.weapons.some(w=>w.eagle))return this.award(a);
    // Check all prerequisites before removing anything. A stale choice cannot
    // discard an item if space was already freed or a transaction is invalid.
-   if(this.used>=this.limit&&(!replace||!this.discard(replace)))return false;
+   if(!(a.kind==='shield'&&this.shield)&&this.used>=this.limit&&(!replace||!this.discard(replace)))return false;
    switch(a.kind){
      case "med":this.packs++;break;
-     case "shield":this.shield=true;break;
+     case "shield":this.shield=20;break;
      case "kit":this.kits++;break;
      case "weapon":this.weapons.push(a);this.gear??=a;return this.award(a);
      default:this.equipment.push(a);
@@ -126,7 +125,7 @@ class Expedition {
    const counter={med:"packs",rope:"ropes",kit:"kits",shield:"shield"}[a.kind];
    if(counter){
      if(!this[counter])return false;
-     if(counter==="shield")this.shield=false;else this[counter]--;
+     if(counter==="shield")this.shield=0;else this[counter]--;
      return true;
    }
    const list=this.weapons.includes(a)?this.weapons:this.equipment;
@@ -148,10 +147,9 @@ class Expedition {
  }
  canClaim(a){
    if(a.coins)return true;
-   if(a.kind==="shield"&&this.shield)return false;
    if(a.kind==="weapon"&&a.rewarded)return false;
    if(a.eagle&&this.weapons.some(w=>w.eagle))return true;
-   return this.used<this.limit;
+   return !!(a.kind==='shield'&&this.shield)||this.used<this.limit;
  }
  useRepair(a){
    const p=this.r.p;
@@ -162,7 +160,7 @@ class Expedition {
  shop(b,f){
    const key=b.index*128+f;
    if(this.stores.has(key))return this.stores.get(key);
-   const shop={b,f,large:f===49,count:0,bought:new Set(),x:b.x-3,z:b.z+.65,y:f*4};
+   const shop={b,f,large:f===49,count:0,bought:new Set(),x:b.x-3,z:b.z+4.78,y:f*4};
    this.stores.set(key,shop);this.restock(shop,true);return shop;
  }
  fee(s){return [40,70,100,150,200][Math.min(4,s.count)]}
@@ -196,7 +194,7 @@ class Expedition {
      const coins=[33,50,100,200,500][i];this.money+=coins;
      return {symbol:i,label:"+"+coins+" 金币",coins};
    }
-   const a=catalog(this.pick(this.shield?["med","kit"]:["shield","med","kit"]));
+   const a=catalog(this.pick(["med","kit"]));
    if(!this.take(a))shop.pending={reward:a};
    return {symbol:{shield:5,med:6,kit:7}[a.kind],label:a.name,item:a};
  }
@@ -234,19 +232,27 @@ class Expedition {
    this.items.set(key,room);
    if(!this.sectors.has(sector)){
      const first=level*5,points=[];
-     const sequence=(b.index+level*7)%3;
-     for(const [i,x,z] of [[0,-7.9,1],[2,5.8,-.94],[4,-2.1,1.04]]){
-       const n=Math.min(first+i,b.floors-1);
-       const col=[x,-x,Math.sign(x)*9.53][(sequence+i)%3];
-       points.push({x:b.x+col,z:b.z+z,y:n*4,f:n,off:false});
+     if(first>=10)for(const i of [0,2,4]){
+       const n=Math.min(first+i,b.floors-1),height=n*4;
+       let placed=false;
+       for(const inset of [9.3,8,6.8])for(let j=0;j<4&&!placed;j++){
+         const corner=(b.index+level+i/2+j)%4;
+         const x=b.x+(corner&1?1:-1)*inset,z=b.z+(corner&2?1:-1)*inset;
+         if(b.service.has(n)&&dist(b.service.get(n),{x,z})<2.2)continue;
+         if(points.some(a=>a.f===n&&dist(a,{x,z})<3))continue;
+         const solids=this.r.w.around(x,z,.86);
+         if(!solids.some(o=>o.type==="storey"&&Math.abs(o.hi-height)<.01))continue;
+         if(solids.some(o=>o.hi>height+.12&&o.lo<height+1.8))continue;
+         points.push({x,z,y:height,f:n,off:false});placed=true;
+       }
      }
-     this.sectors.set(sector,{points,first,off:false});
+     this.sectors.set(sector,{points,first});
    }
    room.core=this.sectors.get(sector);
    room.live=b.service.has(f);room.ladder=b.service.get(f);
    room.lock=challenge==="lock";
    room.trial=challenge==="trial";
-   if(this.random()<.18){
+   if(this.random()<.20){
      const candidates=[[-8,7],[7,7],[-7,-8],[8,-8],[4,6],[-4,6],[2,-8],[-3,-8],[9,1.3],[-9,1],[4,1.25]];
      const start=this.roll(0,candidates.length-1);
      let site;
@@ -273,14 +279,15 @@ class Expedition {
    const nearby=room.loot.filter(a=>!a.taken).map(a=>({type:"chest",a}));
    if(shop)nearby.push({type:"store",a:shop},{type:"slots",a:{x:shop.x+6,z:shop.z}});
    if(core.first>=10)for(const a of core.points)if(!a.off&&room.f===a.f)nearby.push({type:"node",a});
-   let best=1.78;
+   let best=1.78*INTERACTION_SCALE;
    for(const n of nearby){
      const d=dist(p,n.a);
      if(d>=best)continue;
      const dx=n.a.x-p.x,dz=n.a.z-p.z;
      if(d>.82&&dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)<.14*d)continue;
      if(!this.visible(p,n.a,room.y+.64))continue;
-     if(r.near&&d>1.04&&!r.near.custom)continue;
+     if(r.near&&!r.near.custom&&r.near.type!=="car"&&
+        (d>1.04*INTERACTION_SCALE||r.near.type==="ladder"))continue;
      best=d;r.near={...n,custom:true};
    }
  }
@@ -314,21 +321,17 @@ class Expedition {
        return;
      }
      const result=this.claim(a);
-     if(!result&&reward.kind==="shield"&&this.shield)r.say("护盾已激活 · 奖励留在箱中");
-     else if(!result){r.event("swap",a);return}
+     if(!result){r.event("swap",a);return}
      else{r.say(result);r.event("loot",{reward})}
      r.event("step");
    }else if(type==="node"){
      const core=this.room.core;
-     a.off=true;core.off=core.points.every(q=>q.off);
-     if(core.off){
-       if(this.alarm?.core===core&&!this.alarm.locked)this.alarm=null;
-       if(this.hunter?.core===core)this.hunter=null;
-       if(this.trial?.core===core)this.trial=null;
-       this.money+=35;r.say("五层供电已中断 · +35 金币");r.event("offline");
-     }else{
-       r.say("还需破坏 "+core.points.filter(q=>!q.off).length+" 处供电源");r.event("node");
-     }
+     if(a.off||!core.points.includes(a))return;
+     a.off=true;
+     const total=core.points.filter(q=>q.off).length;
+     this.buffEnd=Math.max(this.buffEnd,r.time)+10;
+     r.say("临时护盾 +10 · 每秒衰减 1 点　"+total+" / "+core.points.length);
+     r.event(total===3?"offline":"node");
      this.lastCore={core,until:r.time+3.4};
    }else r.event("trade",type);
  }

@@ -52,32 +52,125 @@ function makeHands(renderer,cam,worldLight){
  const sun=new THREE.DirectionalLight(0xfff3de,2.15);sun.position.set(4,7,-5);stage.add(sun);
  const fabric=new THREE.MeshStandardMaterial({color:0x263340,roughness:.86});
  const rubber=new THREE.MeshStandardMaterial({color:0x111820,roughness:.68});
- const skin=new THREE.MeshStandardMaterial({color:0xc6815d,roughness:.86});
- const band=new THREE.MeshStandardMaterial({color:0xff481a,roughness:.72});
- const seam=new THREE.MeshStandardMaterial({color:0x899ba3});
- const ball=new THREE.SphereGeometry(1,16,12);
- const hands=[];
- for(const side of [-1,1]){
-   const palm=new THREE.Group();stage.add(palm);hands.push(palm);palm.scale.x=side;
-   function part(x,y,z,w,h,d,m,rx=0,ry=0,rz=0){
-     const o=new THREE.Mesh(ball,m);o.scale.set(w,h,d);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);palm.add(o);return o;
-   }
-   palm.userData.forearm=part(.063,-.105,.139,.049,.058,.203,skin,.64,.38);
-   part(.031,-.054,.082,.051,.055,.082,fabric,.61,.38);
-   part(.016,-.032,.047,.051,.053,.022,band,.61,.36);
-   part(0,0,0,.058,.036,.079,fabric,.1);
-   part(.004,.018,-.005,.051,.021,.057,rubber,.09);
-   for(let i=0;i<3;i++)part(.012,.038,-.015+i*.009,.025,.002,.002,i?seam:band,.06,-.21);
-   for(let j=0;j<4;j++){
-     const x=(j-1.5)*.026,z=-.059+Math.abs(j-1)*.007;
-     part(x,.007,z,.016,.024,.035,fabric,-.28,.02);
-     part(x,.019,z,.013,.015,.025,rubber,-.15);
-     part(x,-.018,z-.02,.014,.027,.017,skin,.23);
-     part(x,-.039,z-.005,.013,.013,.026,skin,.38);
-   }
-   part(-.046,-.007,-.015,.024,.023,.047,fabric,-.36,-.23);
-   part(-.039,-.027,-.047,.018,.019,.031,skin,-.27,.6);
+ const band=new THREE.MeshStandardMaterial({color:0xd94824,roughness:.55});
+ const seam=new THREE.MeshStandardMaterial({color:0xc9c5b8,roughness:.7});
+ const leather=new THREE.MeshStandardMaterial({color:0x394250,roughness:.57});
+ const weave=document.createElement("canvas");weave.width=weave.height=128;
+ const ctx=weave.getContext("2d"),rand=randomSequence(790);
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+   const s=Math.round(207+rand()*28+18*Math.cos((x+(y%4<2?0:2))*Math.PI/2));
+   ctx.fillStyle="rgb("+s+","+s+","+s+")";ctx.fillRect(x,y,1,1);
  }
+ const textile=new THREE.CanvasTexture(weave);
+ textile.wrapS=textile.wrapT=THREE.RepeatWrapping;textile.repeat.set(3,2);textile.anisotropy=4;
+ for(const mat of [fabric,leather,rubber]){
+   mat.map=textile;mat.bumpMap=textile;mat.bumpScale=.00043;
+ }
+ const ball=new THREE.SphereGeometry(1,16,12);
+ // Swept asymmetric cross sections. Rings carry a bend about the local X axis.
+ function shell(sections,res=24,power=.84){
+   const vertices=[],uv=[],indices=[],g=new THREE.BufferGeometry();
+   const signed=x=>Math.sign(x)*Math.pow(Math.abs(x),power);
+   sections.forEach(([x,y,z,w,h,a=0],i)=>{
+     for(let j=0;j<=res;j++){
+       const t=(j%res)*2*Math.PI/res,u=w*signed(Math.cos(t)),v=h*signed(Math.sin(t));
+       vertices.push(x+u,y+v*Math.cos(a),z+v*Math.sin(a));
+       uv.push(j/res,i/(sections.length-1));
+       if(i&&j){
+         const k=i*(res+1)+j;
+         indices.push(k-res-2,k-res-1,k,k-res-2,k,k-1);
+       }
+     }
+   });
+   // Seal both ends, including the morph target, with independent flat normals.
+   for(const end of [0,sections.length-1]){
+     const offset=vertices.length/3,[x,y,z]=sections[end];
+     vertices.push(x,y,z);uv.push(.5,.5);
+     for(let j=0;j<res;j++){
+       const k=(end*(res+1)+j)*3;
+       vertices.push(vertices[k],vertices[k+1],vertices[k+2]);
+       uv.push(.5+.5*Math.cos(j*2*Math.PI/res),.5+.5*Math.sin(j*2*Math.PI/res));
+       const a=offset+j+1,b=offset+(j+1)%res+1;
+       indices.push(offset,end?a:b,end?b:a);
+     }
+   }
+   g.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
+   g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+   g.setIndex(indices);g.computeVertexNormals();return g;
+ }
+ function add(parent,geometry,material){
+   const o=new THREE.Mesh(geometry,material);parent.add(o);return o;
+ }
+ function piping(parent,points,r,material){
+   const path=new THREE.CatmullRomCurve3(points.map(a=>V(...a)));
+   return add(parent,new THREE.TubeGeometry(path,points.length*4,r,6,false),material);
+ }
+ // Build one articulated glove and mirror it. The digits follow three joint arcs.
+ const gloveRig=new THREE.Group();
+ add(gloveRig,shell([
+   [0,0,-.06,.001,.001],[0,.002,-.054,.043,.015],[0,.003,-.044,.053,.022],
+   [-.001,.003,-.022,.054,.026],[-.004,.001,.001,.052,.028],
+   [-.003,0,.025,.045,.025],[0,-.001,.048,.036,.022],[0,0,.076,.036,.025]
+ ]),fabric);
+ add(gloveRig,shell([[0,.021,-.048,.035,.002],[0,.022,-.04,.045,.008],
+   [0,.024,-.022,.046,.008],[0,.023,.003,.041,.007],[0,.022,.023,.03,.003],
+   [0,.021,.027,.025,.001]],20,.64),leather);
+ for(const s of [-1,1])piping(gloveRig,[[s*.046,.016,-.041],[s*.043,.022,-.019],
+   [s*.036,.024,.002],[s*.023,.024,.024],[s*.024,.02,.047]],.00085,rubber);
+ for(let k=0;k<3;k++){
+   const z=-.009+k*.007;
+   piping(gloveRig,[[.008,.032,z],[.022,.031,z-.003],[.032,.029,z-.008]],.00125,k===0?band:seam);
+ }
+ for(let j=0;j<4;j++){
+   const x=[-.038,-.012,.014,.038][j],len=[.091,.099,.091,.076][j];
+   const rootZ=[-.044,-.049,-.045,-.034][j],r=[.0138,.014,.013,.0118][j];
+   function digit(closed){
+     const rings=[];
+     let y=.005,z=rootZ,angle=0;
+     for(let k=0;k<=24;k++){
+       const f=k/24,arc=u=>.5+.5*Math.tanh(u*22);
+       angle=closed?.46+1.22*arc(f-.32)+1.04*arc(f-.68):.12+j*.061+.37*arc(f-.43)+.19*arc(f-.73);
+       if(k){y-=Math.sin(angle)*len/24;z-=Math.cos(angle)*len/24}
+       const radius=r*(1.04-.24*f)*(k>=21?Math.sqrt(1-((k-21)/3)**2):1)*
+         (1+.08*Math.cos(5*Math.PI*f)-(k===10||k===17?.096:0));
+       rings.unshift([x+(j-1.5)*f*(closed?.001:.008),y,z,radius,radius*1.04,-angle]);
+     }
+     return shell(rings,14,.9);
+   }
+   const open=digit(false),closed=digit(true);
+   open.morphAttributes.position=[closed.attributes.position];
+   open.morphAttributes.normal=[closed.attributes.normal];
+   const finger=add(gloveRig,open,leather);finger.name="digit"+j;
+   const pad=add(gloveRig,ball,rubber);
+   pad.position.set(x,.021,rootZ+.006);pad.scale.set(r*.95,.009,.016);
+   pad.rotation.x=-.24;
+ }
+ // Opposing thumb, with a separate thenar panel and an offset distal joint.
+ const thumb=new THREE.Group();thumb.name="thumb";gloveRig.add(thumb);
+ thumb.position.set(-.038,-.006,.012);
+ add(thumb,shell([
+   [.016,-.041,-.078,.001,.001,-.42],[.012,-.04,-.075,.012,.012,-.58],
+   [.004,-.038,-.068,.015,.014,-.59],[-.009,-.035,-.055,.016,.015,-.64],
+   [-.017,-.03,-.042,.016,.016,-.6],[-.02,-.019,-.025,.019,.018,-.48],
+   [-.014,-.009,-.007,.021,.018,-.38],[.002,0,.01,.02,.016,-.27],
+   [.013,0,.019,.009,.012]],18),leather);
+ piping(thumb,[[-.031,-.01,-.009],[-.036,-.021,-.032],[-.029,-.034,-.052],[-.014,-.043,-.069]],.00083,rubber);
+ const cuff=(from,to,w,h,mat)=>add(gloveRig,shell([
+   [0,0,from,w-.003,h-.003],[0,0,from+.002,w,h],
+   [0,0,to-.002,w,h],[0,0,to,w-.003,h-.003]],32,.88),mat);
+ cuff(.036,.079,.041,.031,rubber);
+ cuff(.04,.047,.042,.032,band);
+ cuff(.049,.069,.043,.033,leather);
+ cuff(.069,.075,.042,.032,fabric);
+ const joint=add(gloveRig,ball,rubber);
+ joint.position.set(0,0,.066);joint.scale.set(.041,.031,.036);
+ for(const s of [-1,1])piping(gloveRig,[[s*.037,.01,.06],[s*.03,.024,.06],[s*.019,.032,.06],[0,.033,.06]],.001,band);
+ const hands=[-1,1].map(side=>{
+   const palm=new THREE.Group(),rig=gloveRig.clone();
+   palm.scale.x=side;palm.add(rig);stage.add(palm);
+   palm.userData={rig,thumb:rig.getObjectByName("thumb"),digits:[0,1,2,3].map(j=>rig.getObjectByName("digit"+j))};
+   return palm;
+ });
  // Weapon coordinates are in hand space. Cache shared models per finish.
  const library=new Map();
  // Brushed metal with a fine, directional roughness map. The city pass
@@ -459,12 +552,30 @@ function makeHands(renderer,cam,worldLight){
    if(q>0)for(let j=0;j<q;j++)put(.0,.086-j*.011,.022,.028,.005,.004,q===3?hot:blue);
    return root;
  }
- const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(.077,.045,1,18),fabric);stage.add(sleeve);
- const grips=hands.map(()=>{
-   const arm=new THREE.Mesh(new THREE.CylinderGeometry(.049,.074,1,14),fabric);
-   stage.add(arm);return arm;
+ const sleeveShape=shell([
+   [0,0,-.04,.001,.001],[0,0,0,.033,.027],[0,0,.032,.037,.029],[0,0,.065,.039,.032],
+   [0,0,.1,.039,.034],[0,0,.17,.041,.034],[0,0,.23,.043,.037],
+   [.001,0,.28,.045,.038],[.001,0,.3,.043,.036],[.002,.001,.34,.048,.041],
+   [.003,0,.45,.05,.044],[.004,0,.64,.055,.05],[.003,0,.8,.054,.052],[0,0,1,.052,.05]
+ ],28,.96);
+ const arms=hands.map(()=>{
+   const group=new THREE.Group();stage.add(group);add(group,sleeveShape,fabric);
+   for(const s of [-1,1])piping(group,[[s*.033,0,.02],[s*.039,.007,.17],
+     [s*.046,.009,.35],[s*.055,.01,.66],[s*.05,.009,1]],.00135,leather);
+   return group;
  });
- const wrist=V(),elbow=V(),axis=V(0,1,0),line=V();
+ const wrist=V(),elbow=V(),axis=V(0,0,1),line=V();
+ function connect(i,swing,lift){
+   const palm=hands[i],arm=arms[i],s=i?1:-1;
+   palm.updateMatrixWorld(true);
+   wrist.set(0,0,.058).applyMatrix4(palm.userData.rig.matrixWorld);
+   if(!swing)elbow.set(s*(.316-.04*lift)+.28*(wrist.x-s*.19),-.41+.19*wrist.y,-.012-.05*lift);
+   line.subVectors(elbow,wrist);
+   arm.position.copy(wrist);
+   arm.scale.z=line.length()+.01;
+   arm.quaternion.setFromUnitVectors(axis,line.normalize());
+ }
+ let prev=null,angle=0,pace=0,drift=0,turn=0,nod=0,yaw=0,pitch=0,impact=0;
  let held=null;
  let exertion=0;
  return (run,dt,shake)=>{
@@ -474,8 +585,6 @@ function makeHands(renderer,cam,worldLight){
    const equipped=run.life.gear,show=equipped&&!climb&&mode!=="line"&&mode!=="pull"&&mode!=="hang";
    const weapon=show?model(equipped):null;
    if(held!==weapon){if(held?.userData.chain)held.userData.chain.visible=false;if(held)hands[1].remove(held);if(weapon)hands[1].add(weapon);held=weapon}
-   for(const arm of grips)arm.visible=swing;
-   if(exertion<.035&&!p.hit&&!show&&!swing)return;
    const t=run.inspect?run.time-run.inspect.start:0;
    const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
    const lift=run.inspect?smooth(t/.42)*smooth((3.15-t)/.48):0;
@@ -491,10 +600,38 @@ function makeHands(renderer,cam,worldLight){
    backdrop.value=worldLight.handScene?.value||null;available.value=backdrop.value?1:0;
    view.fov=swing?cam.fov:70;
    view.aspect=innerWidth/innerHeight;view.updateProjectionMatrix();
-   const rhythm=shake?Math.sin(p.bob*(climb?.68:1)):0;
+   const smoothDt=clamp(dt,0,.055),follow=1-Math.exp(-smoothDt*12);
+   if(prev!==p){
+     prev=p;angle=pace=drift=turn=nod=impact=exertion=0;yaw=p.yaw;pitch=p.pitch;
+   }
+   const locomotion=p.ground&&!p.slide&&!mode?clamp(speed/9.6,0,1):0;
+   pace=mix(pace,locomotion,follow);
+   drift=mix(drift,clamp((p.vx*Math.cos(p.yaw)+p.vz*Math.sin(p.yaw))/9.6,-1,1),follow);
+   const turnDelta=Math.atan2(Math.sin(p.yaw-yaw),Math.cos(p.yaw-yaw));
+   turn=mix(turn,clamp(turnDelta/Math.max(dt,.008),-4,4),follow);
+   nod=mix(nod,clamp((p.pitch-pitch)/Math.max(dt,.008),-3,3),follow);
+   yaw=p.yaw;pitch=p.pitch;
+   impact=mix(impact,p.land,follow);
+   angle+=smoothDt*Math.PI*mix(1.65,3.95,pace)*Math.min(1,pace*5);
+   const motion=shake?1:0,cycle=Math.sin(angle),stride=pace*motion;
+   const bob=stride*(.009*Math.sin(2*angle-.85)+.003*Math.sin(angle));
+   const breathe=motion*.0025*Math.sin(run.time*2.35);
+   const rhythm=climb?motion*Math.sin(p.bob*.68):cycle*motion;
    hands.forEach((palm,i)=>{
      const s=i?1:-1,punch=i?Math.sin(Math.min(1,p.hit/.28)*Math.PI):0;
-     palm.userData.forearm.visible=!swing&&(!i||!show);
+     const {rig,digits,thumb}=palm.userData;
+     const armed=i&&show,grasp=armed&&weapon.position.z!==0;
+     // Wrap the palm across the handle, keeping the weapon pivot independent.
+     rig.rotation.set(grasp?.4:0,grasp?(equipped.eagle?.56:.92):0,grasp?-Math.PI*.5:0,"YXZ");
+     if(grasp){
+       rig.position.set(0,.026,.054).applyQuaternion(rig.quaternion).add(weapon.position);
+       if(equipped.eagle){rig.position.y-=.017;rig.position.z-=.014}
+     }else rig.position.set(0,0,0);
+     const bend=swing||armed||mode==="line"?1:climb?.12:clamp(.18+pace*.42+punch*.88+.06*rhythm*s,0,1);
+     for(let j=0;j<4;j++)digits[j].morphTargetInfluences[0]=
+       armed&&equipped.eagle&&!j?.37:clamp(bend+.039*j,0,1);
+     thumb.rotation.y=(1-bend)*.48;
+     thumb.rotation.x=(1-bend)*.23;
      if(swing){
        const m=run.mode,a=m.a,angle=m.angle*m.direction;
        const hand=run.barPoint(a,angle);
@@ -505,23 +642,30 @@ function makeHands(renderer,cam,worldLight){
        palm.position.set(hand.x+(a.axis?offset:0),hand.y-.038,hand.z+(a.axis?0:offset)).applyMatrix4(cam.matrixWorldInverse);
        palm.rotation.set(1.22,a.axis?(side>0?0:Math.PI):(side>0?-Math.PI/2:Math.PI/2),0,"YXZ");
        palm.quaternion.premultiply(inverse);
-       wrist.set(.02,-.04,.06).applyQuaternion(palm.quaternion).add(palm.position);
+
        // Keep shoulders parallel to the grip axis as the camera turns.
        elbow.set(p.x+(a.axis?offset:0),p.y+1.27,p.z+(a.axis?0:offset)).applyMatrix4(cam.matrixWorldInverse);
-       line.subVectors(wrist,elbow);
-       const arm=grips[i];
-       arm.position.copy(elbow).lerp(wrist,.5);
-       arm.scale.set(1,line.length()+.03,1);
-       arm.quaternion.setFromUnitVectors(axis,line.normalize());
+       connect(i,true,0);
        return;
      }
-     let x=.245+exertion*.017,y=-.36+exertion*(.205+s*rhythm*.112),z=-.369-exertion*s*rhythm*.045;
+     const reach=s*motion*Math.sin(angle-.27);
+     const drive=pace*(.52+.48*pace);
+     let x=.246-drive*(.017+.045*reach),
+       y=-.37+.15*drive+drive*(.075*reach+.012*Math.cos(2*angle)*motion)+bob+breathe,
+       z=-.395-drive*(.053+.094*reach);
+     if(!p.ground||p.slide){y+=exertion*.105;z-=exertion*.04}
+     if(mode==="ladder")y+=s*rhythm*.095;
      if(climb){x=.2;y+=.19*exertion;z=-.405}
      if(mode==="hang"||mode==="pull"){x=.19;z=-.329;y=.045+s*.018*rhythm-(mode==="pull"?run.mode.t*.93:0)}
      if(mode==="line"){x=.12;y=.245;z=-.43}
-     if(i&&show){x=.241;y=-.197+exertion*.024*rhythm;z=-.467}
+     if(i&&show){x=.221;y=-.196;z=-.46}
      palm.position.set(s*mix(x,.065,punch),mix(y,-.042,punch),z-punch*.16);
-     palm.rotation.set(climb?.5:.19+punch*.15,s*(-.22+punch*.36),s*(.64-.55*punch),"YXZ");
+     palm.rotation.set(climb?.5:.32+.14*reach*drive+.12*punch,
+       s*(.28+.18*drive*reach-.17*punch),s*(1.03-.14*drive*reach-.46*punch),"YXZ");
+     if(!armed&&!climb&&!mode){
+       palm.position.x-=motion*(.018*drift+.004*turn);
+       palm.position.y-=motion*(.005*nod+.025*impact);
+     }
      if(i&&show){
        if(equipped.eagle){
          const dtShot=run.time-(run.life.shot?.time??-10),kick=Math.max(0,1-dtShot/.20);
@@ -531,8 +675,8 @@ function makeHands(renderer,cam,worldLight){
        }
        const blade=weapon.userData.edge,glove=weapon.position.z===0;
        const sweep=blade?punch*1.39:punch*.94;
-       palm.rotation.set(mix(-.42+punch*.55,-.24+.11*Math.sin(t*3.4),lift),
-         mix(-.31,-.24+.52*flip,lift),mix(.19+sweep,glove?.6:.41+.08*Math.cos(t*3.2)+.15*flourish,lift),"YXZ");
+       palm.rotation.set(mix(-.21+punch*.55,-.12+.11*Math.sin(t*3.4),lift),
+         mix(-.14,-.07+.38*flip,lift),mix(.19+sweep,glove?.6:.41+.08*Math.cos(t*3.2)+.15*flourish,lift),"YXZ");
        if(glove)palm.rotation.set(.72+.36*lift-.64*punch,-.27+.61*lift,.24+.24*lift,"YXZ");
        if(weapon.userData.flex){palm.position.x-=punch*.22;palm.position.z-=punch*.19;palm.rotation.x-=punch*1.18;palm.rotation.z+=punch*.87}
        if(lift){
@@ -543,12 +687,14 @@ function makeHands(renderer,cam,worldLight){
        if(blade){palm.position.x-=.081*punch;palm.position.y-=.058*punch}
      }
    });
-   sleeve.visible=!!show;
+
    if(show){
-     const right=hands[1],step=Math.min(speed/7,1)*(1-.72*lift);
-     right.position.x+=step*.021*Math.sin(p.bob);
-     right.position.y+=step*.012*Math.cos(2*p.bob);
-     right.rotation.z+=step*.042*Math.sin(p.bob);
+     const right=hands[1],gain=motion*(1-.82*lift)*(equipped.eagle?.65:1);
+     right.position.x+=gain*(pace*.012*Math.sin(angle-.32)-.017*drift-.004*turn);
+     right.position.y+=gain*(bob-.004*nod-.028*impact-.015*pace)+breathe;
+     right.position.z+=gain*(pace*.019*Math.cos(angle)-.01*drift);
+     right.rotation.z+=gain*(pace*.046*Math.sin(angle-.44)-.064*drift-.014*turn);
+     right.rotation.x+=gain*(pace*.032*Math.sin(2*angle-.61)-.015*nod);
      right.updateMatrixWorld();
      weapon.userData.flex?.(dt,Math.sin(Math.min(1,p.hit/.28)*Math.PI),run.time);
      paintMode.value=equipped.gradient?1:(equipped.colors?.length ? .83 : 0);
@@ -559,12 +705,8 @@ function makeHands(renderer,cam,worldLight){
      else if(equipped.eagle)paintAxis.value.set(0,0,-3.6);
      else if(weapon.position.z===0)paintAxis.value.set(0,5,-9);
      else paintAxis.value.set(0,equipped.name==="短刃"?3.3:2.55,0);
-     wrist.set(.026,-.052,.082).applyMatrix4(right.matrixWorld);
-     elbow.set(.34-.04*lift,-.445,-.09-.08*lift);
-     line.subVectors(elbow,wrist);
-     sleeve.position.copy(wrist).lerp(elbow,.496);
-     sleeve.scale.set(1,line.length()*1.025,1);sleeve.quaternion.setFromUnitVectors(axis,line.normalize());
    }
+   if(!swing)for(let i=0;i<2;i++)connect(i,false,i?lift:0);
    trail(weapon,run.time,p.hit>.097||t>2.25&&t<2.61);
    renderer.autoClear=false;renderer.clearDepth();renderer.render(stage,view);renderer.autoClear=true;
  };

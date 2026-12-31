@@ -564,7 +564,7 @@ const glyph=a=>!a?"fist":a.power?weaponGlyph(a):a.kind==="tool"?toolGlyph(a):a.k
    let html='<div class="bBanner"><span class="bIco'+itemCls(item)+'">'+icon(glyph(item))+'</span><span class="bMain"><b>'+item.name+'</b><small>'+[bagStats(item),incoming.purchase?item.price+" 金币":""].filter(Boolean).join(" · ")+'</small></span>'+(incoming.purchase?btn("取消",()=>{incoming=null;chosenDrop=null;inventory()}):"")+'</div>';
    if(need){
      const options=[...l.weapons.filter(a=>!a.eagle),...l.equipment];
-     for(const [kind,count,name] of [["med",l.packs,"急救包"],["shield",+l.shield,"能量护盾"],["rope",l.ropes,"牵引绳"],["kit",l.kits,"牵引组件"]])
+     for(const [kind,count,name] of [["med",l.packs,"急救包"],["shield",Number(!!l.shield),"能量护盾"],["rope",l.ropes,"牵引绳"],["kit",l.kits,"牵引组件"]])
        if(count)options.push({kind,name,desc:"持有 "+count+" · 每次一件",stack:true});
      html+=sec("选择一件物品替换",options.map(o=>row({
        ico:icon(glyph(o)),name:o.name,meta:bagStats(o),grad:itemCls(o),
