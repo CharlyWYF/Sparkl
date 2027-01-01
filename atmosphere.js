@@ -10,9 +10,11 @@ function atmosphere(renderer,scene,cam,uniforms){
    depthWrite:false,depthTest:false,
    vertexShader:`varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`varying vec2 coord;uniform vec2 pixel;
-    uniform sampler2D frame,depthImg;uniform float night,rain;
+    uniform sampler2D frame,depthImg;uniform float night,rain,smoothArchitecture;
     float depth(vec2 p){return .19/(1.-texture2D(depthImg,p).r*(1.-.19/1650.));}
-    vec3 glow(vec2 p){vec3 a=texture2D(frame,p).rgb;return max(vec3(0.),a-.61);}
+    vec3 glow(vec2 p){vec3 a=texture2D(frame,p).rgb;if(smoothArchitecture<.5)return max(vec3(0.),a-.61);
+      float peak=max(a.r,max(a.g,a.b));
+      return a*smoothstep(.87,.998,peak)*.24;}
     void main(){
       vec2 uv=coord;
       vec3 col=texture2D(frame,uv).rgb;
@@ -20,32 +22,33 @@ function atmosphere(renderer,scene,cam,uniforms){
       vec2 du=vec2(pixel.x,0.),dv=vec2(0.,pixel.y);
       vec3 avg=.25*(texture2D(frame,uv-du).rgb+texture2D(frame,uv+du).rgb+
                       texture2D(frame,uv-dv).rgb+texture2D(frame,uv+dv).rgb);
-      col+=clamp((col-avg)*.31,vec3(-.036),vec3(.036));
+      col+=clamp((col-avg)*mix(.31,.08,smoothArchitecture),vec3(-.036),vec3(.036));
       float z=depth(uv);
       float ao=0.;
       float n=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-      vec2 dir=vec2(cos(n*6.283),sin(n*6.283));
+      float azimuth=mix(n,.17,smoothArchitecture);
+      vec2 dir=vec2(cos(azimuth*6.283),sin(azimuth*6.283));
       vec3 bloom=vec3(0.);
       for(int i=0;i<7;i++){
         float r=float(i+1)*1.36;
         vec2 offset=dir*pixel;
-        float scale=clamp(.045/(pixel.y*z),1.,23.);
+        float scale=clamp(mix(.045,.028,smoothArchitecture)/(pixel.y*z),1.,23.);
         vec2 shift=offset*scale*r*.16;
         float d=z-depth(uv+shift);
         float inv=z-depth(uv-shift);
         float eps=.002*z+.009;
-        ao+=(smoothstep(eps,eps+.035,d)*(1.-smoothstep(.24,1.05,d))+
-             smoothstep(eps,eps+.035,inv)*(1.-smoothstep(.24,1.05,inv)))*
+        ao+=(smoothstep(eps,eps+.035,d)*(1.-smoothstep(mix(.24,.12,smoothArchitecture),mix(1.05,.35,smoothArchitecture),d))+
+             smoothstep(eps,eps+.035,inv)*(1.-smoothstep(mix(.24,.12,smoothArchitecture),mix(1.05,.35,smoothArchitecture),inv)))*
              smoothstep(.003,.027,abs(d+inv));
-        bloom+=glow(uv+offset*r*(.7+night*1.5));
+        bloom+=glow(uv+offset*r*(.7+night*1.5+smoothArchitecture*1.45));
         dir=mat2(-.737,.676,-.676,-.737)*dir;
       }
-      col*=1.-min(.34,ao*.051);
-      col+=bloom*(.024+.17*night);
+      col*=1.-min(mix(.34,.13,smoothArchitecture),ao*mix(.051,.024,smoothArchitecture));
+      col+=bloom*(.024+.17*night+smoothArchitecture*.058*(1.-night));
       col=mix(col,vec3(dot(col,vec3(.22,.70,.08))),.07+.12*rain);
       col=col*col*(3.-2.*col)*.28+col*.72;
-      col*=1.035-.31*dot(uv-.5,uv-.5);
-      col+=(n-.5)*.015;
+      col*=mix(1.035,.98,smoothArchitecture)-mix(.31,.13,smoothArchitecture)*dot(uv-.5,uv-.5);
+      col+=(n-.5)*.015*(1.-smoothArchitecture);
       gl_FragColor=vec4(col,1.);
     }`
  });

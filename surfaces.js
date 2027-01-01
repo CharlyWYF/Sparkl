@@ -97,11 +97,20 @@ function citySurfaces(scene,light,w){
          #else
            c*=.98+.11*fine+.08*(noise2(p*1.65)-.5);
          #endif
+         if(smoothArchitecture>.5){
+           #if !defined(POOL) && !defined(GLAZING) && !defined(LAMP)
+             c=mix(c,base,.78);
+           #endif
+           gloss=max(gloss,1.26);
+           power=max(power,78.);
+           env=max(env,.24);
+         }
          float vis=shadow(n),nd=max(0.,dot(n,sun));
          vec3 amb=mix(vec3(.32,.36,.45),vec3(.61,.685,.81),n.y*.5+.5);
          #if defined(FABRIC) || defined(BANNER)
            amb+=.24*abs(dot(n,sun))*(1.-rain*.75);
          #endif
+         amb*=mix(1.,mix(.67,1.,smoothstep(.025,.55,nd)*vis),smoothArchitecture);
          vec3 col=c*(amb+vis*nd*mix(vec3(.75,.71,.62),vec3(1.24,.64,.31),warm)*(1.-rain*.78));
          col*=mix(vec3(1.),vec3(.29,.38,.6),night);
          vec3 r=reflect(-v,n);
@@ -120,10 +129,16 @@ function citySurfaces(scene,light,w){
            vec3 sky=mix(vec3(.12,.17,.24),hazeColor(),smoothstep(-.4,.6,r.y));
            col=mix(col,sky,env*(.65+.6*fres)+.12*rain*max(n.y,0.));
          #endif
+         col+=smoothArchitecture*fres*vec3(.26,.34,.45);
          col+=gloss*vis*pow(max(0.,dot(n,normalize(v+sun))),power)*(1.-rain*.84)*(1.-night);
          // Floodlight spill over the pitch.
          col+=c*night*vec3(.41,.47,.54)*(1.-smoothstep(10.,23.,wp.y))*(1.-smoothstep(21.,26.,abs(wp.x-101.)))*(1.-smoothstep(46.,55.,abs(wp.z-154.)));
-         gl_FragColor=vec4(mix(col,hazeColor(),1.-exp(-max(d-8.,0.)*(.0017+.0035*rain))),alpha);
+         col=mix(col,hazeColor(),1.-exp(-max(d-8.,0.)*(.0017+.0035*rain)));
+         if(smoothArchitecture>.5)col=polishHighlightRollOff(col);
+         #ifdef LAMP
+           if(smoothArchitecture>.5)col=max(col,mix(vec3(.93,.99,1.),hazeColor(),smoothstep(12.,140.,d)));
+         #endif
+         gl_FragColor=vec4(col,alpha);
        }`
    });
    mats.set(kind,m);return m;

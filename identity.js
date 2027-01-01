@@ -55,7 +55,7 @@ function officeSuite(b,f,plan,{item,table,chair,pc,art,door,wallX,wallZ,variant,
    pc(-6.4,3,1);pc(-4.18,3,1);
  }
  item(5.9,.02,6.65,8.4,.03,7.31,color);
- item(6.12,3.53,5.64,6.27,.095,.22,0xfffff3);
+ item(6.12,3.53,5.64,6.27,.095,.22,fixtureTint("warm",0xfffff3));
  const X=5.84+dz*.6;
  if(k===0){
    // Display instruments and an architectural double helix.
@@ -130,7 +130,7 @@ function officeSuite(b,f,plan,{item,table,chair,pc,art,door,wallX,wallZ,variant,
    item(5.89,1.95,6,2.98,.11,1.87,color);
    for(const s of [-1,1]){
      item(5.89+1.64*s,1.49,6,.88,.075,1.77,0x678797,-s*.86);
-     item(5.89+2.23*s,1.04,6,.059,.14,1.52,0xffffee);
+     item(5.89+2.23*s,1.04,6,.059,.14,1.52,fixtureTint("cool",0xffffee));
    }
    plan.car=true;
  }

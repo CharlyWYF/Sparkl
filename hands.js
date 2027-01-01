@@ -50,11 +50,11 @@ function makeHands(renderer,cam,worldLight){
  const stage=new THREE.Scene(),view=new THREE.PerspectiveCamera(70,1,.018,4);
  const ambient=new THREE.HemisphereLight(0xe2f5ff,0x788394,1.68);stage.add(ambient);
  const sun=new THREE.DirectionalLight(0xfff3de,2.15);sun.position.set(4,7,-5);stage.add(sun);
- const fabric=new THREE.MeshStandardMaterial({color:0x263340,roughness:.86});
- const rubber=new THREE.MeshStandardMaterial({color:0x111820,roughness:.68});
- const band=new THREE.MeshStandardMaterial({color:0xd94824,roughness:.55});
- const seam=new THREE.MeshStandardMaterial({color:0xc9c5b8,roughness:.7});
- const leather=new THREE.MeshStandardMaterial({color:0x394250,roughness:.57});
+ const fabric=new THREE.MeshStandardMaterial({color:0x263340,roughness:smoothArchitecture?.17:.86});
+ const rubber=new THREE.MeshStandardMaterial({color:0x111820,roughness:smoothArchitecture?.17:.68});
+ const band=new THREE.MeshStandardMaterial({color:0xd94824,roughness:smoothArchitecture?.17:.55});
+ const seam=new THREE.MeshStandardMaterial({color:0xc9c5b8,roughness:smoothArchitecture?.17:.7});
+ const leather=new THREE.MeshStandardMaterial({color:0x394250,roughness:smoothArchitecture?.17:.57});
  const weave=document.createElement("canvas");weave.width=weave.height=128;
  const ctx=weave.getContext("2d"),rand=randomSequence(790);
  for(let y=0;y<128;y++)for(let x=0;x<128;x++){
@@ -187,8 +187,8 @@ function makeHands(renderer,cam,worldLight){
  const paintMode={value:0},paintAxis={value:V(0,1,0)};
  const backdrop={value:null},resolution={value:new THREE.Vector2()},available={value:0};
  function finish(color,metalness,roughness,opacity=1){
-   const m=new THREE.MeshPhysicalMaterial({color,metalness,roughness,roughnessMap:brush,
-     clearcoat:.63,clearcoatRoughness:.13,transparent:opacity<1,opacity,side:THREE.DoubleSide});
+   const m=new THREE.MeshPhysicalMaterial({color,metalness,roughness:smoothArchitecture?Math.min(roughness,.18):roughness,roughnessMap:smoothArchitecture?null:brush,
+     clearcoat:smoothArchitecture?.96:.63,clearcoatRoughness:.13,transparent:opacity<1,opacity,side:THREE.DoubleSide});
    m.onBeforeCompile=shader=>{
      Object.assign(shader.uniforms,{hwView:backdrop,hwSize:resolution,hwHasView:available});
      Object.assign(shader.uniforms,{paintSpace,paintA,paintB,paintC,paintAxis,paintMode});
@@ -219,7 +219,7 @@ function makeHands(renderer,cam,worldLight){
  // Bead-blasted alloy: broad highlights and fixed, object-space grain.
  // Keep the sharp screen reflection used for polished blades off this finish.
  function satinMetal(color,metalness,roughness,tint){
-   const m=new THREE.MeshStandardMaterial({color,metalness,roughness});
+   const m=new THREE.MeshStandardMaterial({color,metalness,roughness:smoothArchitecture?.17:roughness});
    m.customProgramCacheKey=()=>"satin-alloy";
    m.onBeforeCompile=shader=>{
      Object.assign(shader.uniforms,{paintA,paintMode,tint:{value:tint}});
@@ -232,7 +232,7 @@ function makeHands(renderer,cam,worldLight){
          p+=dot(p,p.yzx+33.33);
          float grain=(fract((p.x+p.y)*p.z)-.5)*(1.-smoothstep(.00045,.002,length(fwidth(alloyPos))));
          diffuseColor.rgb=mix(diffuseColor.rgb,paintA,tint*paintMode)*(.99+.17*grain);
-       `).replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+.085*grain,.4,.84);")
+       `).replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>\n roughnessFactor=${smoothArchitecture ? ".17" : "clamp(roughnessFactor+.085*grain,.4,.84)"};`)
        .replace("#include <opaque_fragment>",`
          float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
          outgoingLight+=diffuseColor.rgb*(.13+.14*rim)+vec3(.026,.033,.041)*rim;
@@ -373,7 +373,7 @@ function makeHands(renderer,cam,worldLight){
      const hide=new THREE.DataTexture(pores,128,128);
      hide.wrapS=hide.wrapT=THREE.RepeatWrapping;hide.repeat.set(4,2);
      hide.magFilter=THREE.LinearFilter;hide.needsUpdate=true;
-     const leather=new THREE.MeshStandardMaterial({color:0x962321,roughness:.58,bumpMap:hide,bumpScale:.0012});
+     const leather=new THREE.MeshStandardMaterial({color:0x962321,roughness:smoothArchitecture?.17:.58,bumpMap:hide,bumpScale:.0012});
      leather.onBeforeCompile=shader=>{
        shader.vertexShader="varying vec3 hideP;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n hideP=position;");
        shader.fragmentShader="varying vec3 hideP;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
@@ -387,7 +387,7 @@ function makeHands(renderer,cam,worldLight){
        `);
      };
      if(item.gradient)leather.defines={ORANGE_HIDE:1};
-     const piping=new THREE.MeshStandardMaterial({color:item.gradient?0xfff7eb:0x36141a,roughness:.63});
+     const piping=new THREE.MeshStandardMaterial({color:item.gradient?0xfff7eb:0x36141a,roughness:smoothArchitecture?.17:.63});
      put(.005,.008,-.05,.096,.094,.116,leather,0,ball);
      put(-.071,-.032,-.013,.043,.051,.082,leather,.31,ball);
      put(.01,-.03,.031,.083,.074,.077,rubber,0,ball);

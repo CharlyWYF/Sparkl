@@ -164,7 +164,7 @@ function animatedCity(scene,w,light){
      for(const s of [-1,1])for(const t of [-1,1]){
        o.add(s*.37,.04,t*.36,.92,.085,.09,metal,0,-s*t*.71);
        o.add(s*.67,.13,t*.6,.37,.085,.37,metal);
-       o.add(s*.67,.18,t*.6,.85,.022,.12,s<0?RED:cyan);
+       o.add(s*.67,.18,t*.6,.85,.022,.12,s<0?fixtureTint("red",RED):fixtureTint("cool",cyan));
      }
    }else{
      o.add(0,0,0,4.93,.61,1.91,i%4?white:0x2255a1);
@@ -174,9 +174,9 @@ function animatedCity(scene,w,light){
      o.add(-1.68,.5,0,.75,.13,1.62,metal,0,0,.5);
      o.add(-.14,.82,0,2.41,.085,1.7,white);
      for(const s of [-1,1]){
-       o.add(2.48,0,s*.61,.08,.15,.58,0xffffeb);
-       o.add(-2.48,0,s*.68,.08,.16,.48,RED);
-       o.add(-.1,-.45,.78*s,3.84,.07,.145,cyan);
+       o.add(2.48,0,s*.61,.08,.15,.58,fixtureTint("cool",0xffffeb));
+       o.add(-2.48,0,s*.68,.08,.16,.48,fixtureTint("red",RED));
+       o.add(-.1,-.45,.78*s,3.84,.07,.145,fixtureTint("cool",cyan));
        for(const t of [-1,1])o.add(t*1.55,-.27,.88*s,1.16,.42,.32,metal);
      }
    }
