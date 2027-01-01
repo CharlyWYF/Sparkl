@@ -72,6 +72,7 @@ uniform sampler2D borough;
 uniform sampler2D streetImage;
 #endif
 uniform sampler2D wetImage;
+uniform float waterReflection;
 uniform mat4 wetVP;
 float visibility(){
  vec3 p=sunCoord.xyz*.5+.5;
@@ -237,7 +238,7 @@ void main(){
    color*=1.-.35*wet;
    color+=wet*(.1+.5*pow(1.-abs(dot(n,v)),3.))*hazeColor();
    color+=pow(max(0.,dot(r,sun)),69.)*vis*.62;
-   if(wp.y<.25&&wetLevel<0.){
+   if(wp.y<.25&&wetLevel<0.&&waterReflection>.5){
      vec4 refl=wetVP*vec4(wp,1.);
      vec2 uv=refl.xy/refl.w*.5+.5;
      uv+=vec2(grainA,noise2(proj*17.+clock*3.)-.5)*.013;
@@ -334,7 +335,7 @@ function lighting(renderer,scene,cam){
  }
  const borough=new THREE.DataTexture(locations,512,512);borough.needsUpdate=true;
  const uniforms={smoothArchitecture:{value:smoothArchitecture?1:0},night:{value:0},warm:{value:0},rain:{value:0},clock:{value:0},
-  borough:{value:borough},wetImage:{value:null},wetVP:{value:new THREE.Matrix4()},
+  waterReflection:{value:0},borough:{value:borough},wetImage:{value:null},wetVP:{value:new THREE.Matrix4()},
   wallImage:{value:wallTarget.texture},wallVP:{value:new THREE.Matrix4()},
   wallPlane:{value:new THREE.Vector4()},wallReflective:{value:0},
   windowImage:{value:windowTarget.texture},windowVP:{value:new THREE.Matrix4()},windowPlane:{value:new THREE.Vector4()},reflective:{value:0},
@@ -355,7 +356,7 @@ function lighting(renderer,scene,cam){
    vertexShader:`varying vec3 pos;varying vec4 rp;uniform mat4 reflVP;
     void main(){pos=(modelMatrix*vec4(position,1.)).xyz;rp=reflVP*vec4(pos,1.);gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
    fragmentShader:skyGLSL+`
-   varying vec3 pos;varying vec4 rp;uniform float t;uniform sampler2D refl;
+   varying vec3 pos;varying vec4 rp;uniform float t,waterReflection;uniform sampler2D refl;
    float wave(vec2 uv){
     return noise2(uv*vec2(.48,1.47)+t*.61)*.53+noise2(uv*vec2(1.6,4.)-t*.93)*.31+noise2(uv*vec2(5.,13.)+t*1.1)*.16;
    }
@@ -365,8 +366,13 @@ function lighting(renderer,scene,cam){
     vec3 n=normalize(vec3(dn.x,1.,dn.y));
     vec3 r=reflect(-eye,n);
     float f=pow(1.-abs(dot(n,eye)),3.);
-    vec2 tc=rp.xy/rp.w*.5+.5+dn*.07;
-    vec3 env=texture2D(refl,tc).rgb;
+    vec3 env;
+    if(waterReflection>.5){
+      vec2 tc=rp.xy/rp.w*.5+.5+dn*.07;
+      env=texture2D(refl,tc).rgb;
+    }else{
+      env=mix(hazeColor(),vec3(.22,.39,.58)*(1.-.85*night),smoothstep(0.,.8,r.y));
+    }
     vec3 col=mix((vec3(.018,.214,.27)+h*vec3(.03,.16,.2))*(1.-night*.79),env,.41+.55*f);
     float d=length(cameraPosition-pos);
     col+=vec3(1.,.91,.7)*pow(max(0.,dot(sun,r)),270.)*2.;
@@ -470,14 +476,22 @@ function lighting(renderer,scene,cam){
    if(normal)captureReflection(normal,point,3,false);
    else uniforms.wallReflective.value=0;
  }
- function draw(y,t,quality){
+ function draw(y,t,options){
    uniforms.clock.value=t;
    uniforms.wetLevel.value=water.position.y=Math.max(-.86,y);water.material.uniforms.t.value=t;
    water.visible=true;
    const visible=water.visible,planeY=water.position.y;
    const indoors=state==="play"&&run.life.room&&cam.position.y>planeY+4;
-   const cadence=indoors&&!uniforms.rain.value?12:quality?3:6;
-   const waterPass=(frame++%cadence===0);
+   const detailed=options.reflections==="all";
+   const useWater=options.reflections!=="off";
+   const cadence=indoors&&!uniforms.rain.value?12:detailed?3:6;
+   const waterPass=useWater&&frame%cadence===0;
+   frame++;
+   if(!useWater)uniforms.waterReflection.value=0;
+   if(!detailed){
+     uniforms.reflective.value=0;
+     uniforms.wallReflective.value=0;
+   }
    if((visible||uniforms.rain.value)&&waterPass){
      mirrorCam.copy(cam);mirrorCam.position.y=2*planeY-cam.position.y;
      const dir=cam.getWorldDirection(V());dir.y*=-1;
@@ -489,27 +503,28 @@ function lighting(renderer,scene,cam){
      const q=new THREE.Vector4((Math.sign(c.x)+m[8])/m[0],(Math.sign(c.y)+m[9])/m[5],-1,(1+m[10])/m[14]);
      c.multiplyScalar(2/c.dot(q));m[2]=c.x;m[6]=c.y;m[10]=c.z+1;m[14]=c.w;
      reflMatrix.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);
+     uniforms.waterReflection.value=0;
      uniforms.wetImage.value=null;
      water.visible=false;renderer.setRenderTarget(mirror);renderer.render(scene,mirrorCam);renderer.setRenderTarget(null);water.visible=visible;
-     uniforms.wetVP.value.copy(reflMatrix);uniforms.wetImage.value=mirror.texture;
+     uniforms.wetVP.value.copy(reflMatrix);uniforms.wetImage.value=mirror.texture;uniforms.waterReflection.value=1;
    }
    // Stagger the planar passes and reuse their original projection matrices.
    const eye=cam.position;
-   const building=smoothArchitecture&&quality?world.nearest(eye.x,eye.z):null;
+   const building=smoothArchitecture&&detailed?world.nearest(eye.x,eye.z):null;
    const floor=Math.floor(eye.y/4)*4;
    const floorVisible=building&&eye.y>floor+.35&&floor>=0&&floor<building.h&&
      Math.max(Math.abs(eye.x-building.x),Math.abs(eye.z-building.z))<10.7;
-   if(!quality||(uniforms.reflective.value===2&&(!floorVisible||Math.abs(floor+uniforms.windowPlane.value.w)>.08))){
+   if(!detailed||(uniforms.reflective.value===2&&(!floorVisible||Math.abs(floor+uniforms.windowPlane.value.w)>.08))){
      uniforms.reflective.value=0;
    }
    if(!floorVisible)uniforms.wallReflective.value=0;
-   if(quality&&!waterPass&&frame%3===2){
+   if(detailed&&!waterPass&&frame%3===2){
      if(floorVisible){
        if(frame%9===5&&uniforms.reflective.value===2)roomWall(eye);
        else captureReflection(V(0,1,0),V(0,floor+.025,0),2,false);
      }else windows();
    }
-   finish(quality);
+   finish(options);
  }
  return {basic,glass,bake,draw,setTime};
 }

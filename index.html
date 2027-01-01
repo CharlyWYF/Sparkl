@@ -279,6 +279,9 @@
           <section class="settingsPage" data-page="video" hidden>
             <div class="groupTitle">图像</div>
             <div class="setting-row"><div class="settingText"><b>图像质量</b></div><div class="settingControl"><select id="quality"><option value="2">自动 · 目标 30 FPS</option><option value="1">高清</option><option value="0">流畅</option></select></div></div>
+            <div class="setting-row"><div class="settingText"><b>渲染比例上限</b></div><div class="settingControl"><select id="renderScale"><option value="preset">随画质</option><option value="1">100%</option><option value=".85">85%</option><option value=".7">70%</option><option value=".55">55%</option></select></div></div>
+            <div class="setting-row"><div class="settingText"><b>实时倒影</b></div><div class="settingControl"><select id="reflectionMode"><option value="preset">随画质</option><option value="all">水面、玻璃与室内</option><option value="water">仅水面</option><option value="off">关闭</option></select></div></div>
+            <div class="setting-row"><div class="settingText"><b>后处理</b></div><div class="settingControl"><select id="postMode"><option value="preset">随画质</option><option value="full">泛光与接触阴影</option><option value="glow">仅泛光</option><option value="off">关闭</option></select></div></div>
             <div class="setting-row"><div class="settingText"><b>视野角度</b></div><div class="settingControl"><input type="range" id="fov" min="63" max="100" value="79"></div></div>
             <div class="groupTitle">环境</div>
             <div class="setting-row"><div class="settingText"><b>时段</b></div><div class="settingControl"><select id="daytime"><option value="morning">清晨</option><option value="day" selected>白日</option><option value="dusk">黄昏</option><option value="night">夜晚</option><option value="cycle">动态昼夜</option></select></div></div>
