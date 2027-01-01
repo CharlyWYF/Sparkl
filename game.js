@@ -1612,7 +1612,9 @@ function loop(now){
      $("fps").textContent=Math.round(fps)+" FPS";
      if($("quality").value==="2"){
        const before=scale;
-       scale=clamp(scale+(fps<24?-.16:fps<30?-.08:fps>44?.04:0),.52,1.16);
+       // Leave room for jitter around a 60 Hz display.
+       const adjustment=fps<48?-.16:fps<55?-.08:fps>=59?.04:0;
+       scale=clamp(scale+adjustment,.52,1);
        if(before!==scale)resize();
      }
    }
