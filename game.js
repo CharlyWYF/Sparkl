@@ -162,10 +162,25 @@ try{
 }catch{}
 syncSfxToggle();
 for(const el of prefs)for(const ev of ["input","change"])el.addEventListener(ev,saveSettings);
+const renderOptions={reflections:"off",post:"off",samples:0};
 function resize(){
  const level=+$("quality").value;
- quality=level===2?Number(scale>(quality?.64:.76)):level;
- renderer.setPixelRatio(Math.min(devicePixelRatio,level===2?Math.min(scale,Math.sqrt(2304000/(innerWidth*innerHeight))):quality?1.45:.72));
+ quality=Number(level!==0);
+ const reflectionMode=$("reflectionMode").value;
+ const postMode=$("postMode").value;
+ renderOptions.reflections=reflectionMode==="preset"
+   ? (level===0?"off":"all")
+   : reflectionMode;
+ renderOptions.post=postMode==="preset"
+   ? (level===1?"full":level===2?"glow":"off")
+   : postMode;
+ renderOptions.samples=level===1&&renderOptions.post==="full"?2:0;
+ const resolution=$("renderScale").value;
+ const ceiling=resolution==="preset"?(level===1?1.45:level===2?1:.72):Number(resolution);
+ const baseRatio=level===2
+   ? Math.min(devicePixelRatio,ceiling,Math.sqrt(2304000/(innerWidth*innerHeight)))
+   : Math.min(devicePixelRatio,ceiling);
+ renderer.setPixelRatio(baseRatio*(level===2?scale:1));
  renderer.setSize(innerWidth,innerHeight,false);
  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();dirty=true;
 }
@@ -443,7 +458,7 @@ function closeSettings(immediate=false){
  },300);
 }
 $("settingsOverlay").addEventListener("cancel",e=>{e.preventDefault();closeSettings()});
-$("quality").onchange=resize;
+for(const id of ["quality","renderScale","reflectionMode","postMode"])$(id).onchange=resize;
 for(const id of ["daytime","weather"])$(id).onchange=()=>{dirty=true};
 function roundSeconds(){
  return Math.max(60,clamp(Math.trunc(+$("minutes").value),0,999)*60+clamp(Math.trunc(+$("seconds").value),0,59));
@@ -1589,7 +1604,7 @@ function loop(now){
    $("hud").hidden=!note.hidden;
    if(note.hidden)hud();
    light.setTime($("daytime").value,$("weather").value==="rain",0);
-   updateScene(cam.position,quality);light.draw(run.water,now/1000,quality);
+   updateScene(cam.position,quality);light.draw(run.water,now/1000,renderOptions);
    requestAnimationFrame(loop);return;
  }
  if(playing){
@@ -1599,7 +1614,9 @@ function loop(now){
      $("fps").textContent=Math.round(fps)+" FPS";
      if($("quality").value==="2"){
        const before=scale;
-       scale=clamp(scale+(fps<24?-.16:fps<30?-.08:fps>44?.04:0),.52,1.16);
+       // Leave room for jitter around a 60 Hz display.
+       const adjustment=fps<48?-.16:fps<55?-.08:fps>=59?.04:0;
+       scale=clamp(scale+adjustment,.52,1);
        if(before!==scale)resize();
      }
    }
@@ -1629,7 +1646,7 @@ function loop(now){
    if(state==="menu")tour();
    updateHitboxes(now);
    light.setTime($("daytime").value,$("weather").value==="rain",run.time/TIME);
-   advanceCity(now/1000,run,light.basic.uniforms.night.value);updateScene(cam.position,quality);light.draw(state==="menu"?-4:run.water,now/1000,quality);
+   advanceCity(now/1000,run,light.basic.uniforms.night.value);updateScene(cam.position,quality);light.draw(state==="menu"?-4:run.water,now/1000,renderOptions);
    if(playing&&!run.flying&&!run.extraction)drawHands(run,dt,$("motion").checked);
    if(!$("loading").classList.contains("ldDone")&&now-(loop.born||(loop.born=now))>=850){
      $("loading").classList.add("ldDone");

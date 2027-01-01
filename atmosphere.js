@@ -5,12 +5,13 @@ function atmosphere(renderer,scene,cam,uniforms){
  const target=new THREE.WebGLRenderTarget(1,1,{depthTexture:new THREE.DepthTexture(1,1),samples:2});
  const stage=new THREE.Scene(),orth=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
  const size=new THREE.Vector2(),pixel=new THREE.Vector2();
+ const contactShadows={value:0};
  const filter=new THREE.ShaderMaterial({
-   uniforms:{...uniforms,frame:{value:target.texture},depthImg:{value:target.depthTexture},pixel:{value:pixel}},
+   uniforms:{...uniforms,contactShadows,frame:{value:target.texture},depthImg:{value:target.depthTexture},pixel:{value:pixel}},
    depthWrite:false,depthTest:false,
    vertexShader:`varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`varying vec2 coord;uniform vec2 pixel;
-    uniform sampler2D frame,depthImg;uniform float night,rain,smoothArchitecture;
+    uniform sampler2D frame,depthImg;uniform float night,rain,smoothArchitecture,contactShadows;
     float depth(vec2 p){return .19/(1.-texture2D(depthImg,p).r*(1.-.19/1650.));}
     vec3 glow(vec2 p){vec3 a=texture2D(frame,p).rgb;if(smoothArchitecture<.5)return max(vec3(0.),a-.61);
       float peak=max(a.r,max(a.g,a.b));
@@ -23,7 +24,7 @@ function atmosphere(renderer,scene,cam,uniforms){
       vec3 avg=.25*(texture2D(frame,uv-du).rgb+texture2D(frame,uv+du).rgb+
                       texture2D(frame,uv-dv).rgb+texture2D(frame,uv+dv).rgb);
       col+=clamp((col-avg)*mix(.31,.08,smoothArchitecture),vec3(-.036),vec3(.036));
-      float z=depth(uv);
+      float z=contactShadows>.5?depth(uv):1.;
       float ao=0.;
       float n=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
       float azimuth=mix(n,.17,smoothArchitecture);
@@ -32,6 +33,7 @@ function atmosphere(renderer,scene,cam,uniforms){
       for(int i=0;i<7;i++){
         float r=float(i+1)*1.36;
         vec2 offset=dir*pixel;
+        if(contactShadows>.5){
         float scale=clamp(mix(.045,.028,smoothArchitecture)/(pixel.y*z),1.,23.);
         vec2 shift=offset*scale*r*.16;
         float d=z-depth(uv+shift);
@@ -40,6 +42,7 @@ function atmosphere(renderer,scene,cam,uniforms){
         ao+=(smoothstep(eps,eps+.035,d)*(1.-smoothstep(mix(.24,.12,smoothArchitecture),mix(1.05,.35,smoothArchitecture),d))+
              smoothstep(eps,eps+.035,inv)*(1.-smoothstep(mix(.24,.12,smoothArchitecture),mix(1.05,.35,smoothArchitecture),inv)))*
              smoothstep(.003,.027,abs(d+inv));
+        }
         bloom+=glow(uv+offset*r*(.7+night*1.5+smoothArchitecture*1.45));
         dir=mat2(-.737,.676,-.676,-.737)*dir;
       }
@@ -95,17 +98,18 @@ function atmosphere(renderer,scene,cam,uniforms){
    curtain.rotation.y=-Math.PI/2;curtain.position.set(b.x-11.54,b.h-5,b.z);scene.add(curtain);
  }
  uniforms.handScene={value:null};
- return function finish(quality){
-   uniforms.handScene.value=quality?target.texture:null;
+ return function finish({post,samples}){
+   const usePost=post!=="off";
+   contactShadows.value=post==="full"?1:0;
+   uniforms.handScene.value=usePost?target.texture:null;
    const p=cam.position,b=world.nearest(p.x,p.z);
    drops.visible=uniforms.rain.value>0&&(Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))>11||p.y>b.h);
    renderer.getDrawingBufferSize(size);
-   if(quality){
-     const samples=$("quality").value==="1"?2:0;
+   if(usePost){
      if(target.samples!==samples){target.dispose();target.samples=samples}
      target.setSize(size.x,size.y);pixel.set(1/size.x,1/size.y);renderer.setRenderTarget(target);
    }
    renderer.render(scene,cam);drops.visible=false;
-   if(quality){renderer.setRenderTarget(null);renderer.render(stage,orth)}
+   if(usePost){renderer.setRenderTarget(null);renderer.render(stage,orth)}
  };
 }
