@@ -224,7 +224,7 @@ function floorPlan(b,f,part){
    item(x,.82,z,1.83,.06,1.8,0xd5a153);
    item(x,.1,z,1.94,.14,1.94,0x394755);
    plan.art.push([id,x,.926,z,size,.37*index,.902]);
-   item(x,3.52,z,1.56,.105,.32,0xffffe4);
+   item(x,3.52,z,1.56,.105,.32,fixtureTint("warm",0xffffe4));
  }
  const dz=variant*.26+rng()*.22, m=5.1+dz, width=4.1+variant*.41+rng()*.43;
  // Leave the landing at z=0 and the egress routes around both cores clear.
@@ -232,7 +232,7 @@ function floorPlan(b,f,part){
    table(-4.7,3.25,width,1.12,tone,1.03);
    item(-4.7,1.4,3.27,1.05,.64,.15,ink);
    item(-4.7,1.4,3.36,.92,.53,.025,0x83d3df);
-   item(-4.7,3.48,3.28,width,.14,.41,0xfff6c9);
+   item(-4.7,3.48,3.28,width,.14,.41,fixtureTint("warm",0xfff6c9));
  }
  if(use===0){
    // Apartments: entry vestibule, living / dining room, kitchen and bedrooms.
@@ -345,7 +345,7 @@ function floorPlan(b,f,part){
      for(const k of [-1,1])furnish(U+k*1.43,D,.43,.13,.86,.61,ink);
      for(let j=0;j<7;j++)furnish(U-.57+j*.14,D,1.1,.115,.32+rng()*.18,.27,j%2?ink:tone);
    }
-   furnish(U,D,3.5,3.12,.08,.19,0xffffee);
+   furnish(U,D,3.5,3.12,.08,.19,fixtureTint("warm",0xffffee));
  }
  // Rugs and lighting follow the plan, with a different offset on every level.
  item(-4.95,.021,8.2,7.4,.035,3.97,tone);
@@ -548,9 +548,9 @@ function atriumRoom(b,a,f,part,grips){
  const c=[0xb38a62,0x78919f,0xc4b6a6,0x8a7466,0x929c9f][b.use];
  const item=(x,h,z,w,t,d,col)=>items.push([dir*x,h,z,w,t,d,col]);
  // The opposite half of the floor keeps a fire corridor and a shallow bay.
- item(-4.3,3.48,-8.46,6.4,.12,.25,0xffffee);
+ item(-4.3,3.48,-8.46,6.4,.12,.25,fixtureTint("warm",0xffffee));
  item(4.6,1.36,-10.1,3.6,2.72,1.24,c);
- item(-.55,3.59,1.65,12,.11,.29,0xffffee);
+ item(-.55,3.59,1.65,12,.11,.29,fixtureTint("warm",0xffffee));
  if(s)return;
  // Leave the central landing and the route through the void completely clear.
  if(a.route>=5){
@@ -650,7 +650,7 @@ function atriumRoom(b,a,f,part,grips){
  // A suspended luminaire over the void offers a manual swing shortcut.
  const lampZ=variant===2?8.64:4.23;
  item(.44,7.09,lampZ,.16,.15,2.75,0x324653);
- item(.44,7.01,lampZ,.1,.047,2.58,0xfff6d8);
+ item(.44,7.01,lampZ,.1,.047,2.58,fixtureTint("warm",0xfff6d8));
  for(const k of [-1,1])item(.44,9.38,lampZ+k*1.22,.04,4.56,.04,0x455364);
  grips.push({x:b.x+.44*dir,y:y+7.09,z:b.z+lampZ,axis:0,kind:"light",indoor:true});
  // Recessed wall shelves and an alternate route at the back of the hall.
@@ -727,7 +727,7 @@ function galleryRoute(a,b,bay,item,grips,finish,bookRow){
      bay(-.38,5.24,6.5+1.42*side,4.7,1.24,.13,steel);
      for(let j=0;j<16;j++)item(-2.55+.29*j,5.8,6.5+1.61*side,.12,.99,.12,brass);
    }
-   for(const x of [-2.42,-.3,1.68])item(x,5.17,6.5,.08,.058,2.47,0xffffee);
+   for(const x of [-2.42,-.3,1.68])item(x,5.17,6.5,.08,.058,2.47,fixtureTint("warm",0xffffee));
    beam(7.12,6.06,6.89,4.24,3.78);
    cables(7.12,8.57,6.06,4.24);
    beam(7.12,8,3.64,4.24,2.72,steel);

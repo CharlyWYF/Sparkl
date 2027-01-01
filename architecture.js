@@ -139,7 +139,7 @@ function construct(scene,light,w){
      // Narrow architectural light slots are inset in the spandrels.
      for(let y=7.56;y<h;y+=b.zone===4?8:12){
        const u=Math.sin(Math.floor(y/8)+side+7*b.index)>0?4.7:-4.7;
-       face(side,u,y,11.255,6.7,.115,.046,0xfffffb);
+       face(side,u,y,11.255,6.7,.115,.046,fixtureTint("warm",0xfffffb));
      }
      if(b.zone===4){
        face(side,-10.1,h*.52,11.47,.17,h*.92,.1,0xdaf3ff);
@@ -210,8 +210,8 @@ function construct(scene,light,w){
    }
    for(let f=0;f<floors;f++)for(const s of [-1,1]){
      if(s<0&&b.atria.some(a=>f>=a.f&&f<a.f+(a.rise||2))){
-       box(x,4*f+3.66,z+2.09,10,.09,.14,0xffedd0);
-     }else box(x+s*5,4*f+3.65,z-s*5,5.4,.09,.18,0xffffee);
+       box(x,4*f+3.66,z+2.09,10,.09,.14,fixtureTint("warm",0xffedd0));
+     }else box(x+s*5,4*f+3.65,z-s*5,5.4,.09,.18,fixtureTint("warm",0xffffee));
      box(x+s*8.9,4*f+.017,z,2.5,.026,3.6,0xd8dfe1);
      if(b.shaft[f])box(x+9,4*f+2,z-3.8+s*.62,.073,4,.1,RED);
      box(x+10.36,4*f+2,z-3.8+s*1.4,.13,4,.13,metal);

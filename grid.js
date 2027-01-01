@@ -4,10 +4,12 @@
 function liveGrid(scene){
  const holes=Array.from({length:8},()=>new THREE.Vector4());
  const uniforms={holes:{value:holes},count:{value:0},time:{value:0},origin:{value:new THREE.Vector2()}};
- const mat=new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,
+ uniforms.emissive={value:smoothArchitecture?1:0};
+ const mat=new THREE.ShaderMaterial({uniforms,transparent:true,
+ blending:smoothArchitecture?THREE.AdditiveBlending:THREE.NormalBlending,depthWrite:false,side:THREE.DoubleSide,
  vertexShader:`varying vec2 pos;
  void main(){pos=position.xz;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 pos;uniform vec2 origin;uniform vec4 holes[8];uniform int count;uniform float time;
+ fragmentShader:`varying vec2 pos;uniform vec2 origin;uniform vec4 holes[8];uniform int count;uniform float time,emissive;
  void main(){
    for(int i=0;i<8;i++){
      if(i>=count)break;
@@ -22,7 +24,11 @@ function liveGrid(scene){
    float t=max(line.x,line.y);
    vec3 c=mix(vec3(.012,.09,.19),vec3(.025,.54,.85),t);
    c+=vec3(.61,.73,.76)*(spark+pulse*t);
-   gl_FragColor=vec4(c,.26+t*.55+spark*.16);
+   vec2 soft=1.-smoothstep(vec2(.019),vec2(.14)+aa,g);
+   float halo=max(soft.x,soft.y);
+   vec3 lit=mix(vec3(.06,.56,1.),vec3(.70,.98,1.),max(spark,t*pulse));
+   gl_FragColor=vec4(mix(c,lit,emissive),
+     mix(.26+t*.55+spark*.16,min(1.,.025+.19*halo+.67*t+.19*spark),emissive));
  }`});
  const grid=new THREE.Mesh(new THREE.BufferGeometry(),mat);
  grid.frustumCulled=false;grid.visible=false;grid.renderOrder=2;scene.add(grid);
