@@ -165,20 +165,22 @@ for(const el of prefs)for(const ev of ["input","change"])el.addEventListener(ev,
 const renderOptions={reflections:"off",post:"off",samples:0};
 function resize(){
  const level=+$("quality").value;
- quality=level===2?Number(scale>(quality?.64:.76)):level;
+ quality=Number(level!==0);
  const reflectionMode=$("reflectionMode").value;
  const postMode=$("postMode").value;
  renderOptions.reflections=reflectionMode==="preset"
-   ? (level===1?"all":level===2&&quality?"water":"off")
+   ? (level===0?"off":"all")
    : reflectionMode;
  renderOptions.post=postMode==="preset"
-   ? (level===1?"full":level===2&&quality?"glow":"off")
+   ? (level===1?"full":level===2?"glow":"off")
    : postMode;
  renderOptions.samples=level===1&&renderOptions.post==="full"?2:0;
  const resolution=$("renderScale").value;
  const ceiling=resolution==="preset"?(level===1?1.45:level===2?1:.72):Number(resolution);
- const ratio=level===2?Math.min(scale,ceiling,Math.sqrt(2304000/(innerWidth*innerHeight))):ceiling;
- renderer.setPixelRatio(Math.min(devicePixelRatio,ratio));
+ const baseRatio=level===2
+   ? Math.min(devicePixelRatio,ceiling,Math.sqrt(2304000/(innerWidth*innerHeight)))
+   : Math.min(devicePixelRatio,ceiling);
+ renderer.setPixelRatio(baseRatio*(level===2?scale:1));
  renderer.setSize(innerWidth,innerHeight,false);
  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();dirty=true;
 }
